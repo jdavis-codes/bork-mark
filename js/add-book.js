@@ -10,7 +10,7 @@ import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
 import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
-import { fetchBook, lookUp, reconnect } from './shared.js';
+import { coverOf, fetchBook, lookUp, reconnect } from './shared.js';
 import { store } from './storage.js';
 import { $, fmt, setFill, toast } from './ui/dom.js';
 
@@ -33,19 +33,27 @@ function renderPick({ key, hint }) {
   $('add' + key + 'Name').textContent = f ? f.name + ' · ' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(0) + ' MB') : hint;
   $('pick' + key).classList.toggle('chosen', !!f);
 }
+// A book is added from one of two sheets: Add a book, or the one for a book that arrived by link
+// (see openGot). `at` is the one in use, so progress and problems are said where the reader is looking.
+const ADD = { dlg: 'addDlg', status: 'addStatus', progress: 'addProgress', fill: 'addFill' };
+const GOT = { dlg: 'gotDlg', status: 'gotStatus', progress: 'gotProgress', fill: 'gotFill' };
+let at = ADD;
 // Progress while a book is being added: a message, and how far along (0 to 1).
 function addSay(msg, frac) {
-  $('addStatus').textContent = msg; $('addStatus').className = 'muted';
-  $('addProgress').style.visibility = frac == null ? 'hidden' : 'visible';   // keeps its space, so the sheet doesn't jump
-  if (frac != null) setFill($('addFill'), frac);
+  $(at.status).textContent = msg; $(at.status).className = 'muted';
+  $(at.progress).style.visibility = frac == null ? 'hidden' : 'visible';   // keeps its space, so the sheet doesn't jump
+  if (frac != null) setFill($(at.fill), frac);
 }
 function addBusy(on) {
+  $(at.dlg).classList.toggle('busy', on);
+  if (at === GOT) { $('gotGo').disabled = on || !got; $('gotClose').disabled = on; return; }
   $('addGo').disabled = on || !($('addAudio').files[0] || folderOf($('addLink').value));
   $('addCancel').disabled = on; $('addLink').disabled = on;
   for (const { key } of PICKS) $('add' + key).disabled = on;
-  $('addDlg').classList.toggle('busy', on);
 }
+const warn = (msg) => { addSay(msg); $(at.status).className = 'warn'; };
 function openAdd(link) {
+  at = ADD;
   for (const pick of PICKS) { $('add' + pick.key).value = ''; renderPick(pick); }
   $('addLink').value = link || ''; $('addLinkRow').hidden = !canRead; looked = null;
   addSay(''); addBusy(false);
@@ -69,16 +77,44 @@ async function lookAt() {
     addSay(result.summary);
   } catch (err) {
     if (folderOf($('addLink').value) !== folder || $('addDlg').classList.contains('busy')) return;
-    addSay((err && err.message) || String(err)); $('addStatus').className = 'warn';
+    warn((err && err.message) || String(err));
   }
 }
 $('addLink').addEventListener('input', () => {
   addBusy(false); clearTimeout(lookTimer);
   if (!$('addLink').value.trim()) { looked = null; addSay(''); }
-  else if (!folderOf($('addLink').value)) { addSay('That isn’t a link to a shared folder'); $('addStatus').className = 'warn'; }
+  else if (!folderOf($('addLink').value)) warn('That isn’t a link to a shared folder');
   else lookTimer = setTimeout(lookAt, 500);
 });
-// Opened from a link (…#drive=ID): the book if it is already here, else the sheet with the link filled in.
+// ---------- a book that arrives by link ----------
+// It gets a sheet of its own in place of Add a book: the book's cover, title and what the folder
+// holds, the link to the folder, and one button. The folder is looked up as the sheet opens.
+let got = null;   // the folder as looked up, once it has answered
+async function openGot(folder) {
+  at = GOT; got = null;
+  $('gotTitle').textContent = 'A shared book'; $('gotAuthor').textContent = ''; $('gotHolds').textContent = '';
+  $('gotCover').removeAttribute('src'); $('gotCover').style.setProperty('--hue', freeHue(state.books));
+  $('gotLink').href = 'https://drive.google.com/drive/folders/' + folder; $('gotLink').textContent = 'drive.google.com/drive/folders/' + folder;
+  addSay('Looking at the shared folder…'); addBusy(false);
+  if (!$('gotDlg').open) $('gotDlg').showModal();
+  try {
+    const look = await lookUp(folder);
+    if (at !== GOT || !$('gotDlg').open) return;
+    got = look;
+    $('gotTitle').textContent = look.name; $('gotAuthor').textContent = look.author; $('gotHolds').textContent = look.holds;
+    addSay(''); addBusy(false);
+    coverOf(look).then((blob) => { if (blob && got === look && $('gotDlg').open) $('gotCover').src = URL.createObjectURL(blob); });
+  } catch (err) { if (at === GOT) warn((err && err.message) || String(err)); }
+}
+$('gotClose').addEventListener('click', () => closeSheet($('gotDlg')));
+$('gotDlg').addEventListener('close', () => { if ($('gotCover').src) URL.revokeObjectURL($('gotCover').src); got = null; at = ADD; });
+$('gotGo').addEventListener('click', async () => {
+  if (!got || $('gotDlg').classList.contains('busy')) return;
+  addBusy(true);
+  await addShared(got.id, got);
+});
+
+// Opened from a link (…#drive=ID): the book if it is already here, else the sheet for a book that arrives by link.
 // Someone new is shown the guide first: `guide`, when given, is called with what to do after it.
 // Resolves to whether there was a link.
 export async function openLink(guide) {
@@ -86,7 +122,7 @@ export async function openLink(guide) {
   if (!folder || !canRead) return false;
   history.replaceState(null, '', location.pathname + location.search);   // so reloading doesn't ask again
   const had = state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) await openBook(had.id); else if (guide) guide(() => openAdd(folder)); else openAdd(folder);
+  if (had) await openBook(had.id); else if (guide) guide(() => openGot(folder)); else openGot(folder);
   return true;
 }
 $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
@@ -98,27 +134,30 @@ $('addGo').addEventListener('click', async () => {
   const had = folder && state.books.find((b) => b.drive && b.drive.folder === folder);
   if (had) { closeSheet($('addDlg')); await openBook(had.id); toast('Already in your library'); return; }
   addBusy(true);
+  if (!af) { await addShared(folder, looked && looked.folder === folder ? looked.result : null); return; }
+  const id = crypto.randomUUID();
+  try { await addFiles(id, { af, tf, pf, xf }); } catch (err) { await failed(id, err); }
+});
+async function failed(id, err) {
+  log('adding failed: ' + ((err && err.message) || err));
+  await store('remove', id).catch(() => {});
+  addBusy(false);
+  warn('Could not add this book: ' + ((err && err.message) || err));
+}
+// Adds the book in a shared folder, from whichever sheet is open: `look` is the folder as already
+// looked up, if it has been.
+async function addShared(folder, look) {
   const id = crypto.randomUUID();
   try {
-    if (af) await addFiles(id, { af, tf, pf, xf });
-    else {
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      addSay('Looking at the shared folder…', 0);
-      const look = looked && looked.folder === folder ? looked.result : await lookUp(folder);
-      // A book that is here already, no longer connected to its folder, is connected again.
-      const mine = await reconnect(look);
-      if (mine) { addBusy(false); closeSheet($('addDlg')); await openBook(mine.id); toast('Connected to the shared book again'); return; }
-      const got = await fetchBook(look, id, addSay);
-      await addFiles(id, got.files, got);
-    }
-  } catch (err) {
-    log('adding failed: ' + ((err && err.message) || err));
-    await store('remove', id).catch(() => {});
-    addBusy(false);
-    addSay('Could not add this book: ' + ((err && err.message) || err));
-    $('addStatus').className = 'warn';
-  }
-});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (!look) { addSay('Looking at the shared folder…', 0); look = await lookUp(folder); }
+    // A book that is here already, no longer connected to its folder, is connected again.
+    const mine = await reconnect(look);
+    if (mine) { addBusy(false); closeSheet($(at.dlg)); await openBook(mine.id); toast('Connected to the shared book again'); return; }
+    const fetched = await fetchBook(look, id, addSay);
+    await addFiles(id, fetched.files, fetched);
+  } catch (err) { await failed(id, err); }
+}
 
 // Makes a book of these files under the ID given and opens it: af the audio, tf the text (or doc,
 // a text already read), pf the page scan, xf the extras, cf a cover to use in place of the files'
@@ -180,7 +219,7 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
   state.books.unshift(book);
   save(true);
   addBusy(false);
-  closeSheet($('addDlg'));
+  closeSheet($(at.dlg));
   // The speech model is not loaded here: it loads once the book's text is
   // ready and something needs it, so the two heavy steps don't overlap.
   await openBook(id);

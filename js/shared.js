@@ -44,7 +44,7 @@ function sortFolder(files, named) {
   return { audio, text: texts.find((f) => /\.epub$/i.test(f.name)) || texts[0] || null, textMeta: null, images: [], pages: pdfs.find((f) => f !== extras) || null, extras,
     cover: rest.find((f) => PICTURE.test(f.name)) || null, marks };
 }
-// Looks a folder up: { id, name, parts, info, size, summary }. `info` is bork.json's contents, when it is there.
+// Looks a folder up: { id, name, author, parts, info, size, holds, summary }. `info` is bork.json's contents, when it is there.
 export async function lookUp(id) {
   const f = await drive.folder(id), manifest = f.files.find((x) => x.name === MANIFEST);
   let info = null;
@@ -54,13 +54,18 @@ export async function lookUp(id) {
   const all = [parts.audio, parts.text, parts.textMeta, parts.pages, parts.extras, parts.cover, ...parts.images].filter(Boolean);
   const size = all.reduce((n, x) => n + x.size, 0);
   const has = ['audio', parts.text ? 'text' : '', parts.pages ? 'page scan' : '', parts.extras ? 'extras' : ''].filter(Boolean).join(', ');
-  return { id, name: (info && info.title) || f.name, parts, info, seen: manifest ? manifest.modified : '', size,
-    summary: ((info && info.title) || f.name) + ' · ' + mb(size) + ' · ' + has + (parts.marks.length ? ' · bookmarks from ' + parts.marks.length + (parts.marks.length === 1 ? ' reader' : ' readers') : '') };
+  const holds = mb(size) + ' · ' + has + (parts.marks.length ? ' · bookmarks from ' + parts.marks.length + (parts.marks.length === 1 ? ' reader' : ' readers') : '');
+  return { id, name: (info && info.title) || f.name, author: (info && info.author) || '', parts, info, seen: manifest ? manifest.modified : '', size, holds,
+    summary: ((info && info.title) || f.name) + ' · ' + holds };
 }
 
 // Fetches a looked-up book's files for the Add a book sheet. The audio goes straight into the
 // store under the new book's ID; the rest are small enough to hand over in memory.
 // Resolves to what addFiles in add-book.js takes: { files, audioName, audioKept, extra }.
+// The cover picture of a looked-up book, when the folder has one as a file of its own (a cover
+// inside the audio file can't be seen until that is downloaded). Resolves to a Blob or null.
+export const coverOf = (look) => (look.parts.cover ? drive.fetchFile(look.parts.cover).catch(() => null) : Promise.resolve(null));
+
 export async function fetchBook(look, bookId, say) {
   const { parts, info } = look;
   log('fetching a shared book: ' + look.summary);
