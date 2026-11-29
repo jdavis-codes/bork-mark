@@ -10,7 +10,7 @@ import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
 import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
-import { fetchBook, lookUp } from './shared.js';
+import { fetchBook, lookUp, reconnect } from './shared.js';
 import { store } from './storage.js';
 import { $, fmt, setFill, toast } from './ui/dom.js';
 
@@ -104,7 +104,11 @@ $('addGo').addEventListener('click', async () => {
     else {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       addSay('Looking at the shared folder…', 0);
-      const got = await fetchBook(looked && looked.folder === folder ? looked.result : await lookUp(folder), id, addSay);
+      const look = looked && looked.folder === folder ? looked.result : await lookUp(folder);
+      // A book that is here already, no longer connected to its folder, is connected again.
+      const mine = await reconnect(look);
+      if (mine) { addBusy(false); closeSheet($('addDlg')); await openBook(mine.id); toast('Connected to the shared book again'); return; }
+      const got = await fetchBook(look, id, addSay);
       await addFiles(id, got.files, got);
     }
   } catch (err) {

@@ -13,6 +13,7 @@ function drive() {
   const files = new Map(), sessions = new Map(), seen = { range: 0 };   // files: id -> { id, name, mimeType, parent, body, modifiedTime }
   let seq = 0;
   const id = () => 'file' + String(++seq).padStart(4, '0') + 'abcdefghijklmnop';
+  const binned = (f) => !!f && (!!f.trashed || binned(files.get(f.parent)));   // in the bin, or inside something that is
   const put = (name, body, parent, mimeType = 'application/octet-stream') => { const f = { id: id(), name, mimeType, parent, body: Buffer.from(body), modifiedTime: new Date(Date.now() + seq * 1000).toISOString() }; files.set(f.id, f); return f; };
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': 'Location, Range, Content-Length' };
   const json = (route, o, status = 200, headers = {}) => route.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(o) });
@@ -27,7 +28,7 @@ function drive() {
     if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader' } });
     if (url.pathname === '/drive/v3/files' && method === 'GET') {
       const parent = /'([^']+)' in parents/.exec(q.get('q'))[1], named = /name = '([^']+)'/.exec(q.get('q'));
-      return json(route, { files: [...files.values()].filter((f) => f.parent === parent && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime })) });
+      return json(route, { files: [...files.values()].filter((f) => f.parent === parent && !binned(f) && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime })) });
     }
     if (url.pathname === '/drive/v3/files' && method === 'POST') {
       if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401);
@@ -38,6 +39,8 @@ function drive() {
     if ((m = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname))) {
       const f = files.get(m[1]);
       if (!f) return json(route, { error: { message: 'File not found' } }, 404);
+      if (method === 'PATCH') { if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401); Object.assign(f, JSON.parse(req.postData())); return json(route, { id: f.id }); }
+      if (q.get('alt') !== 'media') return json(route, { id: f.id, name: f.name, mimeType: f.mimeType, trashed: binned(f) });
       if (q.get('alt') !== 'media') return json(route, { id: f.id, name: f.name, mimeType: f.mimeType });
       const from = Number((/bytes=(\d+)-/.exec(req.headers().range || '') || [0, 0])[1]);
       if (from) seen.range++;
@@ -147,6 +150,26 @@ function drive() {
   });
   check('offline, the others’ bookmarks come from the device', kept === 'Ana 1', kept);
   await ctx.setOffline(false);
+  // Leaving: one's files come out of the folder, the others' bookmarks go from the book, one's own stay.
+  await page.click('#shareBtn'); await page.waitForTimeout(400);
+  check('a reader is offered to leave', await page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Leave this shared book');
+  await page.click('#shareStop'); await page.waitForFunction(() => !document.getElementById('shareGo').hidden);
+  b = (await saved(page)).books[0];
+  const after = d.inFolder(folder.id).map((f) => f.name + (f.trashed ? ' (bin)' : '')).sort().join(', ');
+  check('leaving takes one’s two files out of the folder and nobody else’s', /Ana-1a2b\.bork\.md,/.test(after) && /Jo-[0-9a-f]{4}\.bork\.json \(bin\), Jo-[0-9a-f]{4}\.bork\.md \(bin\)/.test(after) && !/book\.m4b \(bin\)/.test(after), after);
+  await page.click('#shareClose'); await page.waitForTimeout(300); await page.click('#marksBtn'); await page.waitForTimeout(400);
+  check('the book is ordinary again: one’s own bookmarks stay, the others’ are gone', !b.drive && b.marks.length === 1 && b.marks[0].note === 'Changed my mind' && (await page.$$('#marks .mark.theirs')).length === 0 && (await page.$$('#marks .mark')).length === 1
+    && await page.$eval('#marksSync', (n) => n.hidden) && await page.$eval('#shareBtn', (n) => !n.classList.contains('on')), JSON.stringify({ drive: b.drive, marks: b.marks.length }));
+  await page.click('#marksClose'); await page.waitForTimeout(300);
+  // The link again: the book that is here is connected, not downloaded a second time.
+  await page.click('#backBtn'); await page.waitForTimeout(600);
+  await page.click('#addBtn'); await page.fill('#addLink', 'https://drive.google.com/drive/folders/' + folder.id);
+  await page.waitForFunction(() => /Fox Book/.test(document.getElementById('addStatus').textContent));
+  await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
+  b = (await saved(page)).books;
+  await page.click('#marksBtn'); await page.waitForTimeout(400);
+  check('the link of a book one left connects it again', b.length === 1 && b[0].drive && b[0].drive.folder === folder.id && b[0].marks.length === 1 && (await page.$$('#marks .mark.theirs')).length === 1, JSON.stringify({ books: b.length, drive: b[0].drive }));
+  await page.click('#marksClose');
   done(page); await browser.close();
 
   // Sharing a book of one's own, and someone else adding it from the link.
@@ -193,7 +216,6 @@ function drive() {
   const json = d.inFolder(made.folder).filter((f) => f.name === 'bork.json');
   check('the sharer’s chapter names are kept up to date in the folder', json.length === 1 && json[0].modifiedTime !== wrote && (!BYTES || JSON.parse(json[0].body.toString()).chapters[0].title === 'The Real Opening'));
   const figures = await one.page.textContent('#figsLabel');
-  done(one.page); await one.browser.close();
 
   const two = await open();
   await d.attach(two.ctx);
@@ -224,7 +246,18 @@ function drive() {
     check('a later change to the sharer’s names arrives; a chapter named here stays', renamed === 'Opening, Revised, Mine', renamed);
     const theirs = await two.page.$$eval('#marks .mark.theirs', (l) => l.map((n) => n.innerText.replace(/\s+/g, ' ')));
     check('and sees the sharer’s bookmark and note', theirs.length === 1 && /Jo/.test(theirs[0]) && /what the sharer heard/.test(theirs[0]) && /Start here, then/.test(theirs[0]), JSON.stringify(theirs));
-    await two.page.click('#marksClose'); await two.page.click('#backBtn'); await two.page.waitForTimeout(600);
+    // The folder disappears (the sharer binned it): said in the Sharing sheet, nothing thrown away.
+    d.files.get(made.folder).trashed = true;
+    await two.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
+    await two.page.click('#marksClose'); await two.page.waitForTimeout(300); await two.page.click('#shareBtn'); await two.page.waitForTimeout(400);
+    const lost = await two.page.evaluate(() => ({ text: document.getElementById('shareText').textContent, link: document.getElementById('shareLink').hidden, push: document.getElementById('sharePush').hidden, stop: !document.getElementById('shareStop').hidden }));
+    check('a folder that has gone is said to be gone, with only leaving offered', /can’t be found/.test(lost.text) && lost.link && lost.push && lost.stop && (await saved(two.page)).books[0].drive.gone === true, JSON.stringify(lost));
+    await two.page.screenshot({ path: OUT + '/shared-gone.png' });
+    d.files.get(made.folder).trashed = false;
+    await two.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
+    check('when the folder comes back, so does the sharing', !(await saved(two.page)).books[0].drive.gone && !(await two.page.$eval('#shareLink', (n) => n.hidden)));
+    await two.page.click('#shareClose'); await two.page.waitForTimeout(300);
+    await two.page.click('#backBtn'); await two.page.waitForTimeout(600);
   } else {
     console.log('  skip adding a book from a folder the app made (see BYTES)');
     await two.page.goto(BASE); await two.page.click('#introSkip'); await two.page.waitForTimeout(400);
@@ -235,4 +268,13 @@ function drive() {
   await two.page.fill('#addLink', 'hello'); await two.page.waitForTimeout(100);
   check('text that isn’t a link says so, and can’t be added', /isn’t a link/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addGo', (n) => n.disabled));
   done(two.page); await two.browser.close();
+
+  // The sharer stops sharing: the book's folder goes to the bin, and the book can be shared afresh.
+  await one.page.click('#shareBtn'); await one.page.waitForTimeout(400);
+  check('the sharer is offered to stop sharing', await one.page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Stop sharing');
+  await one.page.click('#shareStop'); await one.page.waitForFunction(() => !document.getElementById('shareGo').hidden);
+  const stopped = (await saved(one.page)).books[0];
+  check('stopping moves the book’s folder to the bin, not the “Bork Mark” folder, and keeps the book and its bookmarks', d.files.get(made.folder).trashed === true && !home.trashed && !stopped.drive && stopped.marks.length === 1 && stopped.hasText,
+    JSON.stringify({ folder: d.files.get(made.folder).trashed, home: home.trashed, drive: stopped.drive }));
+  done(one.page); await one.browser.close();
 })();

@@ -14,11 +14,11 @@
 
 import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
 import * as drive from './drive.js';
-import { bookmarksData, bookmarksMarkdown, readBookmarks } from './exchange.js';
+import { bookmarksData, bookmarksMarkdown, readBookmarks, sameBook } from './exchange.js';
 import { detail, log, mb } from './log.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
-import { META, onSave, save, settings } from './state.js';
+import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
 import { $, setAttr, toast } from './ui/dom.js';
@@ -116,6 +116,7 @@ export async function refreshShared(mine) {
   mine.sharedAt = Date.now();
   try {
     const f = await drive.folder(b.drive.folder), had = new Map((mine.shared || []).map((s) => [s.id, s])), now = [];
+    if (b.drive.gone) { delete b.drive.gone; save(true); log('the shared folder is back'); renderShare(); }
     // The sharer's chapter names, when bork.json has changed since it was last read.
     const manifest = f.files.find((x) => x.name === MANIFEST);
     if (manifest && !b.drive.owner && manifest.modified !== b.drive.infoSeen) {
@@ -136,7 +137,10 @@ export async function refreshShared(mine) {
     mine.shared = now;
     detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
     if (changed) { store('write', b.id, 'shared', new Blob([JSON.stringify(now)], { type: 'application/json' })).catch(() => {}); renderMarks(); renderShare(); }
-  } catch (err) { detail('shared bookmarks not refreshed: ' + said(err)); }
+  } catch (err) {
+    detail('shared bookmarks not refreshed: ' + said(err));
+    if (err.status === 404 && cur === mine) folderGone(b);
+  }
   sync();
 }
 // Back on screen: see what the others have added. Leaving: one's own go up, if a change is still waiting.
@@ -144,6 +148,18 @@ document.addEventListener('visibilitychange', () => {
   if (!cur || !cur.book.drive) return;
   if (document.visibilityState === 'visible') refreshShared(cur); else sync();
 });
+
+// The folder can't be found: deleted, in the bin, or no longer shared by link. Nothing is reset
+// by itself, since it may come back (refreshShared clears this when it does) and the others'
+// bookmarks already fetched are worth keeping meanwhile. Sending stops, and the Sharing sheet says
+// so and offers to stop sharing. One's own bookmarks are the book's, on the device, all along.
+function folderGone(b) {
+  if (b.drive.gone) return;
+  b.drive.gone = true;
+  save(true);
+  log('the shared folder can’t be found');
+  renderShare(); renderSync();
+}
 
 // ---------- publishing one's own ----------
 // A short mark of what the bookmarks file would hold, to tell whether it has changed since it was published.
@@ -184,8 +200,12 @@ const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
 const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
 const infoStale = (b) => !!b.drive.owner && infoSum(b) !== b.drive.infoSum;   // the sharer's copy keeps bork.json up to date too
-const stale = (b) => !!b.drive && drive.canWrite && (marksStale(b) || infoStale(b));
+const stale = (b) => !!b.drive && !b.drive.gone && drive.canWrite && (marksStale(b) || infoStale(b));
 const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) : '');
+// After Drive says something is missing: is it the folder itself?
+async function stillThere(b) {
+  try { await drive.folder(b.drive.folder); } catch (err) { if (err.status === 404 && cur && cur.book === b) folderGone(b); }
+}
 // Sends whichever of the two has changed.
 async function send(b) {
   if (marksStale(b) || !b.drive.data) await publishMarks(b);
@@ -205,7 +225,7 @@ async function sync() {
   if (b && stale(b) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
     const sum = stamp(b);
     syncing = true; renderSync();
-    try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); }
+    try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); if (err.status === 404) await stillThere(b); }
     syncing = false;
     if (cur && cur.book === b && stale(b) && stamp(b) !== sum) later();   // changed again meanwhile
   }
@@ -321,14 +341,18 @@ export function renderShare() {
   if ($('shareBtn').hidden) return;
   $('shareBtn').classList.toggle('on', !!b.drive);
   setAttr($('shareBtn'), 'aria-label', b.drive ? 'Sharing: this book is shared' : 'Share this book');
+  const gone = !!b.drive && !!b.drive.gone;
   $('shareTitle').textContent = b.drive ? 'Shared book' : 'Share this book';
-  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive; $('sharePush').hidden = !b.drive || !drive.canWrite;
-  $('shareFolder').hidden = !b.drive;
+  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone; $('sharePush').hidden = !b.drive || gone || !drive.canWrite;
+  $('shareFolder').hidden = !b.drive || gone;
+  $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
+  $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
   if (b.drive) $('shareFolder').href = 'https://drive.google.com/drive/folders/' + b.drive.folder;
   for (const id of ['shareGo', 'sharePush']) $(id).disabled = !!working;
   if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
   if (working) { $('shareText').textContent = working; return; }
   if (!b.drive) { $('shareText').textContent = 'Not shared yet.'; return; }
+  if (gone) { $('shareText').textContent = 'The shared folder can’t be found: it was deleted, is in the bin, or is no longer shared by link. The book and your own bookmarks are safe on this device.'; return; }
   const others = (cur.shared || []).filter((s) => s.marks.length), n = others.reduce((k, s) => k + s.marks.length, 0);
   $('shareText').textContent = [b.drive.owner ? 'Shared from your Google Drive' : 'A shared book',
     n ? n + (n === 1 ? ' bookmark' : ' bookmarks') + ' from ' + others.map((s) => s.who).join(', ') : 'no bookmarks from others yet',
@@ -358,6 +382,50 @@ $('sharePush').addEventListener('click', () => work('Publishing', async (mine) =
   await send(mine.book);
   toast('Your bookmarks are published');
 }));
+// Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
+// device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
+// the book's folder to the bin, and a reader's copy moves that reader's two bookmark files there,
+// so the others stop seeing them. A folder that is already gone needs nothing done in Drive.
+$('shareStop').addEventListener('click', () => work('Leaving', async (mine) => {
+  const b = mine.book, d = b.drive, own = [d.data, d.mine].filter(Boolean), inDrive = !d.gone && (d.owner || own.length > 0);
+  renderShare();
+  let left = '';   // what could not be taken out of Drive
+  if (inDrive) {
+    // First, while the tap still allows Google's window to open. The sharer can't stop without it;
+    // a reader leaves anyway, and is told their files are still there.
+    try { await drive.signIn(); } catch (err) { if (d.owner) throw err; left = said(err); }
+  }
+  if (!confirm(d.gone ? 'Stop sharing “' + b.title + '” on this device?\n\nThe book and your own bookmarks stay. Other readers’ bookmarks are removed from it.'
+    : d.owner ? 'Stop sharing “' + b.title + '”?\n\nIts folder moves to the bin in your Google Drive, so the link stops working for everyone. The book and your own bookmarks stay on this device, and on theirs.'
+    : 'Leave “' + b.title + '”?\n\nThe book and your own bookmarks stay on this device. Other readers’ bookmarks are removed from it' + (own.length && !left ? ', and yours are taken out of the shared folder.' : '.'))) return;
+  if (inDrive && !left) {
+    try { if (d.owner) await drive.trash(d.folder); else for (const id of own) await drive.trash(id); } catch (err) { if (d.owner) throw err; left = said(err); }
+  }
+  delete b.drive;
+  save(true);
+  await store('remove', b.id, 'shared').catch(() => {});
+  if (cur === mine) { mine.shared = undefined; mine.sharedAt = 0; renderMarks(); }
+  log((d.owner ? 'stopped sharing ' : 'left the shared book ') + b.title + (left ? ' (bookmark files left in the folder: ' + left + ')' : ''));
+  toast(left ? 'Left. Your bookmark files are still in the folder (' + d.stem + '.bork…): delete them in Google Drive' : d.owner ? 'No longer shared' : 'You’ve left the shared book', left ? 'warn' : undefined);
+}));
+// A link to a book that is already here, unshared (left earlier, or added from the same files):
+// that book is connected to the folder again instead of being downloaded a second time. Resolves
+// to the book, or null when none of the books here is this one.
+export async function reconnect(look) {
+  for (const b of state.books) {
+    if (b.drive) continue;
+    const audio = look.parts.audio, file = await stored(b.id, 'audio');
+    const same = look.info && Number(look.info.duration) ? sameBook(look.info, b) : !!file && b.audioName === audio.name && file.size === audio.size;
+    if (!same) continue;
+    b.drive = { folder: look.id, name: look.name };
+    applyInfo(b, look.info); b.drive.infoSeen = look.seen;
+    save(true);
+    log('connected ' + b.title + ' to its shared folder again');
+    if (cur && cur.book === b) { cur.sharedAt = 0; loadShared(cur); renderShare(); }   // open already: opening it won't do this
+    return b;
+  }
+  return null;
+}
 $('shareLink').addEventListener('click', async () => {
   if (!cur || !cur.book.drive) return;
   const url = drive.linkTo(cur.book.drive.folder);
