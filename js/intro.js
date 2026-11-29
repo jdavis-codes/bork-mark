@@ -7,16 +7,18 @@ import { closeSheet } from './ui/sheets.js';
 
 // Shown once to someone with an empty library; Settings can show it again.
 const INTRO = [
-  { art: 'M7 4h10v16l-5-4-5 4z', title: 'Bookmark without touching your phone',
-    body: 'Bork Mark plays your audiobooks. Press a button on your headphones and it saves the passage you just heard, in the book’s own words. Everything stays on this device.' },
+  { art: 'M7 4h10v16l-5-4-5 4z', title: 'Bookmarks you can read',
+    body: 'Bork Mark plays your audiobooks. Bookmark a passage and it listens to the few seconds you just heard, finds them in the book’s text, and saves them as a quote in the book’s own words.' },
+  { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
+    body: 'Open Bookmarks to read what you saved. Trim a quote to the sentences you want by tapping them or dragging its ends, then copy or share it with a citation.' },
   { art: 'M12 5v14M5 12h14', title: 'Add a book',
     body: 'Pick the audio file (M4B, M4A or MP3). Add the EPUB as well to get exact quotes, and a PDF if you want the printed page numbers. Files need to be free of copy protection.' },
-  { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark from anywhere',
-    body: 'Double- or triple-press your headphone button, press next track on a watch, or tap Bookmark. It works with the phone locked. Settings decides what each button does.' },
-  { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
-    body: 'The app listens to a few seconds around each bookmark and finds them in the text. Open Bookmarks to trim a quote to the sentences you want, then copy or share it with a citation.' },
+  { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark without your phone',
+    body: 'Out walking or driving, a double or triple press on your headphone button can bookmark instead of skipping. So can next track on a watch. It works with the phone locked, and Settings decides what each button does.' },
+  { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Everything stays on this device',
+    body: 'There is no account and no server. Your books and bookmarks are saved in this browser’s own storage on your phone, like an app’s files, and nothing is uploaded. Even the listening happens here, with a small speech model that is downloaded once.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true,
-    body: 'Safari clears a website’s saved files after about a week without a visit. An app on the Home Screen is exempt, so your books and bookmarks stay.',
+    body: 'One thing to know about that storage: Safari clears a website’s saved files after about a week without a visit. An app on the Home Screen is exempt, so your books and bookmarks stay.',
     other: 'Installed, Bork Mark opens in its own window, works without a connection, and the browser is less likely to clear your books to save space.' },
 ];
 let introAt = 0;
