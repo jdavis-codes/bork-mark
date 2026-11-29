@@ -73,7 +73,7 @@ A shared book is a Google Drive folder that anyone with the link can open. The a
 - **Chapter names.** A book shared from the app carries its chapter names, so nobody else's copy has to listen to each chapter to name it again. When the sharer renames a chapter, the others get the new name the next time the book opens; a chapter you named yourself is left alone.
 - **Sharing a book of yours.** The people button beside ⓘ in the player opens the Sharing sheet, which explains all this; **Share this book…** there uploads its files and your bookmarks to a folder of its own, named for the book, inside a “Bork Mark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link. Or make the folder by hand: put in the audio, and the EPUB and PDFs if you have them, and share it with “Anyone with the link”.
 
-Reading needs no Google account. Publishing does, and Google only lets the app write to folders it made or was given, so for now it is the person who shared the book from the app who can be sure of publishing into it. Share only books you may share.
+Reading needs no Google account. Sharing a book and sending bookmarks do, and that sign-in is for now open only to beta testers (the Sharing sheet says whom to email). Google lets the app write only to folders it made itself, so for now only the person who shared the book from the app can send bookmarks into its folder; other readers are told so the first time, and their bookmarks stay on their own devices. Share only books you may share.
 
 Sharing is off until the copy has its own Google keys: an API key (restricted to the Drive API and to the site's address) and an OAuth client ID for a web app, from one Google Cloud project, set at the top of `js/drive.js`.
 
