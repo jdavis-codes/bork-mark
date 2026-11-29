@@ -2,6 +2,7 @@
 // is doing follows what the app is doing.
 
 import { newBorky } from './borky.js';
+import { readySound, sound } from './sounds.js';
 import { $, audio } from './ui/dom.js';
 
 // People who ask for less motion get the plain drawing: no state class at all.
@@ -11,7 +12,8 @@ const logo = place('logo'), cover = place('coverBorky');
 
 // The header's Borky sketches himself in when the page loads. After that both are: asleep once the
 // sleep timer has stopped the book (until it plays again), panting along while a book plays, idling
-// otherwise. A tap or click makes one bark twice, then he goes back to what he was doing.
+// otherwise. A tap or click makes one bark twice, out loud if sounds are on, then he goes back to what
+// he was doing.
 let asleep = false;
 const busy = new Set();          // those in the middle of an entrance or a bark
 function settle() {
@@ -27,7 +29,20 @@ function act(b, classes, ms) {
   setTimeout(() => { busy.delete(b); settle(); }, ms);
 }
 if (!still.matches) { act(logo, 'sketch flat go', 3400); settle(); }   // the sketch runs about 3.2 s
-for (const b of [logo, cover]) b.addEventListener('click', () => { if (!still.matches && !busy.has(b)) act(b, 'bark go', 950); });
+for (const b of [logo, cover]) b.addEventListener('click', () => {
+  if (busy.has(b)) return;
+  const heard = sound('bark');
+  if (still.matches) return;
+  // On iOS the sound starts a moment after the tap, so the bark waits for it to be heard (but not
+  // for long, in case it never is).
+  if (!heard) { act(b, 'bark go', 950); return; }
+  busy.add(b);
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; act(b, 'bark go', 950); } };
+  heard.addEventListener('playing', begin, { once: true });
+  setTimeout(begin, 400);
+});
+readySound('bark');
 audio.addEventListener('play', () => { asleep = false; settle(); });
 audio.addEventListener('pause', settle);
 still.addEventListener('change', () => { if (still.matches) for (const b of [logo, cover]) b.setAttribute('class', 'borky'); else settle(); });

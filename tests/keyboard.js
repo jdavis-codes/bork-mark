@@ -40,5 +40,25 @@ const { open, addBook, check, done, OUT } = require('./lib');
     if (name === 'Bookmarks search') await page.click('#marksSearchCancel');
     await page.click(close); await page.waitForTimeout(350);
   }
+  // A note on a bookmark: the field is inside a card in the Bookmarks sheet.
+  await page.click('#markBtn'); await page.waitForTimeout(200);
+  await page.evaluate(async () => { const { state } = await import('./js/state.js'); Object.assign(state.books[0].marks[0], { status: 'transcribed', transcript: 'heard words' }); });
+  await page.click('#marksBtn'); await page.waitForTimeout(400);
+  await page.click('#marks button[aria-label="Add a note"]'); await page.waitForSelector('#marks .noteedit textarea');
+  await keyboard(true);
+  let r = await fits('#marksDlg', '#marks .noteedit textarea');
+  check('Bookmark note: sheet and field above the keyboard', r.ok, 'sheet ' + r.sheet + ', visible ' + r.seen);
+  await page.screenshot({ path: OUT + '/keyboard-note.png' });
+  await keyboard(false); await page.click('#marks .noteedit button:not(.primary)'); await page.click('#marksClose'); await page.waitForTimeout(350);
+  // The link to a shared book, at the foot of Add a book.
+  await page.click('#backBtn'); await page.waitForTimeout(600);
+  await page.click('#addBtn'); await page.waitForTimeout(400);
+  await page.focus('#addLink');
+  await keyboard(true);
+  r = await fits('#addDlg', '#addLink');
+  check('Add a book (shared link): sheet and field above the keyboard', r.ok, 'sheet ' + r.sheet + ', visible ' + r.seen);
+  await page.screenshot({ path: OUT + '/keyboard-addDlg.png' });
+  await keyboard(false); await page.waitForTimeout(150);
+  await page.click('#addCancel'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();

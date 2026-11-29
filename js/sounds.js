@@ -58,22 +58,35 @@ const SOUNDS = {
   fwd: [[700, 45], [1050, 55]],
   back: [[1050, 45], [700, 55]],
   figure: [[660, 90], [880, 90], [1100, 150]],
+  bark: [[620, 120], [0, 168], [560, 140]],   // Borky, tapped: two barks 0.42 s apart, as his two lunges are (a pitch of 0 is a rest)
 };
 // How the notes are voiced. Each style may change the pitch and length of a
-// note and shapes its wave and its fade: `wave(x)` takes the position in the
-// cycle (0 to 1) and `fade(k, len)` the sample's place in the note.
+// note and shapes its wave and its fade: `wave(x)` takes the number of
+// cycles so far (its fraction is the position in the cycle) and `fade(k, len)` the sample's place in the note.
 const sine = (x) => Math.sin(2 * Math.PI * x);
 const VOICES = {
   chime: { pitch: 1, stretch: 1, wave: sine, fade: (k, len) => Math.min(1, k / 200, (len - k) / 400) },
   soft: { pitch: 0.5, stretch: 1.5, wave: sine, fade: (k, len) => Math.min(1, k / 700, (len - k) / 1100) },
   bell: { pitch: 1, stretch: 2.2, wave: (x) => (sine(x) + 0.5 * sine(2 * x) + 0.25 * sine(3 * x)) / 1.75, fade: (k, len) => Math.min(1, k / 60) * Math.exp(-4 * k / len) },
   click: { pitch: 1.6, stretch: 0.28, wave: (x) => (sine(x) > 0 ? 0.6 : -0.6), fade: (k, len) => Math.min(1, k / 20, (len - k) / 60) },
+  // A robot dog's bark, after how a real one looks on a spectrogram: a burst under a fifth of a second
+  // that starts hard and dies away, a stack of harmonics strongest around 1 kHz whose pitch jumps up
+  // and falls back (`slide(t)`, t from 0 to 1 along the note), a rough undertone at half the pitch, and
+  // breath: noise let through a band around `band` Hz, `noise(t)` of the mix, most at the start.
+  bark: { pitch: 0.6, stretch: 1.25,
+    wave: (x) => (0.5 * sine(x) + 0.9 * sine(2 * x) + 0.7 * sine(3 * x) + 0.4 * sine(4 * x) + 0.25 * sine(5 * x) + 0.15 * sine(6 * x) + 0.35 * sine(0.5 * x)) / 2.6,
+    slide: (t) => 0.8 + 0.5 * Math.exp(-(((t - 0.22) / 0.25) ** 2)),
+    band: 1100, noise: (t) => 0.3 + 0.4 * Math.exp(-9 * t),
+    fade: (k, len) => 1.7 * Math.min(1, k / 250) * Math.exp(-3.4 * k / len) * Math.min(1, (len - k) / 200) },   // 1.7: as loud as the other voices
 };
 // Which setting names each sound's voice.
 const WHEN = { mark: 'soundMark', fwd: 'soundSkip', back: 'soundSkip', figure: 'soundFigure' };
+// Sounds that always have the same voice.
+const OWN = { bark: 'bark' };
 // The voice chosen for a sound, or 'none'. Settings saved when there was one
 // style for everything, and a switch per event, are read as they were meant.
 function voiceOf(key) {
+  if (OWN[key]) return OWN[key];
   const v = settings[WHEN[key]];
   if (v === false) return 'none';
   return typeof v === 'string' ? v : settings.soundStyle || 'chime';
@@ -87,7 +100,23 @@ function toneWav(notes, name) {
   let at = 0;
   notes.forEach(([freq], n) => {
     const len = lengths[n], f = freq * voice.pitch;
-    for (let k = 0; k < len; k++) v.setInt16(44 + (at + k) * 2, Math.round(voice.wave((f * k / rate) % 1) * voice.fade(k, len) * level * 32767), true);
+    let x = 0;   // how many cycles the wave has made; counted up, so that a sliding pitch stays smooth
+    // Noise, for a voice that has some: white noise through a resonator at the voice's band. The same
+    // numbers every time, so a sound is the same sound each time it is made.
+    const r = 0.93, b1 = 2 * r * Math.cos(2 * Math.PI * (voice.band || 1000) / rate), b2 = -r * r;
+    let seed = 12345 + n, y1 = 0, y2 = 0;
+    for (let k = 0; f && k < len; k++) {
+      let s = voice.wave(x);
+      if (voice.noise) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const y = (seed / 2147483648 - 1) * (1 - r) * 1.2 + b1 * y1 + b2 * y2;
+        y2 = y1; y1 = y;
+        const mix = voice.noise(k / len);
+        s = s * (1 - mix) + Math.max(-1, Math.min(1, y)) * mix;
+      }
+      v.setInt16(44 + (at + k) * 2, Math.round(s * voice.fade(k, len) * level * 32767), true);
+      x += f * (voice.slide ? voice.slide(k / len) : 1) / rate;
+    }
     at += len + Math.floor(rate * gap);
   });
   return new Blob([buf], { type: 'audio/wav' });
@@ -117,10 +146,21 @@ export function retuneSounds(preview) {
   fxReady = false;   // the silent first play happens again at the next press of play
   if (preview && fx[preview] && voiceOf(preview) !== 'none') fx[preview].play().catch(() => {});
 }
+// Makes a sound's player ahead of its first use, so that use does not wait for it to load.
+export function readySound(key) {
+  if (fx[key]) return fx[key];
+  const a = fx[key] = new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))));
+  a.preload = 'auto'; a.load();
+  return a;
+}
+// Plays a sound, and returns its player (or nothing when sounds are off): on iOS a sound starts a
+// moment after it is asked for, and a caller with something to show in time with it can wait for
+// the player's "playing" event.
 export function sound(key) {
-  const a = fx[key];
-  if (!settings.sounds || !a || voiceOf(key) === 'none') return;
+  if (!settings.sounds || voiceOf(key) === 'none') return;
+  const a = readySound(key);
   try { a.currentTime = 0; } catch (e) {}
   const p = a.play();
   if (p) p.catch((e) => log('sound "' + key + '" did not play: ' + e.name));
+  return a;
 }

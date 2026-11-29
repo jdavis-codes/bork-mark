@@ -78,7 +78,7 @@ async function namingPass(auto) {
       while (cur === mine && (queueBusy || probing)) { say('Waiting for bookmarks to finish…'); await rest(500); }
       if (cur !== mine || (auto && !canWork())) break;   // put away: carries on when back
       const ch = b.chapters[i];
-      if (ch.src !== 'you') {
+      if (ch.src !== 'you' && ch.src !== 'shared') {   // not ones named by hand, here or by whoever shared the book
         say((auto ? 'Naming chapters from the book’s contents: ' : 'Listening to the start of chapter ') + (i + 1) + ' of ' + b.chapters.length + '…');
         // The first chapter usually opens with the title and credits, which are
         // not in the book's text: listen further in before giving up on it.

@@ -5,6 +5,7 @@ import { chapterOutline, cur, setMediaSession } from './player.js';
 import { removeBook } from './library.js';
 import { findPages } from './quotes.js';
 import { showLibrary } from './screens.js';
+import { renderShare } from './shared.js';
 import { META, resolveMeta, save } from './state.js';
 import { $, el, fmt, icon, toast } from './ui/dom.js';
 import { setScroll } from './ui/marquee.js';
@@ -150,6 +151,7 @@ export function renderInfo() {
   $('pageAct').classList.toggle('has', !!b.pageSrcName);
   $('extrasAct').classList.toggle('has', !!b.hasExtras);
   $('coverAct').classList.toggle('has', !!b.hasCover);
+  renderShare();
 }
 // Title and author changed: update everywhere they show.
 export function metaChanged() {

@@ -57,6 +57,7 @@ export const DEFAULTS = {
   citeTimeText: 'audiobook, {time}',
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
+  iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };
 export const settings = state.settings = {
@@ -67,7 +68,11 @@ export const settings = state.settings = {
 };
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;
+// Told of every save: `fn` runs each time, so it should do next to nothing itself (shared.js sets a timer).
+const savers = [];
+export const onSave = (fn) => { savers.push(fn); };
 export function save(now) {
+  for (const fn of savers) fn();
   const write = () => {
     saveTimer = null;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Not saved: storage is full', 'warn'); }

@@ -10,6 +10,7 @@ import { detail, log, mb } from './log.js';
 import { addMark, renderMarks } from './marks.js';
 import { runQueue } from './queue.js';
 import { afterMotion, renderMini, showPlayer } from './screens.js';
+import { loadShared } from './shared.js';
 import { checkSleep, setSleep, sleep } from './sleep.js';
 import { keepAlive, keepAliveLater, keepOn, primeSounds, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
@@ -108,6 +109,7 @@ function showBook(book, file, blob, coverAt) {
     if (book.hasText) busyWhile('Loading text', loadBookText(mine));
     if (book.pageSrcName) busyWhile('Loading pages', loadPageScan(mine));
     if (book.hasExtras) loadExtras(mine);
+    if (book.drive) loadShared(mine);
   });
 }
 

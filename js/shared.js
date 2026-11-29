@@ -1,0 +1,451 @@
+// Shared books: a Google Drive folder that holds a book's files and one bookmarks file per reader.
+// Fetching such a book onto this device, showing the other readers' bookmarks, publishing one's
+// own, and putting a book of one's own into a new folder. The Drive calls themselves are in drive.js.
+//
+// A folder holds the audio, and whichever of these there are: the text (an EPUB, Markdown or plain
+// text), a PDF page scan, an extras PDF, a cover picture, and each reader's bookmarks. Those are
+// two files: `<reader>.bork.json` for the app, and `<reader>.bork.md` beside it, which is only
+// for reading (it opens cleanly in Google Drive). A `.bork.md` with no `.bork.json` beside it is
+// an export in the format of exchange.js, or from before there were two, and is read as that. A folder made by hand works as it is. One made here also has `bork.json`,
+// which names each file and gives the book's details, and carries the text as this app keeps it
+// (the text, what was found in it, its pictures), since the EPUB itself is not kept. It also holds
+// what the sharer's copy has worked out by listening, so that nobody else's has to: the chapters'
+// names, and where in the text the audio has been heard to be (see infoOf).
+
+import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
+import * as drive from './drive.js';
+import { bookmarksData, bookmarksMarkdown, readBookmarks, sameBook } from './exchange.js';
+import { detail, log, mb } from './log.js';
+import { renderMarks } from './marks.js';
+import { cur } from './player.js';
+import { META, onSave, save, settings, state } from './state.js';
+import { download, store, stored } from './storage.js';
+import { busy } from './ui/busy.js';
+import { $, setAttr, setText, toast } from './ui/dom.js';
+import { closeSheet } from './ui/sheets.js';
+
+const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
+const MANIFEST = 'bork.json';
+const said = (err) => (err && err.message) || String(err);
+// The files that hold readers' bookmarks: each .bork.json, and each .bork.md that has none beside it.
+const readerFiles = (files) => files.filter((f) => DATA.test(f.name) || (MARKS.test(f.name) && !files.some((x) => x.name === f.name.replace(MARKS, '.bork.json'))));
+
+// ---------- what is in a folder ----------
+// Which file is which: by bork.json when the folder has one, else by kind of file. Of two PDFs,
+// the one named like extras is the extras.
+function sortFolder(files, named) {
+  const by = (name) => (name && files.find((f) => f.name === name)) || null;
+  const marks = readerFiles(files);
+  if (named) return { audio: by(named.audio), text: by(named.text), textMeta: by(named.textMeta), images: (named.images || []).map(by), pages: by(named.pages), extras: by(named.extras), cover: by(named.cover), marks };
+  const rest = files.filter((f) => !MARKS.test(f.name) && !DATA.test(f.name) && f.name !== MANIFEST);
+  const audio = rest.filter((f) => AUDIO.test(f.name) || /^audio\//.test(f.type)).sort((x, y) => y.size - x.size)[0] || null;
+  const texts = rest.filter((f) => TEXT.test(f.name)), pdfs = rest.filter((f) => PDF.test(f.name));
+  const extras = pdfs.find((f) => /extra|supplement|companion|figure|bonus/i.test(f.name)) || null;
+  return { audio, text: texts.find((f) => /\.epub$/i.test(f.name)) || texts[0] || null, textMeta: null, images: [], pages: pdfs.find((f) => f !== extras) || null, extras,
+    cover: rest.find((f) => PICTURE.test(f.name)) || null, marks };
+}
+// Looks a folder up: { id, name, parts, info, size, summary }. `info` is bork.json's contents, when it is there.
+export async function lookUp(id) {
+  const f = await drive.folder(id), manifest = f.files.find((x) => x.name === MANIFEST);
+  let info = null;
+  if (manifest) try { info = JSON.parse(await (await drive.fetchFile(manifest)).text()); } catch (e) { /* unreadable: go by the kinds of file */ }
+  const parts = sortFolder(f.files, info && info.files);
+  if (!parts.audio) throw new Error('No audiobook in that folder');
+  const all = [parts.audio, parts.text, parts.textMeta, parts.pages, parts.extras, parts.cover, ...parts.images].filter(Boolean);
+  const size = all.reduce((n, x) => n + x.size, 0);
+  const has = ['audio', parts.text ? 'text' : '', parts.pages ? 'page scan' : '', parts.extras ? 'extras' : ''].filter(Boolean).join(', ');
+  return { id, name: (info && info.title) || f.name, parts, info, seen: manifest ? manifest.modified : '', size,
+    summary: ((info && info.title) || f.name) + ' · ' + mb(size) + ' · ' + has + (parts.marks.length ? ' · bookmarks from ' + parts.marks.length + (parts.marks.length === 1 ? ' reader' : ' readers') : '') };
+}
+
+// Fetches a looked-up book's files for the Add a book sheet. The audio goes straight into the
+// store under the new book's ID; the rest are small enough to hand over in memory.
+// Resolves to what addFiles in add-book.js takes: { files, audioName, audioKept, extra }.
+export async function fetchBook(look, bookId, say) {
+  const { parts, info } = look;
+  log('fetching a shared book: ' + look.summary);
+  await download(bookId, 'audio', drive.source(parts.audio), (p) => say('Downloading the audiobook… ' + Math.round(p * 100) + '%', p * 0.8));
+  const files = { af: await stored(bookId, 'audio') };
+  // Anything but the audio that can't be fetched is left out rather than stopping the book.
+  const optional = async (what, get) => { try { return await get(); } catch (err) { log(what + ' not fetched: ' + said(err)); return null; } };
+  say('Fetching the rest…', 0.8);
+  if (parts.text && parts.textMeta) {
+    files.doc = await optional('text', async () => {
+      const kept = JSON.parse(await (await drive.fetchFile(parts.textMeta)).text()), images = [];
+      for (const f of parts.images) images.push(f ? await drive.fetchFile(f) : new Blob([]));
+      return { text: await (await drive.fetchFile(parts.text)).text(), toc: kept.toc || [], pages: kept.pages || [], figures: kept.figures || [], images, ...Object.fromEntries(META.map((k) => [k, (info && info[k]) || ''])) };
+    });
+  } else if (parts.text) files.tf = await optional('text', () => drive.fetchFile(parts.text));
+  if (parts.pages) files.pf = await optional('page scan', () => drive.fetchFile(parts.pages));
+  if (parts.extras) files.xf = await optional('extras', () => drive.fetchFile(parts.extras));
+  if (parts.cover) files.cf = await optional('cover', () => drive.fetchFile(parts.cover));
+  const extra = { drive: { folder: look.id, name: look.name } };
+  if (info) extra.fromText = Object.fromEntries(META.map((k) => [k, String(info[k] || '')]));   // the details as the sharer had them
+  if (files.doc) extra.drive.text = true;   // the sharer's very text, so places in it mean the same here
+  // Once the book is made: the chapter names and the rest of what the sharer's copy worked out.
+  const finish = (book) => { applyInfo(book, info); book.drive.infoSeen = look.seen; };
+  return { files, audioName: parts.audio.name, audioKept: true, textName: (info && info.textName) || undefined, extra, finish };
+}
+
+// ---------- the other readers' bookmarks ----------
+// Kept with the open book as cur.shared: [{ id, modified, who, marks }], one entry per reader's
+// file. They are shown in the Bookmarks sheet among one's own, and never mixed into book.marks.
+// A copy stays on the device so they are there offline.
+const AGAIN = 60000;   // not asked for more often than this
+function theirMarks(file, source) {
+  let meta = {}, marks = [];
+  if (DATA.test(file.name)) { try { const j = JSON.parse(source); meta = j || {}; marks = (Array.isArray(meta.marks) ? meta.marks : []).filter((k) => k && typeof k.t === 'number' && k.t >= 0); } catch (e) { /* unreadable: nothing from this reader */ } }
+  else ({ meta, marks } = readBookmarks(source));
+  const who = String(meta.by || file.name.replace(MARKS, '').replace(DATA, '').replace(/-[0-9a-f]{4}$/, '') || 'A reader').slice(0, 40);
+  return marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
+    id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
+    status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',
+    before: k.before || '', after: k.after || '', transcript: k.transcript || '', page: k.page || '', section: k.section || '', note: k.note ? String(k.note) : '',
+  }));
+}
+export async function loadShared(mine) {
+  if (!mine.book.drive) return;
+  const kept = await stored(mine.book.id, 'shared');
+  renderSync();
+  if (kept && cur === mine && !mine.shared) try { mine.shared = JSON.parse(await kept.text()); renderMarks(); renderShare(); } catch (e) { /* fetched again below */ }
+  await refreshShared(mine);
+}
+export async function refreshShared(mine) {
+  const b = mine.book;
+  if (!b.drive || !drive.canRead || !navigator.onLine || Date.now() - (mine.sharedAt || 0) < AGAIN) return;
+  mine.sharedAt = Date.now();
+  try {
+    const f = await drive.folder(b.drive.folder), had = new Map((mine.shared || []).map((s) => [s.id, s])), now = [];
+    if (b.drive.gone) { delete b.drive.gone; save(true); log('the shared folder is back'); renderShare(); }
+    // The sharer's chapter names, when bork.json has changed since it was last read.
+    const manifest = f.files.find((x) => x.name === MANIFEST);
+    if (manifest && !b.drive.owner && manifest.modified !== b.drive.infoSeen) {
+      let info = null;
+      try { info = JSON.parse(await (await drive.fetchFile(manifest)).text()); } catch (e) { /* unreadable: leave the names as they are */ }
+      if (cur !== mine) return;
+      b.drive.infoSeen = manifest.modified;
+      if (applyInfo(b, info)) { detail('chapter names taken from the shared folder'); chaptersChanged(); } else save(true);
+    }
+    for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine && x.id !== b.drive.data)) {
+      const same = had.get(file.id);
+      if (same && same.modified === file.modified) { now.push(same); continue; }
+      const marks = theirMarks(file, await (await drive.fetchFile(file)).text());
+      now.push({ id: file.id, modified: file.modified, who: marks.length ? marks[0].who : '', marks });
+    }
+    if (cur !== mine) return;
+    const changed = JSON.stringify(now) !== JSON.stringify(mine.shared || []);
+    mine.shared = now;
+    detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
+    if (changed) { store('write', b.id, 'shared', new Blob([JSON.stringify(now)], { type: 'application/json' })).catch(() => {}); renderMarks(); renderShare(); }
+  } catch (err) {
+    detail('shared bookmarks not refreshed: ' + said(err));
+    if (err.status === 404 && cur === mine) folderGone(b);
+  }
+  sync();
+}
+// Back on screen: see what the others have added. Leaving: one's own go up, if a change is still waiting.
+document.addEventListener('visibilitychange', () => {
+  if (!cur || !cur.book.drive) return;
+  if (document.visibilityState === 'visible') refreshShared(cur); else sync();
+});
+
+// The folder can't be found: deleted, in the bin, or no longer shared by link. Nothing is reset
+// by itself, since it may come back (refreshShared clears this when it does) and the others'
+// bookmarks already fetched are worth keeping meanwhile. Sending stops, and the Sharing sheet says
+// so and offers to stop sharing. One's own bookmarks are the book's, on the device, all along.
+function folderGone(b) {
+  if (b.drive.gone) return;
+  b.drive.gone = true;
+  save(true);
+  log('the shared folder can’t be found');
+  renderShare(); renderSync();
+}
+
+// ---------- publishing one's own ----------
+// A short mark of what the bookmarks file would hold, to tell whether it has changed since it was published.
+function marksSum(b) {
+  let h = 5381;
+  for (const m of b.marks) for (const c of m.t + '|' + m.status + '|' + (m.before || '') + (m.after || '') + (m.transcript || '') + '|' + (m.note || '')) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  return b.marks.length + ':' + h;
+}
+// The name the others see: the first name of the Google account, asked for once.
+async function myName() {
+  if (!settings.shareName) { settings.shareName = ((await drive.me().catch(() => '')).split(/\s+/)[0] || 'A reader').slice(0, 40); save(true); }
+  return settings.shareName;
+}
+const fileSafe = (s) => s.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ /g, '-').slice(0, 40) || 'reader';
+// Writes this reader's bookmarks into the book's folder, as the app's file and the one for reading:
+// new ones the first time, the same ones after.
+export async function publishMarks(b) {
+  const by = await myName(), sum = marksSum(b);
+  if (!b.drive.stem) b.drive.stem = fileSafe(by) + '-' + crypto.randomUUID().slice(0, 4);
+  // A file that has since been deleted from the folder is made again.
+  const put = (key, ext, text, type) => {
+    const blob = new Blob([text], { type }), fresh = () => drive.upload({ name: b.drive.stem + ext, blob, parent: b.drive.folder });
+    return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
+  };
+  try {
+    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by), 'application/json');
+    b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');
+  } catch (err) {
+    // Google lets this app write only where it made the folder itself, so in a folder someone
+    // else shared a reader's bookmarks are refused (403). Remembered, so it isn't tried and
+    // offered over and over: the bookmarks stay on the device, as they always are.
+    if (err.status !== 403 || b.drive.owner) throw err;
+    b.drive.closed = true;
+    save(true);
+    log('the shared folder refused this reader’s bookmarks: ' + said(err));
+    if (cur && cur.book === b) { renderShare(); renderSync(); }
+    throw new Error('This folder can’t take your bookmarks yet: for now only whoever shared the book can send theirs. Yours stay on this device.');
+  }
+  b.drive.sum = sum; b.drive.pushed = Date.now();
+  save(true);
+  log('published ' + b.marks.length + ' bookmarks to the shared folder');
+  if (cur && cur.book === b) renderShare();
+}
+
+// ---------- keeping one's own in step ----------
+// In a shared book every change to one's bookmarks goes up a moment later, for as long as the
+// Google sign-in lasts (about an hour; see drive.js). Once it has lapsed, the Bookmarks sheet's
+// heading shows a pill, “Not synced”, that signs in again and sends what has changed: only a tap
+// can do that.
+const SOON = 2500;
+let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
+const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
+const infoStale = (b) => !!b.drive.owner && infoSum(b) !== b.drive.infoSum;   // the sharer's copy keeps bork.json up to date too
+const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b));
+const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) : '');
+// After Drive says something is missing: is it the folder itself?
+async function stillThere(b) {
+  try { await drive.folder(b.drive.folder); } catch (err) { if (err.status === 404 && cur && cur.book === b) folderGone(b); }
+}
+// Sends whichever of the two has changed.
+async function send(b) {
+  if (marksStale(b) || !b.drive.data) await publishMarks(b);
+  if (infoStale(b)) await publishInfo(b);
+}
+function renderSync() {
+  const b = cur && cur.book, show = !!b && stale(b);
+  $('marksSync').hidden = !show;
+  if (!show) return;
+  const live = syncing || !!working || (drive.signedIn() && stamp(b) !== refused);   // on its way: nothing to tap
+  $('marksSync').classList.toggle('going', live);
+  setText($('marksSyncText'), live ? 'Syncing…' : 'Not synced');
+  setAttr($('marksSync'), 'aria-label', live ? 'Sending your bookmarks to the shared folder' : 'Your bookmarks have changed: tap to send them to the shared folder');
+}
+async function sync() {
+  clearTimeout(syncTimer); syncTimer = null;
+  const b = cur && cur.book;
+  if (b && stale(b) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
+    const sum = stamp(b);
+    syncing = true; renderSync();
+    try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); if (err.status === 404) await stillThere(b); }
+    syncing = false;
+    if (cur && cur.book === b && stale(b) && stamp(b) !== sum) later();   // changed again meanwhile
+  }
+  renderSync();
+}
+function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
+onSave(() => { if (cur && cur.book.drive) later(); });
+$('marksBtn').addEventListener('click', renderSync);
+$('marksSync').addEventListener('click', () => work('Syncing', async (mine) => {
+  renderSync();
+  await drive.signIn();   // first, while the tap still allows Google's window to open
+  refused = '';
+  await send(mine.book);
+  toast('Bookmarks sent to the shared folder');
+}));
+
+// ---------- bork.json: the book's details, and what has been worked out by listening ----------
+// Chapter names come from listening to the start of every chapter (chapter-names.js), and the
+// anchors, moments where audio time and a place in the text are known to meet, from listening
+// now and then while the book plays (figures.js). Both take a copy of the app a while to gather.
+function infoOf(b, files) {
+  return { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
+    chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [], files };
+}
+function infoSum(b) {
+  let h = 5381;
+  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  return String(h);
+}
+// Takes into a book what the sharer's copy worked out. Chapters this reader named by hand stay
+// as they are. Resolves to whether any name changed.
+function applyInfo(b, info) {
+  if (!info) return false;
+  let changed = false;
+  const theirs = Array.isArray(info.chapters) && info.chapters.length === b.chapters.length ? info.chapters : [];
+  theirs.forEach((t, i) => {
+    const c = b.chapters[i];
+    if (c.src === 'you' || !t || !t.title || Math.abs(t.start - c.start) > 2 || t.title === c.title) return;
+    keepAudioChapters(b);
+    c.title = String(t.title); c.src = t.src === 'text' ? 'text' : 'shared';   // 'shared': named by the sharer's own hand
+    changed = true;
+  });
+  // Naming by listening carries on from where the sharer's copy got to, or not at all if it had finished.
+  if (theirs.length && b.autoNaming !== 'done') {
+    if (info.named === 'done') b.autoNaming = 'done';
+    else if (typeof info.named === 'number') b.autoNaming = Math.max(Number(b.autoNaming) || 0, info.named);
+  }
+  // Places in the text only mean the same in the sharer's own text.
+  if (b.drive && b.drive.text && Array.isArray(info.anchors) && info.anchors.length > (b.anchors || []).length) b.anchors = info.anchors.slice(-400);
+  return changed;
+}
+// The sharer's copy writes bork.json again when any of that changes, keeping the list of files it holds.
+async function publishInfo(b) {
+  const sum = infoSum(b), file = (await drive.folder(b.drive.folder)).files.find((x) => x.name === MANIFEST);
+  let old = {};
+  if (file) try { old = JSON.parse(await (await drive.fetchFile(file)).text()); } catch (e) { /* written afresh */ }
+  await drive.upload({ id: file && file.id, name: MANIFEST, parent: b.drive.folder, blob: new Blob([JSON.stringify(infoOf(b, old.files), null, 1)], { type: 'application/json' }) });
+  b.drive.infoSum = sum;
+  save(true);
+  detail('chapter names sent to the shared folder');
+}
+
+// ---------- sharing a book of one's own ----------
+// Shared books are kept together in one "Bork Mark" folder at the top of the reader's Drive. It
+// stays private: each book's own folder inside it is what a link opens. The one made before is
+// used again, on this device (its ID is remembered) or another (found by its name); if it has
+// been deleted, or renamed and this is another device, a new one is made.
+const HOME = 'Bork Mark';
+async function homeFolder() {
+  if (settings.driveHome && await drive.exists(settings.driveHome)) return settings.driveHome;
+  settings.driveHome = await drive.findFolder(HOME) || await drive.makeFolder(HOME);
+  save(true);
+  return settings.driveHome;
+}
+// Puts the open book's files and bookmarks into a new folder in the signed-in reader's Drive,
+// readable by anyone with the link. `say(text)` reports how far along it is.
+async function shareBook(mine, say) {
+  const b = mine.book, id = b.id, files = {};
+  const folder = await drive.makeFolder(b.title, await homeFolder(), true);
+  const put = async (key, name, label, type) => {
+    const blob = await stored(id, key);
+    if (!blob) return '';
+    await drive.upload({ name, blob, parent: folder, type }, (p) => say(label + (blob.size > 4 << 20 ? ' ' + Math.round(p * 100) + '%' : '')));
+    return name;
+  };
+  const audioName = b.audioName || 'audiobook.m4b';
+  files.audio = await put('audio', audioName, 'Uploading the audiobook…', /\.mp3$/i.test(audioName) ? 'audio/mpeg' : 'audio/mp4');
+  if (b.hasText) {
+    files.text = await put('text', 'book-text.txt', 'Uploading the text…', 'text/plain');
+    files.textMeta = await put('meta', 'book-text.json', 'Uploading the text…', 'application/json');
+    files.images = [];
+    for (let i = 0; await stored(id, 'img-' + i); i++) files.images.push(await put('img-' + i, 'figure-' + i, 'Uploading the pictures…'));
+  }
+  if (b.hasPagePdf) files.pages = await put('pagepdf', b.pageSrcName && PDF.test(b.pageSrcName) ? b.pageSrcName : 'pages.pdf', 'Uploading the page scan…', 'application/pdf');
+  if (b.hasExtras) files.extras = await put('extraspdf', 'extras-' + (b.extrasName && PDF.test(b.extrasName) ? b.extrasName : 'extras.pdf'), 'Uploading the extras…', 'application/pdf');
+  if (b.hasCover) files.cover = await put('cover', 'cover.jpg', 'Uploading the cover…', 'image/jpeg');
+  const infoSent = infoSum(b);
+  await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(infoOf(b, files), null, 1)], { type: 'application/json' }), parent: folder });
+  b.drive = { folder, name: b.title, owner: true, text: !!b.hasText, infoSum: infoSent };
+  save(true);
+  say('Publishing your bookmarks…');
+  await publishMarks(b);
+  log('shared ' + b.title + ' as a Drive folder');
+}
+
+// ---------- the Sharing sheet ----------
+// Opened from the button beside About this book in the player: how sharing works, how this book
+// stands, and the buttons. The button is there for a shared book, and wherever a book can be shared.
+let working = '';   // what is going on, while a share or a publish is
+export function renderShare() {
+  const b = cur && cur.book;
+  $('shareBtn').hidden = !b || (!b.drive && !drive.canWrite);
+  if ($('shareBtn').hidden) return;
+  $('shareBtn').classList.toggle('on', !!b.drive);
+  setAttr($('shareBtn'), 'aria-label', b.drive ? 'Sharing: this book is shared' : 'Share this book');
+  const gone = !!b.drive && !!b.drive.gone;
+  $('shareTitle').textContent = b.drive ? 'Shared book' : 'Share this book';
+  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone; $('sharePush').hidden = !b.drive || gone || !!b.drive.closed || !drive.canWrite;
+  $('shareBeta').hidden = !drive.canWrite;
+  $('shareFolder').hidden = !b.drive || gone;
+  $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
+  $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
+  if (b.drive) $('shareFolder').href = 'https://drive.google.com/drive/folders/' + b.drive.folder;
+  for (const id of ['shareGo', 'sharePush']) $(id).disabled = !!working;
+  if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
+  if (working) { $('shareText').textContent = working; return; }
+  if (!b.drive) { $('shareText').textContent = 'Not shared yet.'; return; }
+  if (gone) { $('shareText').textContent = 'The shared folder can’t be found: it was deleted, is in the bin, or is no longer shared by link. The book and your own bookmarks are safe on this device.'; return; }
+  const others = (cur.shared || []).filter((s) => s.marks.length), n = others.reduce((k, s) => k + s.marks.length, 0);
+  $('shareText').textContent = [b.drive.owner ? 'Shared from your Google Drive' : 'A shared book',
+    n ? n + (n === 1 ? ' bookmark' : ' bookmarks') + ' from ' + others.map((s) => s.who).join(', ') : 'no bookmarks from others yet',
+    b.drive.closed ? 'yours stay on this device: for now only whoever shared the book can send theirs' : b.drive.pushed ? 'yours published ' + new Date(b.drive.pushed).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (marksSum(b) !== b.drive.sum ? ', changed since' : '') : drive.canWrite ? 'yours not published' : ''].filter(Boolean).join(' · ');
+}
+$('shareBtn').addEventListener('click', () => { renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
+$('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
+// One step at a time, with the notice and the sheet both saying which.
+async function work(label, run) {
+  if (working) return;
+  const mine = cur, done = busy(label), say = (text) => { working = text; done.say(text.replace(/…/, '')); if (cur === mine) renderShare(); };
+  working = label + '…';
+  try { await run(mine, say); } catch (err) { log(label.toLowerCase() + ' failed: ' + said(err)); toast(said(err), 'warn'); } finally { working = ''; done(); if (cur === mine) renderShare(); renderSync(); }
+}
+$('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) => {
+  const b = mine.book;
+  renderShare();
+  await drive.signIn();   // first, while the tap still allows Google's window to open
+  const audio = await stored(b.id, 'audio');
+  if (!confirm('Upload “' + b.title + '” (' + mb(audio ? audio.size : 0) + ') to your Google Drive?\n\nAnyone with the link will be able to download it, so share only what you may share. Keep the app open until it is done.')) return;
+  await shareBook(mine, say);
+  toast('Shared. Copy the link to send it');
+}));
+$('sharePush').addEventListener('click', () => work('Publishing', async (mine) => {
+  renderShare();
+  await drive.signIn();
+  await send(mine.book);
+  toast('Your bookmarks are published');
+}));
+// Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
+// device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
+// the book's folder to the bin, and a reader's copy moves that reader's two bookmark files there,
+// so the others stop seeing them. A folder that is already gone needs nothing done in Drive.
+$('shareStop').addEventListener('click', () => work('Leaving', async (mine) => {
+  const b = mine.book, d = b.drive, own = [d.data, d.mine].filter(Boolean), inDrive = !d.gone && (d.owner || own.length > 0);
+  renderShare();
+  let left = '';   // what could not be taken out of Drive
+  if (inDrive) {
+    // First, while the tap still allows Google's window to open. The sharer can't stop without it;
+    // a reader leaves anyway, and is told their files are still there.
+    try { await drive.signIn(); } catch (err) { if (d.owner) throw err; left = said(err); }
+  }
+  if (!confirm(d.gone ? 'Stop sharing “' + b.title + '” on this device?\n\nThe book and your own bookmarks stay. Other readers’ bookmarks are removed from it.'
+    : d.owner ? 'Stop sharing “' + b.title + '”?\n\nIts folder moves to the bin in your Google Drive, so the link stops working for everyone. The book and your own bookmarks stay on this device, and on theirs.'
+    : 'Leave “' + b.title + '”?\n\nThe book and your own bookmarks stay on this device. Other readers’ bookmarks are removed from it' + (own.length && !left ? ', and yours are taken out of the shared folder.' : '.'))) return;
+  if (inDrive && !left) {
+    try { if (d.owner) await drive.trash(d.folder); else for (const id of own) await drive.trash(id); } catch (err) { if (d.owner) throw err; left = said(err); }
+  }
+  delete b.drive;
+  save(true);
+  await store('remove', b.id, 'shared').catch(() => {});
+  if (cur === mine) { mine.shared = undefined; mine.sharedAt = 0; renderMarks(); }
+  log((d.owner ? 'stopped sharing ' : 'left the shared book ') + b.title + (left ? ' (bookmark files left in the folder: ' + left + ')' : ''));
+  toast(left ? 'Left. Your bookmark files are still in the folder (' + d.stem + '.bork…): delete them in Google Drive' : d.owner ? 'No longer shared' : 'You’ve left the shared book', left ? 'warn' : undefined);
+}));
+// A link to a book that is already here, unshared (left earlier, or added from the same files):
+// that book is connected to the folder again instead of being downloaded a second time. Resolves
+// to the book, or null when none of the books here is this one.
+export async function reconnect(look) {
+  for (const b of state.books) {
+    if (b.drive) continue;
+    const audio = look.parts.audio, file = await stored(b.id, 'audio');
+    const same = look.info && Number(look.info.duration) ? sameBook(look.info, b) : !!file && b.audioName === audio.name && file.size === audio.size;
+    if (!same) continue;
+    b.drive = { folder: look.id, name: look.name };
+    applyInfo(b, look.info); b.drive.infoSeen = look.seen;
+    save(true);
+    log('connected ' + b.title + ' to its shared folder again');
+    if (cur && cur.book === b) { cur.sharedAt = 0; loadShared(cur); renderShare(); }   // open already: opening it won't do this
+    return b;
+  }
+  return null;
+}
+$('shareLink').addEventListener('click', async () => {
+  if (!cur || !cur.book.drive) return;
+  const url = drive.linkTo(cur.book.drive.folder);
+  try {
+    if (navigator.share) await navigator.share({ title: cur.book.title, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not copy the link', 'warn'); }
+});
