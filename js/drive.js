@@ -114,11 +114,23 @@ export async function me() {
   const r = await (await send('GET', API + 'about?fields=user(displayName)')).json();
   return (r.user && r.user.displayName) || '';
 }
-// A new folder that anyone with the link can read. Resolves to its ID.
-export async function makeFolder(name) {
-  const made = await (await send('POST', API + 'files?fields=id', ...json({ name, mimeType: FOLDER }))).json();
-  await send('POST', API + 'files/' + made.id + '/permissions', ...json({ role: 'reader', type: 'anyone' }));
+// A new folder, at the top of the reader's Drive or inside `parent`. `open` lets anyone with
+// the link read it; otherwise it is the reader's alone. Resolves to its ID.
+export async function makeFolder(name, parent, open) {
+  const made = await (await send('POST', API + 'files?fields=id', ...json({ name, mimeType: FOLDER, ...(parent ? { parents: [parent] } : {}) }))).json();
+  if (open) await send('POST', API + 'files/' + made.id + '/permissions', ...json({ role: 'reader', type: 'anyone' }));
   return made.id;
+}
+// A folder of that name at the top of the reader's Drive that this app made earlier (the sign-in
+// only shows the app its own): its ID, or '' when there is none.
+export async function findFolder(name) {
+  const q = "name = '" + name.replace(/['\\]/g, '\\$&') + "' and mimeType = '" + FOLDER + "' and 'root' in parents and trashed = false";
+  const r = await (await send('GET', API + 'files?' + new URLSearchParams({ q, fields: 'files(id)', pageSize: '1' }))).json();
+  return (r.files && r.files[0] && r.files[0].id) || '';
+}
+// Whether a folder or file the app made is still there, and not in the bin.
+export async function exists(id) {
+  try { return !(await (await send('GET', API + 'files/' + id + '?fields=id,trashed')).json()).trashed; } catch (err) { if (err.status === 404) return false; throw err; }
 }
 // Writes a file into a folder, or over the file with the ID given. It goes up in pieces, so a
 // large one shows how far along it is and a dropped piece is sent again. Resolves to its ID.

@@ -269,11 +269,22 @@ async function publishInfo(b) {
 }
 
 // ---------- sharing a book of one's own ----------
+// Shared books are kept together in one "Bork Mark" folder at the top of the reader's Drive. It
+// stays private: each book's own folder inside it is what a link opens. The one made before is
+// used again, on this device (its ID is remembered) or another (found by its name); if it has
+// been deleted, or renamed and this is another device, a new one is made.
+const HOME = 'Bork Mark';
+async function homeFolder() {
+  if (settings.driveHome && await drive.exists(settings.driveHome)) return settings.driveHome;
+  settings.driveHome = await drive.findFolder(HOME) || await drive.makeFolder(HOME);
+  save(true);
+  return settings.driveHome;
+}
 // Puts the open book's files and bookmarks into a new folder in the signed-in reader's Drive,
 // readable by anyone with the link. `say(text)` reports how far along it is.
 async function shareBook(mine, say) {
   const b = mine.book, id = b.id, files = {};
-  const folder = await drive.makeFolder('Bork Mark – ' + b.title);
+  const folder = await drive.makeFolder(b.title, await homeFolder(), true);
   const put = async (key, name, label, type) => {
     const blob = await stored(id, key);
     if (!blob) return '';
