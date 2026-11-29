@@ -1,0 +1,65 @@
+# Runs the checks on every pull request to main: tests/run.sh full, which is
+# lint, then smoke, gestures, features and crash in Chromium, and smoke,
+# keyboard and features in WebKit (Safari's engine, as an iPhone).
+#
+# Not run here: the speech level. It downloads the real speech model and takes
+# about six minutes; run it by hand when transcription changes.
+#
+# The repository is public, so these standard runners cost nothing.
+name: Test
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request replaces the run in progress.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # run.sh looks for Playwright and eslint among the global packages.
+      - name: Install Playwright and eslint
+        run: |
+          npm install -g playwright eslint
+          echo "PLAYWRIGHT_VERSION=$(playwright --version | tr -dc '0-9.')" >> "$GITHUB_ENV"
+      - name: Install ffmpeg (builds the test media)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # The browsers are large; keep them between runs, per Playwright version.
+      - name: Restore the browsers
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            tests/.browsers
+          key: browsers-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Download the browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: |
+          playwright install chromium
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/tests/.browsers" playwright install webkit
+      # The system libraries are not part of the cache, so every run needs them.
+      - name: Install the browsers' system libraries
+        run: playwright install-deps chromium webkit
+      # The test media is built once per version of the scripts that make it;
+      # some of it is downloaded from another site, which this also spares.
+      - name: Restore the test media
+        uses: actions/cache@v4
+        with:
+          path: tests/fixtures
+          key: fixtures-${{ hashFiles('tests/make-fixtures.sh', 'tests/make-pages-epub.py', 'tests/make-texts.py', 'tests/browser-globals.js') }}
+      - name: Run the tests
+        run: tests/run.sh full
