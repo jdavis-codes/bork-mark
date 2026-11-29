@@ -152,7 +152,14 @@ function drive() {
   await addBook(one.page, 'book.m4b', 'book.epub'); await one.page.waitForTimeout(1200);
   await one.page.evaluate(() => { window.signInLasts = 70; });   // this sign-in is over ten seconds after it is given
   await one.page.click('#markBtn'); await one.page.waitForTimeout(200);
-  await one.page.evaluate(async () => { const { state } = await import('./js/state.js'); Object.assign(state.books[0].marks[0], { status: 'transcribed', transcript: 'what the sharer heard', note: 'Start here' }); });
+  await one.page.evaluate(async () => {
+    const { state } = await import('./js/state.js'), b = state.books[0];
+    Object.assign(b.marks[0], { status: 'transcribed', transcript: 'what the sharer heard', note: 'Start here' });
+    // chapter names as the sharer's copy has them: one from the book's contents, one typed, and the naming finished
+    b.audioChapters = b.chapters.map((c) => ({ start: c.start, title: c.title }));
+    Object.assign(b.chapters[0], { title: 'The Opening', src: 'text' }); Object.assign(b.chapters[1], { title: 'My Second', src: 'you' });
+    b.autoNaming = 'done'; b.anchors = [[30, 120], [90, 600]];
+  });
   await one.page.click('#infoBtn'); await one.page.waitForTimeout(400);
   check('a book of one’s own offers to be shared', await one.page.evaluate(() => !document.getElementById('shareBox').hidden && !document.getElementById('shareGo').hidden && document.getElementById('shareLink').hidden));
   await one.page.click('#shareGo'); await one.page.waitForFunction(() => /yours published/.test(document.getElementById('shareText').textContent), null, { timeout: 30000 });
@@ -170,6 +177,12 @@ function drive() {
   await one.page.click('#marksSync'); await one.page.waitForSelector('#marksSync', { state: 'hidden' });
   check('a tap signs in again and sends it', d.inFolder(made.folder).find((f) => /\.bork\.md$/.test(f.name)).modifiedTime !== waited);
   await one.page.click('#marksClose'); await one.page.waitForTimeout(300);
+  // Signed in again, a chapter renamed by the sharer goes up in bork.json.
+  const wrote = d.inFolder(made.folder).find((f) => f.name === 'bork.json').modifiedTime;
+  await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].chapters[0].title = 'The Real Opening'; save(true); });
+  await one.page.waitForTimeout(4500);
+  const json = d.inFolder(made.folder).filter((f) => f.name === 'bork.json');
+  check('the sharer’s chapter names are kept up to date in the folder', json.length === 1 && json[0].modifiedTime !== wrote && (!BYTES || JSON.parse(json[0].body.toString()).chapters[0].title === 'The Real Opening'));
   const figures = await one.page.textContent('#figsLabel');
   done(one.page); await one.browser.close();
 
@@ -187,6 +200,19 @@ function drive() {
     check('the shared text can be searched', (await two.page.$$('#searchResults .hit')).length > 0);
     await two.page.click('#searchClose'); await two.page.waitForTimeout(300);
     await two.page.click('#marksBtn'); await two.page.waitForTimeout(400);
+    const names = { chapters: got.chapters.map((c) => c.title + '/' + c.src).join(', '), naming: got.autoNaming, anchors: (got.anchors || []).length, kept: !!got.audioChapters };
+    check('with the sharer’s chapter names, so nothing is listened to again', names.chapters === 'The Real Opening/text, My Second/shared' && names.naming === 'done' && names.anchors === 2 && names.kept, JSON.stringify(names));
+    // A name the sharer changes later arrives at the next look; one typed here stays.
+    const later = d.inFolder(made.folder).find((f) => f.name === 'bork.json'), info = JSON.parse(later.body.toString());
+    info.chapters[0].title = 'Opening, Revised'; info.chapters[1].title = 'Their Second';
+    later.body = Buffer.from(JSON.stringify(info)); later.modifiedTime = new Date(Date.now() + 9e6).toISOString();
+    const renamed = await two.page.evaluate(async () => {
+      const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js');
+      Object.assign(cur.book.chapters[1], { title: 'Mine', src: 'you' });
+      cur.sharedAt = 0; await refreshShared(cur);
+      return cur.book.chapters.map((c) => c.title).join(', ');
+    });
+    check('a later change to the sharer’s names arrives; a chapter named here stays', renamed === 'Opening, Revised, Mine', renamed);
     const theirs = await two.page.$$eval('#marks .mark.theirs', (l) => l.map((n) => n.innerText.replace(/\s+/g, ' ')));
     check('and sees the sharer’s bookmark and note', theirs.length === 1 && /Jo/.test(theirs[0]) && /what the sharer heard/.test(theirs[0]) && /Start here, then/.test(theirs[0]), JSON.stringify(theirs));
     await two.page.click('#marksClose'); await two.page.click('#backBtn'); await two.page.waitForTimeout(600);
