@@ -119,8 +119,8 @@ $('addGo').addEventListener('click', async () => {
 // Makes a book of these files under the ID given and opens it: af the audio, tf the text (or doc,
 // a text already read), pf the page scan, xf the extras, cf a cover to use in place of the files'
 // own. A book fetched from a shared folder has its audio in the store already (audioKept), under
-// the name audioName, and `extra` is added to what is saved of the book.
-async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.name, audioKept = false, textName = tf ? tf.name : '', extra = {} } = {}) {
+// the name audioName, `extra` is added to what is saved of the book, and `finish(book)` has the last word on it.
+async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.name, audioKept = false, textName = tf ? tf.name : '', extra = {}, finish = null } = {}) {
   let t0 = performance.now();
   const took = () => { const ms = Math.round(performance.now() - t0); t0 = performance.now(); return ms + ' ms'; };
   const from = audioKept ? 0.8 : 0;   // a fetched book's bar is mostly its download, which is over
@@ -171,6 +171,7 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
     catch (err) { extrasProblem = (err && err.message) || String(err); }
   }
   if (pdf) { book.hasPagePdf = true; book.pageSrcName = pf.name; book.pageFirst = guessFirstNumbered(pdf.pages) || 1; }
+  if (finish) finish(book);
   resolveMeta(book);
   state.books.unshift(book);
   save(true);

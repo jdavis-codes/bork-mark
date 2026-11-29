@@ -6,8 +6,11 @@
 // text), a PDF page scan, an extras PDF, a cover picture, and `<reader>.bork.md` files in the
 // format of exchange.js. A folder made by hand works as it is. One made here also has `bork.json`,
 // which names each file and gives the book's details, and carries the text as this app keeps it
-// (the text, what was found in it, its pictures), since the EPUB itself is not kept.
+// (the text, what was found in it, its pictures), since the EPUB itself is not kept. It also holds
+// what the sharer's copy has worked out by listening, so that nobody else's has to: the chapters'
+// names, and where in the text the audio has been heard to be (see infoOf).
 
+import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
 import * as drive from './drive.js';
 import { bookmarksMarkdown, readBookmarks } from './exchange.js';
 import { detail, log, mb } from './log.js';
@@ -46,7 +49,7 @@ export async function lookUp(id) {
   const all = [parts.audio, parts.text, parts.textMeta, parts.pages, parts.extras, parts.cover, ...parts.images].filter(Boolean);
   const size = all.reduce((n, x) => n + x.size, 0);
   const has = ['audio', parts.text ? 'text' : '', parts.pages ? 'page scan' : '', parts.extras ? 'extras' : ''].filter(Boolean).join(', ');
-  return { id, name: (info && info.title) || f.name, parts, info, size,
+  return { id, name: (info && info.title) || f.name, parts, info, seen: manifest ? manifest.modified : '', size,
     summary: ((info && info.title) || f.name) + ' · ' + mb(size) + ' · ' + has + (parts.marks.length ? ' · bookmarks from ' + parts.marks.length + (parts.marks.length === 1 ? ' reader' : ' readers') : '') };
 }
 
@@ -73,7 +76,10 @@ export async function fetchBook(look, bookId, say) {
   if (parts.cover) files.cf = await optional('cover', () => drive.fetchFile(parts.cover));
   const extra = { drive: { folder: look.id, name: look.name } };
   if (info) extra.fromText = Object.fromEntries(META.map((k) => [k, String(info[k] || '')]));   // the details as the sharer had them
-  return { files, audioName: parts.audio.name, audioKept: true, textName: (info && info.textName) || undefined, extra };
+  if (files.doc) extra.drive.text = true;   // the sharer's very text, so places in it mean the same here
+  // Once the book is made: the chapter names and the rest of what the sharer's copy worked out.
+  const finish = (book) => { applyInfo(book, info); book.drive.infoSeen = look.seen; };
+  return { files, audioName: parts.audio.name, audioKept: true, textName: (info && info.textName) || undefined, extra, finish };
 }
 
 // ---------- the other readers' bookmarks ----------
@@ -102,6 +108,15 @@ export async function refreshShared(mine) {
   mine.sharedAt = Date.now();
   try {
     const f = await drive.folder(b.drive.folder), had = new Map((mine.shared || []).map((s) => [s.id, s])), now = [];
+    // The sharer's chapter names, when bork.json has changed since it was last read.
+    const manifest = f.files.find((x) => x.name === MANIFEST);
+    if (manifest && !b.drive.owner && manifest.modified !== b.drive.infoSeen) {
+      let info = null;
+      try { info = JSON.parse(await (await drive.fetchFile(manifest)).text()); } catch (e) { /* unreadable: leave the names as they are */ }
+      if (cur !== mine) return;
+      b.drive.infoSeen = manifest.modified;
+      if (applyInfo(b, info)) { detail('chapter names taken from the shared folder'); chaptersChanged(); } else save(true);
+    }
     for (const file of f.files.filter((x) => MARKS.test(x.name) && x.id !== b.drive.mine)) {
       const same = had.get(file.id);
       if (same && same.modified === file.modified) { now.push(same); continue; }
@@ -153,24 +168,32 @@ export async function publishMarks(b) {
 // heading shows a button that signs in again and sends what has changed: only a tap can do that.
 const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
-const stale = (b) => !!b.drive && drive.canWrite && (b.marks.length > 0 || !!b.drive.mine) && marksSum(b) !== b.drive.sum;
+const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && marksSum(b) !== b.drive.sum;
+const infoStale = (b) => !!b.drive.owner && infoSum(b) !== b.drive.infoSum;   // the sharer's copy keeps bork.json up to date too
+const stale = (b) => !!b.drive && drive.canWrite && (marksStale(b) || infoStale(b));
+const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) : '');
+// Sends whichever of the two has changed.
+async function send(b) {
+  if (marksStale(b) || !b.drive.mine) await publishMarks(b);
+  if (infoStale(b)) await publishInfo(b);
+}
 function renderSync() {
   const b = cur && cur.book, show = !!b && stale(b);
   $('marksSync').hidden = !show;
   if (!show) return;
-  const live = syncing || !!working || (drive.signedIn() && marksSum(b) !== refused);   // on its way: nothing to tap
+  const live = syncing || !!working || (drive.signedIn() && stamp(b) !== refused);   // on its way: nothing to tap
   $('marksSync').classList.toggle('going', live);
   setAttr($('marksSync'), 'aria-label', live ? 'Sending your bookmarks to the shared folder' : 'Your bookmarks have changed: tap to send them to the shared folder');
 }
 async function sync() {
   clearTimeout(syncTimer); syncTimer = null;
   const b = cur && cur.book;
-  if (b && stale(b) && drive.signedIn() && !syncing && !working && marksSum(b) !== refused) {
-    const sum = marksSum(b);
+  if (b && stale(b) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
+    const sum = stamp(b);
     syncing = true; renderSync();
-    try { await publishMarks(b); refused = ''; } catch (err) { refused = sum; log('bookmarks not sent to the shared folder: ' + said(err)); }
+    try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); }
     syncing = false;
-    if (cur && cur.book === b && stale(b) && marksSum(b) !== sum) later();   // changed again meanwhile
+    if (cur && cur.book === b && stale(b) && stamp(b) !== sum) later();   // changed again meanwhile
   }
   renderSync();
 }
@@ -181,9 +204,55 @@ $('marksSync').addEventListener('click', () => work('Syncing', async (mine) => {
   renderSync();
   await drive.signIn();   // first, while the tap still allows Google's window to open
   refused = '';
-  await publishMarks(mine.book);
+  await send(mine.book);
   toast('Bookmarks sent to the shared folder');
 }));
+
+// ---------- bork.json: the book's details, and what has been worked out by listening ----------
+// Chapter names come from listening to the start of every chapter (chapter-names.js), and the
+// anchors, moments where audio time and a place in the text are known to meet, from listening
+// now and then while the book plays (figures.js). Both take a copy of the app a while to gather.
+function infoOf(b, files) {
+  return { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
+    chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [], files };
+}
+function infoSum(b) {
+  let h = 5381;
+  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  return String(h);
+}
+// Takes into a book what the sharer's copy worked out. Chapters this reader named by hand stay
+// as they are. Resolves to whether any name changed.
+function applyInfo(b, info) {
+  if (!info) return false;
+  let changed = false;
+  const theirs = Array.isArray(info.chapters) && info.chapters.length === b.chapters.length ? info.chapters : [];
+  theirs.forEach((t, i) => {
+    const c = b.chapters[i];
+    if (c.src === 'you' || !t || !t.title || Math.abs(t.start - c.start) > 2 || t.title === c.title) return;
+    keepAudioChapters(b);
+    c.title = String(t.title); c.src = t.src === 'text' ? 'text' : 'shared';   // 'shared': named by the sharer's own hand
+    changed = true;
+  });
+  // Naming by listening carries on from where the sharer's copy got to, or not at all if it had finished.
+  if (theirs.length && b.autoNaming !== 'done') {
+    if (info.named === 'done') b.autoNaming = 'done';
+    else if (typeof info.named === 'number') b.autoNaming = Math.max(Number(b.autoNaming) || 0, info.named);
+  }
+  // Places in the text only mean the same in the sharer's own text.
+  if (b.drive && b.drive.text && Array.isArray(info.anchors) && info.anchors.length > (b.anchors || []).length) b.anchors = info.anchors.slice(-400);
+  return changed;
+}
+// The sharer's copy writes bork.json again when any of that changes, keeping the list of files it holds.
+async function publishInfo(b) {
+  const sum = infoSum(b), file = (await drive.folder(b.drive.folder)).files.find((x) => x.name === MANIFEST);
+  let old = {};
+  if (file) try { old = JSON.parse(await (await drive.fetchFile(file)).text()); } catch (e) { /* written afresh */ }
+  await drive.upload({ id: file && file.id, name: MANIFEST, parent: b.drive.folder, blob: new Blob([JSON.stringify(infoOf(b, old.files), null, 1)], { type: 'application/json' }) });
+  b.drive.infoSum = sum;
+  save(true);
+  detail('chapter names sent to the shared folder');
+}
 
 // ---------- sharing a book of one's own ----------
 // Puts the open book's files and bookmarks into a new folder in the signed-in reader's Drive,
@@ -208,9 +277,9 @@ async function shareBook(mine, say) {
   if (b.hasPagePdf) files.pages = await put('pagepdf', b.pageSrcName && PDF.test(b.pageSrcName) ? b.pageSrcName : 'pages.pdf', 'Uploading the page scan…', 'application/pdf');
   if (b.hasExtras) files.extras = await put('extraspdf', 'extras-' + (b.extrasName && PDF.test(b.extrasName) ? b.extrasName : 'extras.pdf'), 'Uploading the extras…', 'application/pdf');
   if (b.hasCover) files.cover = await put('cover', 'cover.jpg', 'Uploading the cover…', 'image/jpeg');
-  const info = { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '', files };
-  await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(info, null, 1)], { type: 'application/json' }), parent: folder });
-  b.drive = { folder, name: b.title, owner: true };
+  const infoSent = infoSum(b);
+  await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(infoOf(b, files), null, 1)], { type: 'application/json' }), parent: folder });
+  b.drive = { folder, name: b.title, owner: true, text: !!b.hasText, infoSum: infoSent };
   save(true);
   say('Publishing your bookmarks…');
   await publishMarks(b);
@@ -252,7 +321,7 @@ $('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) =
 $('sharePush').addEventListener('click', () => work('Publishing', async (mine) => {
   renderShare();
   await drive.signIn();
-  await publishMarks(mine.book);
+  await send(mine.book);
   toast('Your bookmarks are published');
 }));
 $('shareLink').addEventListener('click', async () => {
