@@ -114,8 +114,13 @@ function drive() {
 
   // Sending one's own: not signed in yet, so the Bookmarks heading has a button to tap.
   await page.click('#marksBtn'); await page.waitForSelector('#marksSync:not([hidden])');
-  check('with bookmarks not yet sent, the heading offers to send them', await page.$eval('#marksSync', (n) => !n.classList.contains('going') && /tap to send/.test(n.getAttribute('aria-label'))));
-  await page.waitForTimeout(500); await page.screenshot({ path: OUT + '/shared-sync.png' });
+  check('with bookmarks not yet sent, the heading says “Not synced” and offers to send them', await page.$eval('#marksSync', (n) => !n.classList.contains('going') && n.textContent.trim() === 'Not synced' && /tap to send/.test(n.getAttribute('aria-label')))
+    && await page.$eval('#marksExport', (n) => getComputedStyle(n).display === 'none'));
+  // the picture is of the fullest heading there is: the order button too, as with two bookmarks or more
+  await page.$eval('#markSort', (n) => { n.hidden = false; }); await page.waitForTimeout(500); await page.screenshot({ path: OUT + '/shared-sync.png' });
+  const head = await page.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('#marksDlg .markshead').getBoundingClientRect(); return { pill: Math.round(r('marksSync').width), right: r('marksClose').right <= h.right + 1, title: Math.round(document.querySelector('#marksDlg h2').getBoundingClientRect().width) }; });
+  check('the pill and the other buttons fit in the heading', head.right && head.pill > 80 && head.title > 60, JSON.stringify(head));
+  await page.$eval('#markSort', (n) => { n.hidden = true; });
   await page.click('#marksSync'); await page.waitForSelector('#marksSync', { state: 'hidden' });
   await page.click('#marksClose'); await page.waitForTimeout(300);
   await page.click('#shareBtn'); await page.waitForTimeout(400);
