@@ -57,6 +57,7 @@ export const DEFAULTS = {
   citeTimeText: 'audiobook, {time}',
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
+  iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };
 export const settings = state.settings = {

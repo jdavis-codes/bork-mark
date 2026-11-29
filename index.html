@@ -699,6 +699,13 @@
   #introDlg { text-align: center; }
   #introArt { width: 96px; height: 96px; margin: 18px auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--tint); color: var(--accent); }
   #introArt svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* the Home Screen step: the icon as it will look, and the colours it can have */
+  #introArt.tile { background: none; border-radius: 22%; overflow: hidden; }
+  #introArt.tile img { width: 100%; height: 100%; display: block; }
+  #introStep.compact #introArt.tile { width: 64px; height: 64px; }
+  #introIcon { justify-content: center; gap: 8px; margin: 12px 0 0; }
+  #introIcon[hidden] { display: none; }
+  #introIcon .swatch { width: 32px; height: 32px; }
   #introTitle { margin: 0 0 8px; }
   #introBody { margin: 0 auto; max-width: 34ch; min-height: 6em; color: var(--muted); }
   #introStep.compact #introArt { width: 48px; height: 48px; margin: 4px auto 8px; }
@@ -1151,16 +1158,16 @@
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundMark">A bookmark</label></div>
-          <div class="select"><select id="soundMark"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundMark"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundSkip">A skip</label></div>
-          <div class="select"><select id="soundSkip"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundSkip"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
           <p class="muted">Headphones / lock screen</p>
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundFigure">A picture or table</label></div>
-          <div class="select"><select id="soundFigure"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundFigure"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
           <p class="muted">Choosing a sound plays it.</p>
         </div>
       </div>
@@ -1237,6 +1244,7 @@
     <div id="introArt"></div>
     <h2 id="introTitle" tabindex="-1" autofocus></h2>
     <p id="introBody"></p>
+    <div id="introIcon" class="swatches" role="group" aria-label="Icon color" hidden><label class="swatch custom" aria-label="Choose any color"><input id="iconPick" type="color" value="#5b8cff"></label></div>
     <ol id="introHow" hidden>
       <li><span>Tap <b class="dots" aria-label="the three dots">•••</b> in Safari’s toolbar, then <b>Share</b>.</span></li>
       <li><span>Tap <b>View More</b>, then:</span>

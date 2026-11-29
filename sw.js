@@ -2,7 +2,7 @@
 // fallback. Versioned CDN libraries never change, so those are cache first.
 const CACHE = 'borkmark-v2';
 const SHELL = [
-  './', 'app.js', 'borky.css', 'js/add-book.js', 'js/audio/container.js',
+  './', 'app.js', 'borky.css', 'js/add-book.js', 'js/app-icon.js', 'js/audio/container.js',
   'js/audio/listen.js', 'js/book-files.js', 'js/borky.js', 'js/chapter-names.js', 'js/cite.js',
   'js/exchange.js', 'js/extras.js', 'js/sources/extras.js', 'js/sources/markdown.js',
   'js/figures.js', 'js/info.js', 'js/intro.js', 'js/library.js',

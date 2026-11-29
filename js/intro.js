@@ -1,5 +1,6 @@
 // The intro guide.
 
+import { applyIcon, ICON_COLORS, iconColor, setIconColor } from './app-icon.js';
 import { welcome } from './logo.js';
 import { save, state } from './state.js';
 import { $, el, icon, toast } from './ui/dom.js';
@@ -41,7 +42,12 @@ function renderIntro() {
   const step = INTRO[introAt], last = introAt === INTRO.length - 1;
   // The Home Screen step shows how to get there, unless that is where we are.
   const done = step.home && installed();
-  $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
+  // The Home Screen step shows the icon itself, with colours to pick from.
+  const tile = !!step.home && !done;
+  $('introArt').classList.toggle('tile', tile);
+  $('introIcon').hidden = !tile;
+  if (tile) { $('introArt').replaceChildren(iconImg); showIcon(applyIcon()); }
+  else $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
   $('introBody').textContent = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : step.home && !onIOS ? step.other : step.body;
   const offer = !!step.home && !done && !!installOffer;
@@ -57,6 +63,26 @@ function renderIntro() {
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
 // The guide opens under the welcome screen, which then gets out of its way.
+// The icon's picture on that step, and its colours: the presets, then any colour.
+const iconImg = Object.assign(document.createElement('img'), { alt: 'The app’s icon' });
+function showIcon(drawn) {
+  drawn.then((url) => { iconImg.src = url; }, () => {});
+  const now = iconColor().toLowerCase();
+  let preset = false;
+  for (const b of $('introIcon').querySelectorAll('button')) {
+    const on = b.dataset.c === now;
+    b.setAttribute('aria-pressed', on); preset = preset || on;
+  }
+  $('introIcon').querySelector('.custom').classList.toggle('on', !preset);
+  $('iconPick').value = now;
+}
+for (const [value, shown, name] of ICON_COLORS) {
+  const b = el('button', 'swatch');
+  b.type = 'button'; b.dataset.c = shown; b.style.setProperty('--c', shown); b.setAttribute('aria-label', name);
+  b.addEventListener('click', () => showIcon(setIconColor(value)));
+  $('introIcon').insertBefore(b, $('introIcon').querySelector('.custom'));
+}
+$('iconPick').addEventListener('change', (e) => showIcon(setIconColor(e.target.value)));
 export function showIntro() { introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
   if (introAt < INTRO.length - 1) { turn(1); return; }

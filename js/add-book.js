@@ -10,6 +10,11 @@ import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
 import { store } from './storage.js';
 import { $, fmt, setFill, toast } from './ui/dom.js';
+
+// On iOS the file picker greys out M4B audiobooks whatever the input says it accepts (audio/*, .m4b):
+// the system does not count them as audio. So there the audio input accepts anything, and a file that
+// is not audio is turned away when it is read, as on any device.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) $('addAudio').removeAttribute('accept');
 import { closeSheet } from './ui/sheets.js';
 import { detail, log, mb } from './log.js';
 
