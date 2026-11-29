@@ -12,7 +12,7 @@ const INTRO = [
     body: 'Bork Mark plays your audiobooks. Bookmark a passage and it listens to the few seconds you just heard, finds them in the book’s text, and saves them as a quote in the book’s own words.' },
   { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
     body: 'Open Bookmarks to read what you saved. Trim a quote to the sentences you want by tapping them or dragging its ends, then copy or share it with a citation.' },
-  { art: 'M12 5v14M5 12h14', title: 'Add a book',
+  { art: 'M12 5v14M5 12h14', title: 'Add a book', adds: true,
     body: 'Pick the audio file (M4B, M4A or MP3). Add the EPUB as well to get exact quotes, and a PDF if you want the printed page numbers. Files need to be free of copy protection.' },
   { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark without your phone',
     body: 'Out walking or driving, a double or triple press on your headphone button can bookmark instead of skipping. So can next track on a watch. It works with the phone locked, and Settings decides what each button does.' },
@@ -26,6 +26,11 @@ let introAt = 0;
 // Someone arriving by a link to a shared book sees the guide first, with a note on its first step
 // saying so; `after` then opens Add a book with that link, however the guide is closed.
 let after = null;
+// For them the step on adding a book gives way to one, at the end, on what a book is made of:
+// they have a book coming, and this is what its folder may hold and what they can add to their own.
+const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'What a book is made of', kinds: true,
+  body: 'Only the audio is needed. The rest can be added to any book, now or later.' };
+const steps = () => (after ? [...INTRO.filter((s) => !s.adds), KINDS] : INTRO);
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
@@ -42,7 +47,7 @@ $('introInstall').addEventListener('click', async () => {
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function renderIntro() {
-  const step = INTRO[introAt], last = introAt === INTRO.length - 1;
+  const all = steps(), step = all[introAt], last = introAt === all.length - 1;
   // The Home Screen step shows how to get there, unless that is where we are.
   const done = step.home && installed();
   // The Home Screen step shows the icon itself, with colours to pick from.
@@ -57,11 +62,12 @@ function renderIntro() {
   $('introInstall').hidden = !offer;
   $('introHow').hidden = !step.home || done || offer || !onIOS;
   $('introNote').hidden = !step.home || done || offer || onIOS;
-  $('introStep').classList.toggle('compact', !!step.home && !done);
+  $('introStep').classList.toggle('compact', (!!step.home && !done) || !!step.kinds);
+  $('introKinds').hidden = !step.kinds;
   $('introArrow').hidden = !step.home || done || !onIOS;
-  $('introDots').replaceChildren(...INTRO.map((_, k) => el('span', k === introAt ? 'on' : '')));
+  $('introDots').replaceChildren(...all.map((_, k) => el('span', k === introAt ? 'on' : '')));
   $('introShared').hidden = !after || introAt > 0;
-  $('introNext').textContent = last ? (after ? 'Get the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
+  $('introNext').textContent = last ? (after ? 'See the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
   $('introSkip').textContent = introAt ? 'Back' : 'Skip';
   // Restart the slide-in for the new step.
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
@@ -89,7 +95,7 @@ for (const [value, shown, name] of ICON_COLORS) {
 $('iconPick').addEventListener('change', (e) => showIcon(setIconColor(e.target.value)));
 export function showIntro(then) { after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
-  if (introAt < INTRO.length - 1) { turn(1); return; }
+  if (introAt < steps().length - 1) { turn(1); return; }
   closeSheet($('introDlg'));
   if (!state.books.length && !after) setTimeout(() => $('addBtn').click(), 240);
 });
@@ -97,7 +103,7 @@ $('introSkip').addEventListener('click', () => { if (introAt) turn(-1); else clo
 // One step on or back, coming in from the side it lies on. Stops at either end.
 function turn(by) {
   const to = introAt + by;
-  if (to < 0 || to >= INTRO.length) return;
+  if (to < 0 || to >= steps().length) return;
   introAt = to;
   $('introStep').style.setProperty('--dir', by);
   renderIntro();

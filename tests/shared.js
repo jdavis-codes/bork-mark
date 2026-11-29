@@ -75,6 +75,7 @@ function drive() {
   const folder = d.put('Fox Book', '', null, 'application/vnd.google-apps.folder');
   d.put('book.m4b', fs.readFileSync(FIX + '/book.m4b'), folder.id, 'audio/mp4');
   d.put('book.epub', fs.readFileSync(FIX + '/book.epub'), folder.id, 'application/epub+zip');
+  d.put('cover.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), folder.id, 'image/png');
   d.put('Ana-1a2b.bork.md', '---\ntitle: "Test Book"\nby: "Ana"\n---\n\n> q\n\n<!-- bork {"t":12,"created":1700000000000,"status":"done","before":"The quick brown fox ","after":"jumps over the lazy dog.","note":"Ana liked this"} -->\n', folder.id, 'text/markdown');
 
   const { browser, ctx, page } = await open();
@@ -86,15 +87,31 @@ function drive() {
   await page.waitForSelector('dialog.welcome', { state: 'detached' }); await page.screenshot({ path: OUT + '/shared-guide.png' });
   await page.click('#introNext');
   check('the note is only on the first step', await page.$eval('#introShared', (n) => n.hidden));
-  await page.click('#introSkip'); await page.click('#introSkip');   // back, then out of the guide
-  await page.waitForFunction(() => /Fox Book/.test(document.getElementById('addStatus').textContent));
-  const first = await page.evaluate(() => ({ sheet: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, link: document.getElementById('addLink').value, status: document.getElementById('addStatus').textContent, go: !document.getElementById('addGo').disabled, hash: location.hash }));
-  check('after the guide, Add a book opens with the folder looked up', first.sheet && !first.intro && first.go && !first.hash && /audio, text · bookmarks from 1 reader/.test(first.status), JSON.stringify(first));
-  await page.screenshot({ path: OUT + '/shared-add.png' });
-  await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
+  // The step on adding a book gives way to a last one on what a book is made of.
+  const titles = [await page.textContent('#introTitle')];
+  while (await page.textContent('#introNext') === 'Next') { await page.click('#introNext'); titles.push(await page.textContent('#introTitle')); }
+  const kinds = await page.evaluate(() => ({ shown: !document.getElementById('introKinds').hidden, rows: [...document.querySelectorAll('#introKinds b')].map((n) => n.textContent).join(','), next: document.getElementById('introNext').textContent }));
+  check('the guide ends on what a book is made of, in place of the step on adding one', kinds.shown && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.next === 'See the book' && !titles.includes('Add a book') && titles[titles.length - 1] === 'What a book is made of',
+    JSON.stringify({ kinds, titles }));
+  await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' });
+  await page.click('#introNext');
+  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
+  const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));
+  check('after the guide the book has a sheet of its own: its cover, title, what the folder holds and the folder’s link', first.sheet && !first.add && !first.intro && !first.hash && /audio, text · bookmarks from 1 reader/.test(first.holds) && first.link === 'https://drive.google.com/drive/folders/' + folder.id, JSON.stringify(first));
+  await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
+  await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
+  check('the sheet closes once the book is in', !(await page.$eval('#gotDlg', (n) => n.open)));
   let b = (await saved(page)).books[0];
-  check('the shared book is added with its audio and text', b.drive && b.drive.folder === folder.id && b.hasText && b.audioName === 'book.m4b' && b.duration > 100, JSON.stringify({ drive: b.drive, text: b.hasText, name: b.audioName, duration: b.duration }));
-  check('it plays from the device', await page.evaluate(async () => { const a = document.getElementById('audio'); await a.play(); await new Promise((r) => setTimeout(r, 600)); a.pause(); return a.currentTime > 0; }));
+  check('the shared book is added with its audio and text', b.drive && b.drive.folder === folder.id && b.hasText && b.hasCover && b.audioName === 'book.m4b' && b.duration > 100, JSON.stringify({ drive: b.drive, text: b.hasText, name: b.audioName, duration: b.duration }));
+  const played = await page.evaluate(async () => {
+    const a = document.getElementById('audio'), began = performance.now();
+    let refused = '';
+    await a.play().catch((err) => { refused = err.message; });
+    while (!refused && a.currentTime === 0 && performance.now() - began < 6000) await new Promise((r) => setTimeout(r, 100));
+    a.pause();
+    return { at: a.currentTime, after: Math.round(performance.now() - began), ready: a.readyState, refused, error: a.error ? a.error.code : 0, local: a.src.startsWith('blob:') };
+  });
+  check('it plays from the device', played.at > 0 && played.local, JSON.stringify(played));
 
   // The other reader's bookmark, among one's own.
   await page.click('#markBtn'); await page.waitForTimeout(200);
@@ -239,8 +256,8 @@ function drive() {
   if (BYTES) {
     await two.page.goto(BASE + '#drive=' + made.folder);
     await two.page.click('#introSkip');
-    await two.page.waitForFunction(() => !document.getElementById('addGo').disabled && /MB/.test(document.getElementById('addStatus').textContent));
-    await two.page.click('#addGo'); await two.page.waitForSelector('#player:not([hidden])'); await two.page.waitForTimeout(1500);
+    await two.page.waitForFunction(() => !document.getElementById('gotGo').disabled && /MB/.test(document.getElementById('gotHolds').textContent));
+    await two.page.click('#gotGo'); await two.page.waitForSelector('#player:not([hidden])'); await two.page.waitForTimeout(1500);
     const got = (await saved(two.page)).books[0];
     check('someone else gets the book from the link: details, text and figures as shared', got.hasText && got.title === made.name && (await two.page.textContent('#figsLabel')) === figures && got.hasCover === there.includes('cover.jpg'),
       JSON.stringify({ title: got.title, text: got.hasText, figures: await two.page.textContent('#figsLabel'), cover: got.hasCover }));
