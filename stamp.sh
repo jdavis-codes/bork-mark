@@ -21,8 +21,11 @@ grep -q "export const BUILD = '$B';" js/version.js
 grep -q "export const VERSION = '$V';" js/version.js
 grep -q "export const CHANNEL = '$C';" js/version.js
 grep -q "export const COMMIT = '$H';" js/version.js
-# The development copy installs under its own name.
+# The development copy installs under its own name, and its link previews use its own pictures.
 if [ "$C" = dev ]; then
+  for f in index.html shared.html; do
+    if [ -f "$f" ]; then sed -i 's#https://bork.fyi/icons/og#https://bork.fyi/dev/icons/og#' "$f"; fi
+  done
   sed -i 's/"name": "Bork Mark"/"name": "Bork Mark (dev)"/; s/"short_name": "Bork Mark"/"short_name": "Bork dev"/' manifest.webmanifest
 fi
 echo "build $B, version $V, channel $C, commit $H"
