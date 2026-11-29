@@ -184,8 +184,20 @@ export async function publishMarks(b) {
     const blob = new Blob([text], { type }), fresh = () => drive.upload({ name: b.drive.stem + ext, blob, parent: b.drive.folder });
     return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
   };
-  b.drive.data = await put('data', '.bork.json', bookmarksData(b, by), 'application/json');
-  b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');
+  try {
+    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by), 'application/json');
+    b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');
+  } catch (err) {
+    // Google lets this app write only where it made the folder itself, so in a folder someone
+    // else shared a reader's bookmarks are refused (403). Remembered, so it isn't tried and
+    // offered over and over: the bookmarks stay on the device, as they always are.
+    if (err.status !== 403 || b.drive.owner) throw err;
+    b.drive.closed = true;
+    save(true);
+    log('the shared folder refused this reader’s bookmarks: ' + said(err));
+    if (cur && cur.book === b) { renderShare(); renderSync(); }
+    throw new Error('This folder can’t take your bookmarks yet: for now only whoever shared the book can send theirs. Yours stay on this device.');
+  }
   b.drive.sum = sum; b.drive.pushed = Date.now();
   save(true);
   log('published ' + b.marks.length + ' bookmarks to the shared folder');
@@ -201,7 +213,7 @@ const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
 const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
 const infoStale = (b) => !!b.drive.owner && infoSum(b) !== b.drive.infoSum;   // the sharer's copy keeps bork.json up to date too
-const stale = (b) => !!b.drive && !b.drive.gone && drive.canWrite && (marksStale(b) || infoStale(b));
+const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b));
 const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) : '');
 // After Drive says something is missing: is it the folder itself?
 async function stillThere(b) {
@@ -345,7 +357,8 @@ export function renderShare() {
   setAttr($('shareBtn'), 'aria-label', b.drive ? 'Sharing: this book is shared' : 'Share this book');
   const gone = !!b.drive && !!b.drive.gone;
   $('shareTitle').textContent = b.drive ? 'Shared book' : 'Share this book';
-  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone; $('sharePush').hidden = !b.drive || gone || !drive.canWrite;
+  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone; $('sharePush').hidden = !b.drive || gone || !!b.drive.closed || !drive.canWrite;
+  $('shareBeta').hidden = !drive.canWrite;
   $('shareFolder').hidden = !b.drive || gone;
   $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
   $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
@@ -358,7 +371,7 @@ export function renderShare() {
   const others = (cur.shared || []).filter((s) => s.marks.length), n = others.reduce((k, s) => k + s.marks.length, 0);
   $('shareText').textContent = [b.drive.owner ? 'Shared from your Google Drive' : 'A shared book',
     n ? n + (n === 1 ? ' bookmark' : ' bookmarks') + ' from ' + others.map((s) => s.who).join(', ') : 'no bookmarks from others yet',
-    b.drive.pushed ? 'yours published ' + new Date(b.drive.pushed).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (marksSum(b) !== b.drive.sum ? ', changed since' : '') : drive.canWrite ? 'yours not published' : ''].filter(Boolean).join(' · ');
+    b.drive.closed ? 'yours stay on this device: for now only whoever shared the book can send theirs' : b.drive.pushed ? 'yours published ' + new Date(b.drive.pushed).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (marksSum(b) !== b.drive.sum ? ', changed since' : '') : drive.canWrite ? 'yours not published' : ''].filter(Boolean).join(' · ');
 }
 $('shareBtn').addEventListener('click', () => { renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
 $('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
