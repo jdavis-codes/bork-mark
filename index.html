@@ -70,12 +70,15 @@
     font: inherit; color: var(--fg); background: transparent;
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer;
   }
+  a.filebtn { display: inline-block; text-decoration: none; }
   button:disabled { opacity: 0.45; cursor: default; }
   button.primary { background: var(--accent); color: var(--accent-fg); border: none; font-weight: 600; }
   button.plain { border: none; padding: 8px 4px; color: var(--accent); }
   /* the top row's icons are as tall as the notices that sit between them */
-  #backBtn, #infoBtn, #settingsBtn { padding: 6px; }
-  #backBtn svg, #infoBtn svg, #settingsBtn svg { width: 30px; height: 30px; }
+  #backBtn, #infoBtn, #shareBtn, #settingsBtn { padding: 6px; }
+  #backBtn svg, #infoBtn svg, #shareBtn svg, #settingsBtn svg { width: 30px; height: 30px; }
+  .headright { display: flex; align-items: center; gap: 6px; }
+  #shareBtn.on { color: var(--accent); }   /* this book is shared */
   #backBtn { margin-left: -6px; }
   #backBtn svg { stroke-width: 2.2; stroke-linejoin: round; }
   button.small { padding: 6px 10px; font-size: 0.85rem; }
@@ -703,9 +706,17 @@
   }
   #infoList { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 14px 0; }
   #infoDlg > p { margin-bottom: 12px; }
-  .sharebox { margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
-  .sharebox p { margin: 0; font-size: 0.88rem; }
+  /* the Sharing sheet: how it works as numbered steps, then how this book stands and what can be done */
+  #shareHow { list-style: none; counter-reset: how; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+  #shareHow li { counter-increment: how; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 10px; align-items: start; font-size: 0.95rem; }
+  #shareHow li::before { content: counter(how); width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+  #shareHow b { display: block; }
+  #shareHow span { color: var(--muted); }
+  .sharebox { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
+  .sharebox p { margin: 0; font-size: 0.9rem; }
   .sharebox .row { gap: 8px; flex-wrap: wrap; }
+  .sharebox a { color: var(--accent); font-size: 0.9rem; }
+  .sharebox a[hidden] { display: none; }
   .subnote { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
   .subnote:empty { display: none; }
   .filerow { display: grid; gap: 2px; min-width: 0; }
@@ -883,7 +894,6 @@
   .sheet .muted { font-size: 0.82rem; line-height: 1.4; margin: 0; }
   .sheet section > p, .sheet section > button, .sheet section > .row { margin: 0; }
   .sheet section > h3 + p.muted, .stack > p.muted:first-child { margin-bottom: -12px; }
-  .sheet section > button { margin-top: -12px; }
   /* A field brought into view above the keyboard keeps a little room around it, clear of the heading that stays in place. */
   dialog input, dialog textarea { scroll-margin: 112px 0 16px; }
   .fieldhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -898,7 +908,7 @@
   .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }
   .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .sheet section > button { justify-self: start; }
+  .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
   .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
   .channelswitch .muted:empty { display: none; }
   /* Notifications drop in at the top, under the status bar, where they don't
@@ -980,9 +990,14 @@
 <main id="player" hidden>
   <div class="row spread">
     <button id="backBtn" class="iconbtn" aria-label="Back to the library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <span class="headright">
+    <button id="shareBtn" class="iconbtn" aria-label="Share this book" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
+    </button>
     <button id="infoBtn" class="iconbtn" aria-label="About this book">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
     </button>
+    </span>
   </div>
   <div class="coverwrap"><img id="cover" alt="" decoding="sync"><svg class="borky" id="coverBorky" aria-hidden="true"></svg></div>
   <h1 id="title" class="scroller"></h1>
@@ -1332,19 +1347,31 @@
     <label class="tile flat" id="marksAct" for="marksFile" role="button" tabindex="0"><span class="tileicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21zM12 6.5v6.5M9.2 10.3L12 13l2.8-2.7"/></svg><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 7v10M7 12h10"/><path class="tick" d="M7 12.5l3.5 3.5L17 9"/></svg></span><span class="tilename">Import bookmarks</span></label>
   </div>
   <input id="textFile" type="file" accept=".epub,.md,.markdown,.mdown,.txt,.text,application/epub+zip,text/markdown,text/plain"><input id="pageFile" type="file" accept=".pdf,application/pdf"><input id="extrasFile" type="file" accept=".pdf,application/pdf"><input id="coverFile" type="file" accept="image/*"><input id="marksFile" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
-  <!-- Sharing through a Google Drive folder (shared.js) -->
-  <div id="shareBox" class="sharebox" hidden>
-    <p id="shareText" class="muted"></p>
-    <div class="row">
-      <button id="shareGo" class="small">Share this book…</button>
-      <button id="shareLink" class="small">Send the link</button>
-      <button id="sharePush" class="small">Publish my bookmarks</button>
-    </div>
-  </div>
   <button id="removeBtn" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Remove book</button>
 </dialog>
 
 
+
+<!-- Sharing through a Google Drive folder (shared.js) -->
+<dialog id="shareDlg" class="bottom pinhead">
+  <div class="row spread sheethd"><h2 id="shareTitle" tabindex="-1" autofocus>Share this book</h2><button id="shareClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sharebox">
+    <p id="shareText" class="muted"></p>
+    <div class="row">
+      <button id="shareGo" class="small primary">Share this book…</button>
+      <button id="shareLink" class="small primary">Send the link</button>
+      <button id="sharePush" class="small">Publish my bookmarks</button>
+    </div>
+    <a id="shareFolder" target="_blank" rel="noopener" hidden>Open the folder in Google Drive</a>
+  </div>
+  <ol id="shareHow">
+    <li><div><b>The book lives in a Google Drive folder</b><span>Its audio, its text and its chapter names. Sharing a book of yours uploads them to a new folder in your own Drive.</span></div></li>
+    <li><div><b>Send the link</b><span>Anyone who opens it gets the book in Bork Mark, on their own device. They need no Google account to listen and read along.</span></div></li>
+    <li><div><b>Everyone’s bookmarks, together</b><span>Bookmarks and notes show in each other’s Bookmarks, under the reader’s first name. Each reader’s are a file of their own in the folder, which also reads well in Drive.</span></div></li>
+    <li><div><b>Yours are sent as you make them</b><span>Once you have signed in to Google. A sign-in lasts about an hour; after that a cloud button in Bookmarks takes one tap to sign in again and send what is new.</span></div></li>
+    <li><div><b>Who can see it</b><span>Anyone with the link can download the book and read the bookmarks, so share only what you may share. Delete the folder in Google Drive to stop.</span></div></li>
+  </ol>
+</dialog>
 
 <dialog id="figsDlg" class="bottom tall">
   <div class="markshead">
