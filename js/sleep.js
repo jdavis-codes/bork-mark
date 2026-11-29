@@ -1,6 +1,7 @@
 // The sleep timer.
 
 import { log } from './log.js';
+import { borkyAsleep } from './logo.js';
 import { chapterAt, cur, pause } from './player.js';
 import { $, audio, el, fmt, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
@@ -19,7 +20,7 @@ export function checkSleep() {
   if (!due) { renderSleep(); return; }
   log('sleep timer: pausing');
   setSleep(null);
-  if (!audio.paused) { pause(); toast('Sleep timer: paused'); }
+  if (!audio.paused) { pause(); toast('Sleep timer: paused'); borkyAsleep(); }
 }
 function renderSleep() {
   const label = !sleep ? '' : sleep.at ? fmt(Math.max(0, (sleep.at - Date.now()) / 1000)) : 'chapter';

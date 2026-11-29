@@ -87,6 +87,8 @@ jobs:
             ( cd "$src" && BUILD=$(git log -1 --format=%ct) COMMIT=$(git rev-parse HEAD) ./stamp.sh "$2" "$3" )
             mkdir -p "$4"
             cp "$src"/*.html "$src"/*.js "$src"/*.json "$src"/manifest.webmanifest "$4/"
+            # Stylesheets (borky.css). A version from before there were any has none to copy.
+            if ls "$src"/*.css >/dev/null 2>&1; then cp "$src"/*.css "$4/"; fi
             if [ -d "$src/js" ]; then cp -r "$src/js" "$4/"; fi
             if [ -d "$src/icons" ]; then mkdir -p "$4/icons" && cp "$src"/icons/*.svg "$src"/icons/*.png "$4/icons/"; fi
           }

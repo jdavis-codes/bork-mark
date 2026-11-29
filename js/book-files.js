@@ -261,10 +261,13 @@ for (const [key, piece] of Object.entries(PIECES)) {
   // Lifting the finger after a hold leaves the menu open: only then may a tap outside close it.
   // The click that follows the lift comes first and is ignored; then held is cleared either way.
   addEventListener('pointerup', () => { stop(); if (held) { const h = held; setTimeout(() => { h.live(); if (held === h) held = null; }, 0); } });
-  tile.addEventListener('click', () => {
-    if (held) { held = null; return; }   // the end of a hold, not a tap
-    if (!cur) return;
-    if (!piece.has(cur.book)) { $(piece.input).click(); return; }
+  // The tile is the label of its file input: left alone, a tap opens the picker
+  // natively. It is stopped only when the piece is there (the menu instead) or a hold just ended.
+  tile.addEventListener('click', (e) => {
+    if (held) { e.preventDefault(); held = null; return; }   // the end of a hold, not a tap
+    if (!cur || !piece.has(cur.book)) return;
+    e.preventDefault();
     pieceMenu(tile, piece, true);
   });
+  tile.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tile.click(); } });
 }

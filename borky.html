@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bork Mark – Borky animations</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="borky.css">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f1; --fg: #1c1b19; --muted: #6b6860; --card: #ffffff;
+    --line: #dddad2; --accent: #14532d; --accent-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151614; --fg: #ecebe6; --muted: #9c998f; --card: #1f201d;
+      --line: #34352f; --accent: #4ade80; --accent-fg: #0b2212;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h2 { font-size: 1rem; margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card h2 small { color: var(--muted); font-weight: normal; font-size: 0.8rem; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.875rem; min-height: 2.6em; }
+  .stage {
+    display: grid; place-items: center; height: 190px; cursor: pointer;
+    border-radius: 12px; background: var(--bg); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .card.pink .stage { background: #ff96dd; color: #1c1b19; }
+  .card.pink .stage .tongue path, .card.pink .stage .ribbon { fill: #1c1b19 !important; }   /* the paths set their pink inline */
+  .stage svg { width: 160px; height: auto; overflow: visible; display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; color: var(--fg); background: transparent;
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+  label.toggle { font-size: 0.875rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  #support { font-size: 0.8rem; color: var(--muted); }
+
+</style>
+</head>
+<body>
+<h1>Borky, moving</h1>
+<p class="lead">CSS animations of the icon. The ear, nose and tongue fold over lines in the drawing (the ear's left edge, the snout's tip, the tongue's top edge), as corners of a sheet of paper. Tap a dog to play it again. A filmstrip of one idea: <code>?idea=sketch&amp;t=500,1500,2500</code> (milliseconds).</p>
+<p class="row"><button id="all" class="primary">Play everything</button><label class="toggle"><input type="checkbox" id="pinkbg"> on pink</label><span id="support"></span></p>
+
+
+<div class="grid" id="grid"></div>
+
+<script type="module">
+import { newBorky } from './js/borky.js';
+
+const IDEAS = [
+  { cls: 'bark', once: true, title: 'Bork bork', tag: 'tap to bark',
+    note: 'Two sharp lunges. The ear lifts off the page and drops back, the tongue pulls in and flicks out, the waves fire. For when a bookmark lands.' },
+  { cls: 'sketch', once: true, flat: true, title: 'Sketch in', tag: 'tap to play',
+    note: 'The pen draws an open book; its gutter, cover and bookmark show for a moment. The book snaps into the dog\u2019s outline, the corners fold over into ear and nose, the jaw drops, then eye, tongue, shadows, waves.' },
+  { cls: 'pop', once: true, flat: true, title: 'Pop in', tag: 'tap to play',
+    note: 'Launch: an open book springs in, becomes the dog, ear and nose fold over, the jaw drops, the tongue rolls out, and a greeting bark.' },
+  { cls: 'pant', once: true, title: 'Pant', tag: 'tap to play',
+    note: 'The tongue goes in and out of the mouth, bottom first, while the whole dog bounces and the eye beams. Bookmark saved.' },
+  { cls: 'idle', title: 'Idle', tag: 'loops',
+    note: 'Slow breathing, a blink, an ear twitch and a nose twitch now and then, the tongue barely moving. Barely there, which is the point.' },
+  { cls: 'playing', title: 'Playing', tag: 'loops',
+    note: 'The waves roll out in sequence, the head grooves, the tongue pants in time. A play indicator that is still the icon.' },
+  { cls: 'listening', title: 'Listening', tag: 'loops',
+    note: 'The eye turns to the sound, the ear lifts, and the sound lines arrive at the ear, running inward. For while a capture is being transcribed.' },
+  { cls: 'sleep', title: 'Sleep', tag: 'loops',
+    note: 'The eye shuts, the ear comes half unfolded, the tongue hangs and the z’s float off. Letting the speech model go.' },
+];
+
+const grid = document.getElementById('grid');
+const cards = [];
+const q = new URLSearchParams(location.search);
+const only = q.get('idea');
+const times = (q.get('t') || '').split(',').filter(Boolean).map(Number);
+const list = only ? times.map(t => ({ ...IDEAS.find(i => i.cls === only), t })) : IDEAS;
+document.getElementById('support').textContent = CSS.supports('d', 'path("M 0 0")')
+  ? 'This browser moves the ear and nose by their points.'
+  : 'This browser cannot animate path points, so folding corners are drawn as loose edges.';
+
+function build(idea) {
+  const card = document.createElement('section');
+  card.className = 'card';
+  card.innerHTML = `<h2>${idea.title}<small>${idea.t === undefined ? idea.tag : idea.t + ' ms'}</small></h2><div class="stage"></div><p>${idea.note}</p><div class="row"><button>Replay</button></div>`;
+  const stage = card.querySelector('.stage');
+  const svg = newBorky(idea.cls);
+  if (idea.flat) svg.classList.add('flat');
+  stage.append(svg);
+  const play = () => {
+    // Restart: drop the state, force a reflow so the browser forgets the old animation, then put it back.
+    svg.classList.remove('go');
+    if (!idea.once) svg.classList.remove(idea.cls);
+    void svg.getBoundingClientRect();
+    svg.classList.add(idea.cls);
+    if (idea.once) svg.classList.add('go');
+  };
+  stage.addEventListener('click', play);
+  card.querySelector('button').addEventListener('click', play);
+  grid.append(card);
+  cards.push({ card, play, idea });
+  if (idea.t !== undefined) {
+    // Filmstrip: start it and hold every animation at that moment.
+    play();
+    requestAnimationFrame(() => svg.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = idea.t; }));
+  } else if (idea.once) setTimeout(play, 400 + cards.length * 300);
+}
+list.forEach(build);
+
+document.getElementById('all').addEventListener('click', () => {
+  cards.forEach(({ play }, i) => setTimeout(play, i * 150));
+});
+const pink = document.getElementById('pinkbg');
+pink.addEventListener('change', () => cards.forEach(({ card }) => card.classList.toggle('pink', pink.checked)));
+if (q.get('pink')) { pink.checked = true; pink.dispatchEvent(new Event('change')); }
+</script>
+</body>
+</html>

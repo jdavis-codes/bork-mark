@@ -4,9 +4,14 @@
 //   2. chapters are named from the EPUB by themselves, after a bookmark made
 //      straight away has its quote, and not again on reopening
 //   3. a naming run cut short carries on from the next chapter
+//   4. bookmarks related by meaning
+//   5. a long capture is quoted from its two ends
 const { BASE, open, addBook, saved, logLines, check, done } = require('./lib');
 
 const settled = (page) => page.waitForFunction(() => !JSON.parse(localStorage.getItem('borkmark.v1')).books[0].marks.some((m) => m.status === 'pending' || m.status === 'working'), null, { timeout: 120000 });
+// Waits for the speech model. Leaving the page while it loads cuts the load short, which in
+// WebKit shows up as page errors or a navigation that never finishes.
+const modelReady = (page) => page.evaluate(() => import(new URL('js/speech.js', location.href).href).then((m) => m.warmModel()));
 const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStorage.getItem('borkmark.v1')).books[0].autoNaming === v, value, { timeout: 240000 });
 
 (async () => {
@@ -20,13 +25,22 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   let m = (await saved(page)).books[0].marks[0];
   check('quote found for a spoken bookmark', m.status === 'done' && /lemons makes fine punch/.test(m.before + m.after), m.status + ': ' + (m.after || '').slice(0, 40));
   console.log('  info ' + (await logLines(page, /ready in|transcribed/)).map((l) => l.slice(13)).join(' | '));
-  // From a search result: bookmark it, then play from it.
+  // In the background the model is let go; the next quote loads it again.
   await page.click('#playBtn');   // pause
+  const show = (state) => page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await show('hidden'); await page.waitForTimeout(300); await show('visible');   // back for under 1.5 s: the bookmark below loads it
+  check('model let go in the background', (await logLines(page, /speech model let go/)).length === 1);
+  // From a search result: bookmark it, then play from it.
   await page.click('#searchBtn'); await page.keyboard.type('chopped corn'); await page.waitForTimeout(500);
   await page.click('#searchResults .hit .acts button[aria-label="Bookmark this"]');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('borkmark.v1')).books[0].marks.length === 2, null, { timeout: 120000 });
   m = (await saved(page)).books[0].marks[0];
   check('bookmark from search quotes that text', m.status === 'done' && /chopped corn/.test(m.after), (m.after || '').slice(0, 40));
+  check('…with the model loaded again from the device', (await logLines(page, /ready in .* from the copy on this device/)).length === 1, (await logLines(page, /ready in/)).map((l) => l.slice(13)).join(' | '));
+  check('…and given time to settle before transcribing', (await logLines(page, /waiting .* s after the model loaded/)).length >= 1);
   check('…at the time it is read (about 0:22)', m.t > 16 && m.t < 30, m.t.toFixed(1));
   await page.click('#searchResults .hit .acts button[aria-label="Play from here"]');
   await page.waitForFunction(() => !document.getElementById('searchDlg').open, null, { timeout: 120000 });
@@ -64,6 +78,7 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   // 4. Searching bookmarks finds the ones related by meaning, sharing no words.
   ({ browser, page } = await open({ model: true }));
   await addBook(page, 'book.m4b', 'book.txt');
+  await modelReady(page);
   await page.goto(BASE + 'buttons.html');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('borkmark.v1'));
@@ -85,5 +100,29 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   r = await related('zebra');
   check('“zebra” finds nothing', r === '', r || '(none)');
   check('each quote’s meaning is kept', (await saved(page)).books[0].marks.every((m) => m.vec && m.vec.v.length === 512));
+  done(page); await browser.close();
+
+  // 5. A long capture (two minutes) is placed from its two ends: only those
+  //    are listened to, and the quote is the book's text between them.
+  ({ browser, page } = await open({ model: true }));
+  await addBook(page, 'long.m4b', 'long.txt');
+  await modelReady(page);
+  await page.goto(BASE + 'buttons.html');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('borkmark.v1'));
+    s.settings.capture = { mode: 'time', before: 110, after: 15, parasBefore: 1, parasAfter: 1 };
+    s.books[0].marks = [{ id: 'long', t: 125, created: 1, status: 'pending' }];
+    localStorage.setItem('borkmark.v1', JSON.stringify(s));
+  });
+  await page.goto(BASE); await page.click('.book');
+  await settled(page);
+  m = (await saved(page)).books[0].marks[0];
+  const quote = (m.before || '') + (m.after || '');
+  check('long capture: quote found', m.status === 'done', m.status + ' ' + (m.error || ''));
+  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 30 s/)).length === 2,
+    (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
+  check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
+  check('…starting and ending where the capture does', /^.{0,160}(chicken leg|Rice is often|juice of lemons)/.test(quote) && /(dirty face|Mend the coat|badly strained|birth to kittens)[^.]*\.?.{0,120}$/.test(quote), quote.slice(0, 50) + ' … ' + quote.slice(-50));
+  check('…split at the bookmark', /(birth to kittens|no clear response|meal was cooked)/.test(m.before.slice(-60) + m.after.slice(0, 60)), m.before.slice(-40) + ' | ' + m.after.slice(0, 40));
   done(page); await browser.close();
 })();

@@ -1,11 +1,12 @@
-// Speech to text: the Whisper worker, loading its model (with retries), and the status line
-// that reports on it.
+// Speech to text: the Whisper worker, loading its model (with retries), letting go of it
+// while the app is in the background, and the status line that reports on it.
 
 import { busy } from './ui/busy.js';
 import { crumb, detail, log } from './log.js';
 import { runQueue } from './queue.js';
-import { state } from './state.js';
+import { settings, state } from './state.js';
 import { $ } from './ui/dom.js';
+import { CHANNEL } from './version.js';
 
 const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
 
@@ -26,10 +27,11 @@ function ask(message, transfer = []) {
         if (modelNotice) modelNotice.say('Model ' + Math.round(100 * m.loaded / m.total) + '%');   // the one-time download
         return;
       }
-      if (m.type === 'file') { detail('model file ' + m.status + ': ' + m.file); return; }
+      if (m.type === 'file') { detail('model file downloaded: ' + m.file); return; }
       const job = asrJobs.get(m.id);
       if (!job) return;
       asrJobs.delete(m.id);
+      if (document.visibilityState === 'hidden') letGoLater(LET_GO_AFTER);
       if (m.type === 'done') job.resolve(m); else job.reject(new Error(m.message));
     };
     asrWorker.onerror = (e) => {
@@ -57,7 +59,31 @@ export async function embed(texts) {
   detail('meaning of ' + texts.length + (texts.length === 1 ? ' text' : ' texts') + ' in ' + Math.round(r.runMs) + ' ms' + (r.loadMs > 50 ? ', model loaded in ' + Math.round(r.loadMs) + ' ms' : ''));
   return texts.map((_, i) => r.vectors.subarray(i * r.size, (i + 1) * r.size));
 }
+// Every crash on an iPhone so far (four) came while transcribing soon after
+// the model loaded: the transcription began 1 to 10 s after the load, 5 to 12 s
+// after the app opened. None of those that began 26 s or more after a load
+// crashed, however long the clip. What it is about those first seconds isn't
+// known (what loading leaves behind to be cleared away, or iOS still making
+// room after starting the app), and waiting 10 s was not enough. So the first
+// transcription after a load waits until the model has been ready for SETTLE.
+// Each transcription logs how long after the load and the launch it began, so
+// a crash log shows whether this holds. The local copy, which the tests use,
+// waits only briefly.
+const SETTLE = CHANNEL === 'local' ? 3000 : 30000;
+const launchedAt = Date.now();
+let readyAt = 0, settling = 0;
 export async function transcribe(pcm) {
+  settling++;
+  try {
+    if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
+    const wait = readyAt + SETTLE - Date.now();
+    if (wait > 0) {
+      detail('waiting ' + (wait / 1000).toFixed(1) + ' s after the model loaded before transcribing');
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  } finally { settling--; }
+  const ago = (t) => Math.round((Date.now() - t) / 1000) + ' s';
+  detail('transcribing ' + Math.round(pcm.length / 16000) + ' s of audio, ' + ago(readyAt) + ' after the model loaded, ' + ago(launchedAt) + ' after the app opened');
   const secs = Math.round(pcm.length / 16000);   // read now: sending the audio to the worker empties it here
   const r = await asrRequest(pcm);
   log('transcribed ' + secs + ' s of audio in ' + (r.runMs / 1000).toFixed(1) + ' s');
@@ -81,7 +107,7 @@ async function loadModel() {
   for (let attempt = 0; ; attempt++) {
     try {
       const r = await asrRequest(null);
-      log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
+      log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (r.saved ? ', from the copy on this device' : ', downloaded') + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
       return;
     } catch (err) {
       log('speech model failed, try ' + (attempt + 1) + ': ' + err.message + ' | online ' + navigator.onLine
@@ -110,13 +136,13 @@ let warming = null, modelNotice = null, failText = '';
 export function warmModel() {
   if (modelState === 'ready') return Promise.resolve();
   if (warming) return warming;
-  modelState = 'loading';
+  modelState = 'loading'; letGone = false;
   failText = '';
   crumb('loading the speech model');
   setQueueStatus('');
   modelNotice = busy('Loading model');
   warming = loadModel().then(() => {
-    modelState = 'ready';
+    modelState = 'ready'; readyAt = Date.now();
   }, (err) => {
     modelState = 'failed';
     failText = 'Speech model didn’t load';   // the log has the reason
@@ -128,6 +154,37 @@ export function warmModel() {
   });
   return warming;
 }
+
+// ---------- letting go of the model in the background ----------
+// The model is most of the app's memory, and iOS ends the background apps that
+// hold the most first: with it loaded, the app was gone within seconds of
+// leaving the screen, and every return was a fresh start. So when the app is
+// hidden and the worker has nothing to do, the worker is ended, which gives
+// the memory back. The model is read again from the copy on the device (a few
+// seconds) shortly after the app is back on screen, so that it has settled by
+// the time a bookmark is made (see SETTLE).
+//
+// With "Find quotes while locked" on, work can carry on while hidden, so the
+// worker is given a moment after each job in case another follows.
+const LET_GO_AFTER = 4000, BACK_AFTER = 1500;   // BACK_AFTER: a glance at the app doesn't load it
+let letGoTimer = null, letGone = false;
+function letGo() {
+  if (document.visibilityState !== 'hidden' || !asrWorker || asrJobs.size || warming || settling) return;
+  asrWorker.terminate(); asrWorker = null; letGone = modelState === 'ready'; modelState = 'idle';
+  detail('speech model let go while in the background');
+}
+function letGoLater(ms) {
+  clearTimeout(letGoTimer);
+  letGoTimer = setTimeout(letGo, ms);
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(letGoTimer);
+  if (document.visibilityState !== 'hidden') {
+    if (letGone) letGoTimer = setTimeout(() => { if (letGone && modelState === 'idle') warmModel().catch(() => {}); }, BACK_AFTER);
+    return;
+  }
+  if (settings.bgQuotes) letGoLater(LET_GO_AFTER); else letGo();
+});
 
 export function setQueueStatus(msg) {
   $('queueStatus').textContent = msg;

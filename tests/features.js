@@ -164,13 +164,14 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])', { timeout: 60000 }); await page.waitForTimeout(500);
   const pdfCover = await page.evaluate(() => document.getElementById('cover').getAttribute('src'));
   check('a page scan gives a cover when the audio has none', !!pdfCover, String(pdfCover));
-  // A cover picked in the add sheet is used; one picked in About this book replaces it.
+  // A cover picked in About this book is shown; a second one replaces it.
   await page.goto(BASE); await page.click('#addBtn');
-  await page.setInputFiles('#addAudio', FIX + '/plain.m4a'); await page.setInputFiles('#addCover', FIX + '/../../icons/icon-512.png');
+  await page.setInputFiles('#addAudio', FIX + '/plain.m4a');
   await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(500);
-  const picked = await page.evaluate(() => { const c = document.getElementById('cover'); return c.getAttribute('src') && c.naturalWidth; });
-  check('a cover picked when adding is shown', picked > 0, String(picked));
   await page.click('#infoBtn'); await page.waitForTimeout(300);
+  await page.setInputFiles('#coverFile', FIX + '/../../icons/icon-512.png'); await page.waitForTimeout(1500);
+  const picked = await page.evaluate(() => { const c = document.getElementById('cover'); return c.getAttribute('src') && c.naturalWidth; });
+  check('a cover picked in About this book is shown', picked === 512, String(picked));
   const label = await page.$eval('#coverAct', (t) => (t.classList.contains('has') ? 'has' : 'missing'));
   await page.setInputFiles('#coverFile', FIX + '/../../icons/icon-180.png'); await page.waitForTimeout(1500);
   const w = await page.evaluate(() => document.getElementById('cover').naturalWidth);
@@ -194,6 +195,13 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.mouse.up(); await page.waitForTimeout(250);
   const afterLift = !!(await page.$('#menu'));
   check('holding a piece’s tile opens its menu before letting go', whileHeld && afterLift, 'held ' + whileHeld + ', after ' + afterLift);
+  // A missing piece's tile opens its picker natively (it's the input's label); one that is there opens only its menu.
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  const sheetStays = await page.$eval('#infoDlg', (d) => d.open) && !(await page.$('#menu'));
+  const chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 2000 }).then(() => true).catch(() => false), page.click('#pageAct')]).then(([c]) => c);
+  const noChooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 1000 }).then(() => true).catch(() => false), page.click('#coverAct')]).then(([c]) => !c);
+  const menuToo = !!(await page.$('#menu'));
+  check('a missing piece’s tile opens its picker, a present one only its menu; Escape closes just the menu', sheetStays && chooser && noChooser && menuToo, 'picker ' + chooser + ', no picker ' + noChooser + ', menu ' + menuToo);
   // A file picker dismissed without a pick sends a cancel; the sheet stays open.
   const stays = await page.evaluate(() => {
     document.getElementById('pageFile').dispatchEvent(new Event('cancel', { bubbles: true }));
