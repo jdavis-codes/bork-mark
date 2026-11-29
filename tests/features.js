@@ -77,6 +77,7 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.selectOption('#capMode', 'paras'); await page.waitForTimeout(100);
   say('capture by paragraphs', await page.$eval('#capTime', (n) => n.hidden), await page.$eval('#capParas', (n) => n.hidden));
   await page.click('.swatch[data-i="1"]'); say('accent', await page.textContent('#accentOut'), await page.$eval('html', (n) => n.style.cssText));
+  say('feedback', decodeURIComponent(await page.getAttribute('#feedbackLink', 'href')).split('\n').slice(0, 5).join('|'));
   say('version', (await page.textContent('#appVersion')).replace(/published.*/, ''), 'switch hidden', await page.$eval('#channelRow', (n) => n.hidden));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
   say('saved settings', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('borkmark.v1')).settings; return [s.skipBack, s.citeStyle, s.capture.mode, s.accent].join(','); }));
