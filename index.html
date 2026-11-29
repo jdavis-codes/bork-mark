@@ -70,12 +70,15 @@
     font: inherit; color: var(--fg); background: transparent;
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer;
   }
+  a.filebtn { display: inline-block; text-decoration: none; }
   button:disabled { opacity: 0.45; cursor: default; }
   button.primary { background: var(--accent); color: var(--accent-fg); border: none; font-weight: 600; }
   button.plain { border: none; padding: 8px 4px; color: var(--accent); }
   /* the top row's icons are as tall as the notices that sit between them */
-  #backBtn, #infoBtn, #settingsBtn { padding: 6px; }
-  #backBtn svg, #infoBtn svg, #settingsBtn svg { width: 30px; height: 30px; }
+  #backBtn, #infoBtn, #shareBtn, #settingsBtn { padding: 6px; }
+  #backBtn svg, #infoBtn svg, #shareBtn svg, #settingsBtn svg { width: 30px; height: 30px; }
+  .headright { display: flex; align-items: center; gap: 6px; }
+  #shareBtn.on { color: var(--accent); }   /* this book is shared */
   #backBtn { margin-left: -6px; }
   #backBtn svg { stroke-width: 2.2; stroke-linejoin: round; }
   button.small { padding: 6px 10px; font-size: 0.85rem; }
@@ -225,6 +228,9 @@
     position: fixed; inset: 0; z-index: 5; background: var(--bg);   /* above the library's fixed bars */
     display: flex; flex-direction: column;
     contain: layout size style;   /* the clock ticking inside never re-lays-out the page behind */
+    /* It covers the whole window and its side padding makes the 560px column. Without max-width: none,
+       main's own 560px limit applied as well, and on a wide window the padding left no room inside it. */
+    max-width: none; margin: 0;
     padding: calc(14px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) calc(4px + env(safe-area-inset-bottom));
   }
   .coverwrap {
@@ -296,6 +302,19 @@
   .markshead .iconbtn { margin: -8px -8px -8px 0; }
   .markshead .iconbtn + .iconbtn { margin-left: 4px; }
   /* the order menu: a sort icon over an invisible select, so tapping it opens the system's own menu */
+  /* bookmarks changed since they were sent to the shared folder: tap to send (shared.js); pulsing while on their way */
+  .syncpill {
+    display: inline-flex; align-items: center; gap: 5px; flex: none; border: none; padding: 6px 11px 6px 8px; border-radius: 999px;
+    background: var(--tint); color: var(--accent); font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+  }
+  .syncpill[hidden] { display: none; }
+  .syncpill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* While it shows, the heading makes room: Export steps aside, and a long title is cut short. */
+  #marksDlg:has(#marksSync:not([hidden])) #marksExport { display: none; }
+  .markshead h2 { overflow: hidden; text-overflow: ellipsis; }
+  #marksSync.going { pointer-events: none; animation: sync-going 1.2s ease-in-out infinite alternate; }
+  @keyframes sync-going { from { opacity: 1; } to { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { #marksSync.going { animation: none; opacity: 0.5; } }
   .sortpick { position: relative; cursor: pointer; }
   .sortpick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
   .sortpick.on { color: var(--accent); }   /* an order other than the book's */
@@ -339,6 +358,13 @@
   .quote { font-family: Georgia, "Iowan Old Style", serif; font-size: 1.04rem; line-height: 1.62; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
   .quote.clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .quote.heard { font-family: inherit; font-size: 0.92rem; color: var(--muted); cursor: default; }
+  /* a note in the reader's own words, and in a shared book whose bookmark it is */
+  .marknote { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--soft); font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .marknote[role="button"] { cursor: pointer; }
+  .noteedit { display: grid; gap: 8px; }
+  .noteedit textarea { resize: none; line-height: 1.45; }
+  .noteedit .row { gap: 8px; }
+  .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
   .pin { display: inline-block; width: 0.62em; height: 0.92em; margin: 0 0.22em 0 0.12em; vertical-align: -0.1em; color: var(--accent); }
   .pin svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
@@ -350,6 +376,11 @@
   }
   .chip svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .small { font-size: 0.82rem; }
+  /* where a bookmark's words came from: only its picture, until a tap spells it out */
+  .chip.source { padding: 5px 8px; }
+  .chip.source svg { width: 15px; height: 15px; }
+  .chip.source span { display: none; }
+  .chip.source.open span { display: inline; }
   .acts { display: flex; gap: 2px; flex: none; margin-right: -8px; }
   .acts button { border: none; padding: 8px; border-radius: 10px; line-height: 0; color: var(--muted); }
   .acts button.primary { background: none; color: var(--accent); }
@@ -488,6 +519,7 @@
   .tabs button.off { opacity: 0.35; }   /* not usable yet, or not for this book: tapping says why */
   body.has-bar { padding-bottom: 0; }
   dialog.tall { height: 82dvh; max-height: 82dvh; }
+  #shareDlg { max-height: 92dvh; }   /* its explanation is longer than other sheets' 75dvh: tall enough not to scroll by half a line */
   #marksDlg, #infoDlg { overflow-y: auto; }
   dialog { overflow-x: hidden; }
   #infoDlg p, #infoDlg dd, #addDlg p { overflow-wrap: anywhere; }
@@ -518,6 +550,8 @@
   .pick.chosen .pickstate .tick { display: inline; }
   .pick.chosen .pickicon { color: var(--accent); }
   #addDlg.busy .pick { opacity: 0.5; pointer-events: none; }
+  .linkpick { display: grid; gap: 6px; margin-top: 14px; }
+  .linkpick span { color: var(--muted); font-size: 0.85rem; text-align: center; }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -561,7 +595,7 @@
   .searchfield input::-webkit-search-decoration { -webkit-appearance: none; }
   .searchfield.wide { margin-top: 12px; }
   #marksSearch, #marksSearchCancel { display: none; }
-  #marksDlg.searching .markshead > h2, #marksDlg.searching #markSort, #marksDlg.searching #marksSearchBtn, #marksDlg.searching #marksExport, #marksDlg.searching #marksClose { display: none; }
+  #marksDlg.searching .markshead > h2, #marksDlg.searching #markSort, #marksDlg.searching #marksSearchBtn, #marksDlg.searching #marksExport, #marksDlg.searching #marksSync, #marksDlg.searching #marksClose { display: none; }
   #marksDlg.searching #marksSearch { display: flex; flex: 1; }
   #marksDlg.searching #marksSearchCancel { display: block; flex: none; }
   /* search matches: find-in-page yellow, a different colour from the accent tint that marks a bookmarked sentence */
@@ -686,6 +720,20 @@
   }
   #infoList { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 14px 0; }
   #infoDlg > p { margin-bottom: 12px; }
+  /* the Sharing sheet: how it works as numbered steps, then how this book stands and what can be done */
+  #shareHow { list-style: none; counter-reset: how; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+  #shareHow li { counter-increment: how; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 10px; align-items: start; font-size: 0.95rem; }
+  #shareHow li::before { content: counter(how); width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+  #shareHow b { display: block; }
+  #shareHow span { color: var(--muted); }
+  .sharebox { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
+  .sharebox p { margin: 0; font-size: 0.9rem; }
+  .sharebox .row { gap: 8px; flex-wrap: wrap; }
+  .sharebox a { color: var(--accent); font-size: 0.9rem; }
+  .sharebox a[hidden] { display: none; }
+  #shareBeta { font-size: 0.82rem; }
+  #shareBeta a { font-size: inherit; }
+  #shareStop { color: var(--warn); }
   .subnote { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
   .subnote:empty { display: none; }
   .filerow { display: grid; gap: 2px; min-width: 0; }
@@ -699,6 +747,14 @@
   #introDlg { text-align: center; }
   #introArt { width: 96px; height: 96px; margin: 18px auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--tint); color: var(--accent); }
   #introArt svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* the Home Screen step: the icon as it will look, and the colours it can have */
+  #introArt.tile { background: none; border-radius: 22%; overflow: hidden; }
+  #introArt.tile img { width: 100%; height: 100%; display: block; }
+  #introStep.compact #introArt.tile { width: 64px; height: 64px; }
+  #introIcon { justify-content: center; gap: 8px; margin: 12px 0 0; }
+  #introIcon[hidden] { display: none; }
+  #introIcon .swatch { width: 32px; height: 32px; }
+  #introShared { margin: 6px auto 0; max-width: 34ch; padding: 9px 14px; border-radius: 12px; background: var(--tint); color: var(--accent); font-size: 0.92rem; font-weight: 600; text-wrap: balance; }
   #introTitle { margin: 0 0 8px; }
   #introBody { margin: 0 auto; max-width: 34ch; min-height: 6em; color: var(--muted); }
   #introStep.compact #introArt { width: 48px; height: 48px; margin: 4px auto 8px; }
@@ -855,7 +911,6 @@
   .sheet .muted { font-size: 0.82rem; line-height: 1.4; margin: 0; }
   .sheet section > p, .sheet section > button, .sheet section > .row { margin: 0; }
   .sheet section > h3 + p.muted, .stack > p.muted:first-child { margin-bottom: -12px; }
-  .sheet section > button { margin-top: -12px; }
   /* A field brought into view above the keyboard keeps a little room around it, clear of the heading that stays in place. */
   dialog input, dialog textarea { scroll-margin: 112px 0 16px; }
   .fieldhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -870,7 +925,7 @@
   .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }
   .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .sheet section > button { justify-self: start; }
+  .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
   .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
   .channelswitch .muted:empty { display: none; }
   /* Notifications drop in at the top, under the status bar, where they don't
@@ -952,9 +1007,14 @@
 <main id="player" hidden>
   <div class="row spread">
     <button id="backBtn" class="iconbtn" aria-label="Back to the library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <span class="headright">
+    <button id="shareBtn" class="iconbtn" aria-label="Share this book" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
+    </button>
     <button id="infoBtn" class="iconbtn" aria-label="About this book">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
     </button>
+    </span>
   </div>
   <div class="coverwrap"><img id="cover" alt="" decoding="sync"><svg class="borky" id="coverBorky" aria-hidden="true"></svg></div>
   <h1 id="title" class="scroller"></h1>
@@ -1035,6 +1095,10 @@
       <span class="picktext"><span class="pickname">Extras</span><span id="addExtrasName" class="pickdesc"></span></span>
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
+  </div>
+  <div id="addLinkRow" class="linkpick">
+    <span>or a book someone shared</span>
+    <input id="addLink" class="textfield" type="url" inputmode="url" placeholder="Paste its link" aria-label="Link to a shared book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
   </div>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
@@ -1151,16 +1215,16 @@
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundMark">A bookmark</label></div>
-          <div class="select"><select id="soundMark"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundMark"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundSkip">A skip</label></div>
-          <div class="select"><select id="soundSkip"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundSkip"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
           <p class="muted">Headphones / lock screen</p>
         </div>
         <div class="field beside">
           <div class="fieldhead"><label for="soundFigure">A picture or table</label></div>
-          <div class="select"><select id="soundFigure"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="none">None</option></select></div>
+          <div class="select"><select id="soundFigure"><option value="chime">Chime</option><option value="soft">Soft</option><option value="bell">Bell</option><option value="click">Click</option><option value="bark">Robo bark</option><option value="none">None</option></select></div>
           <p class="muted">Choosing a sound plays it.</p>
         </div>
       </div>
@@ -1214,6 +1278,12 @@
     </section>
 
     <section>
+      <h3>Feedback</h3>
+      <p class="muted">Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a GitHub account is needed. The app’s version and your browser are filled in.</p>
+      <a id="feedbackLink" class="filebtn" target="_blank" rel="noopener">Send feedback</a>
+    </section>
+
+    <section>
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <button id="logCopy">Copy log</button>
@@ -1234,9 +1304,11 @@
 
 <dialog id="introDlg" class="bottom">
   <div id="introStep">
+    <p id="introShared" hidden>Someone shared a book with you. It’s yours to add right after this short guide.</p>
     <div id="introArt"></div>
     <h2 id="introTitle" tabindex="-1" autofocus></h2>
     <p id="introBody"></p>
+    <div id="introIcon" class="swatches" role="group" aria-label="Icon color" hidden><label class="swatch custom" aria-label="Choose any color"><input id="iconPick" type="color" value="#5b8cff"></label></div>
     <ol id="introHow" hidden>
       <li><span>Tap <b class="dots" aria-label="the three dots">•••</b> in Safari’s toolbar, then <b>Share</b>.</span></li>
       <li><span>Tap <b>View More</b>, then:</span>
@@ -1258,6 +1330,7 @@
 <dialog id="marksDlg" class="bottom tall">
   <div class="markshead">
     <h2 tabindex="-1" autofocus>Bookmarks <span id="markCount" class="muted"></span></h2>
+    <button id="marksSync" class="syncpill" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></svg><span id="marksSyncText">Not synced</span></button>
     <label id="markSort" class="iconbtn sortpick">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/></svg>
       <select id="markOrder" aria-label="Order of bookmarks">
@@ -1301,6 +1374,29 @@
 </dialog>
 
 
+
+<!-- Sharing through a Google Drive folder (shared.js) -->
+<dialog id="shareDlg" class="bottom pinhead">
+  <div class="row spread sheethd"><h2 id="shareTitle" tabindex="-1" autofocus>Share this book</h2><button id="shareClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sharebox">
+    <p id="shareText" class="muted"></p>
+    <div class="row">
+      <button id="shareGo" class="small primary">Share this book…</button>
+      <button id="shareLink" class="small primary">Send the link</button>
+      <button id="sharePush" class="small">Publish my bookmarks</button>
+      <button id="shareStop" class="small" hidden>Stop sharing</button>
+    </div>
+    <a id="shareFolder" target="_blank" rel="noopener" hidden>Open the folder in Google Drive</a>
+    <p id="shareBeta" class="muted">Sharing a book and sending bookmarks need a Google sign-in, which for now is open only to beta testers. To be put on the list, email <a href="mailto:james@jdavis.dog">james@jdavis.dog</a>.</p>
+  </div>
+  <ol id="shareHow">
+    <li><div><b>The book lives in a Google Drive folder</b><span>Its audio, its text and its chapter names. Sharing a book of yours uploads them to a folder of its own, inside a “Bork Mark” folder in your Drive.</span></div></li>
+    <li><div><b>Send the link</b><span>Anyone who opens it gets the book in Bork Mark, on their own device. They need no Google account to listen and read along.</span></div></li>
+    <li><div><b>Everyone’s bookmarks, together</b><span>Bookmarks and notes show in each other’s Bookmarks, under the reader’s first name. Each reader’s are a file of their own in the folder, which also reads well in Drive.</span></div></li>
+    <li><div><b>Yours are sent as you make them</b><span>For now, only for whoever shared the book: other readers’ bookmarks stay on their own devices. Once you have signed in to Google, that is. A sign-in lasts about an hour; after that a cloud button in Bookmarks takes one tap to sign in again and send what is new.</span></div></li>
+    <li><div><b>Who can see it</b><span>Anyone with the link can download the book and read the bookmarks, so share only what you may share. Stop sharing moves the folder to your Drive’s bin; a reader who leaves takes their bookmarks out of it.</span></div></li>
+  </ol>
+</dialog>
 
 <dialog id="figsDlg" class="bottom tall">
   <div class="markshead">

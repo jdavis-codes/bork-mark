@@ -81,7 +81,7 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
   check('deleting leaves three, and the count follows', (await page.$$('#marks .mark')).length === 3 && (await page.textContent('#marksLabel')) === '3');
   await page.click('#marksClose'); await page.waitForTimeout(400);
 
-  for (const [btn, close] of [['#chapterBtn', '#chapClose'], ['#speedBtn', '#speedClose'], ['#sleepBtn', '#sleepClose'], ['#infoBtn', '#infoClose'], ['#settingsBtn2', '#settingsClose']]) {
+  for (const [btn, close] of [['#chapterBtn', '#chapClose'], ['#speedBtn', '#speedClose'], ['#sleepBtn', '#sleepClose'], ['#infoBtn', '#infoClose'], ['#shareBtn', '#shareClose'], ['#settingsBtn2', '#settingsClose']]) {
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
   }
   check('every sheet opens and closes', (await page.$$('dialog[open]')).length === 0);

@@ -1,6 +1,7 @@
 // Bork Mark: starts the app. Each part lives in its own module under js/;
 // importing them wires up their buttons. What runs at launch is below.
 
+import { openLink } from './js/add-book.js';
 import { showIntro } from './js/intro.js';
 import { renderLibrary } from './js/library.js';
 import { detail, lastCrash, mb } from './js/log.js';
@@ -12,7 +13,6 @@ import { $ } from './js/ui/dom.js';
 import { autoUpdate } from './js/updates.js';
 
 // The screens and sheets: importing each one wires up its buttons.
-import './js/add-book.js';
 import './js/book-files.js';
 import './js/exchange.js';
 import './js/extras.js';
@@ -22,6 +22,7 @@ import './js/marks.js';
 import './js/player.js';
 import './js/screens.js';
 import './js/search.js';
+import './js/shared.js';
 import './js/sleep.js';
 import './js/theme.js';
 import './js/trim.js';
@@ -72,4 +73,6 @@ if (navigator.storage && navigator.storage.estimate) {
   Promise.all([navigator.storage.estimate(), kept]).then(([{ usage, quota }, kept]) => detail('launch: ' + state.books.length + ' books, storage ' + mb(usage || 0) + ' of ' + mb(quota || 0) + (kept ? ' (kept)' : ' (may be cleared)')
     + ', ' + (navigator.hardwareConcurrency || '?') + ' cores, screen ' + screen.width + '×' + screen.height + ' @' + devicePixelRatio)).catch(() => {});
 }
-if (!state.books.length && !state.introSeen && !lastCrash) showIntro();
+// Someone new sees the guide. Opened from a link to a shared book, it says so, and the book is offered after it.
+const isNew = !state.books.length && !state.introSeen && !lastCrash;
+openLink(isNew ? showIntro : null).then((linked) => { if (!linked && isNew) showIntro(); });

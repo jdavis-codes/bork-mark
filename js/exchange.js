@@ -16,18 +16,26 @@ import { VERSION } from './version.js';
 // What is kept of each bookmark, in a comment under it that Markdown viewers
 // don't show. Places in the text are not kept: they are found again in
 // whatever text the other device has.
-const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section'];
+const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section', 'note'];
 const yaml = (s) => '"' + String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // The whole file, in book order under chapter headings (and part headings where the book has parts).
-export function bookmarksMarkdown(b) {
+// `by` names whose bookmarks they are, in a file published to a shared folder (shared.js). `plain`
+// leaves out everything that is there for the app (the details at the top, the comment under each
+// bookmark): that file is only for reading, in Google Drive say, where those show as clutter, and
+// the app's copy goes beside it (bookmarksData).
+export function bookmarksMarkdown(b, by, plain) {
   const marks = [...b.marks].sort((x, y) => x.t - y.t);
   const out = ['---', 'title: ' + yaml(b.title), 'author: ' + yaml(b.author)];
   if (b.publisher) out.push('publisher: ' + yaml(b.publisher));
   if (b.year) out.push('year: ' + yaml(b.year));
-  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('Bork Mark ' + VERSION), '---', '',
-    '# ' + b.title, '', [b.author, marks.length + (marks.length === 1 ? ' bookmark' : ' bookmarks'), 'exported ' + new Date().toLocaleDateString([], { dateStyle: 'long' })].filter(Boolean).join(' · '), '');
+  if (by) out.push('by: ' + yaml(by));
+  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('Bork Mark ' + VERSION), '---', '');
+  if (plain) out.length = 0;
+  const today = new Date().toLocaleDateString([], { dateStyle: 'long' });
+  out.push('# ' + b.title, '', (plain ? [b.author, by && by + '’s bookmarks', marks.length + (marks.length === 1 ? ' bookmark' : ' bookmarks'), 'updated ' + today]
+    : [b.author, marks.length + (marks.length === 1 ? ' bookmark' : ' bookmarks'), 'exported ' + today]).filter(Boolean).join(' · '), '');
   const order = [...new Set(marks.map((m) => chapterAt(b, m.t).i))], places = new Map(chapterOutline(b, order).map((o, k) => [order[k], o]));
   let last = null;
   for (const m of marks) {
@@ -42,11 +50,17 @@ export function bookmarksMarkdown(b) {
     const said = m.status === 'done' || m.transcript ? shareText(b, m) : 'No quote yet.\n\n— ' + b.title + ' (audiobook, ' + fmt(m.t) + ')';
     out.push('**' + fmt(m.t) + '**' + (m.page ? ' · p. ' + m.page : '') + ' · ' + new Date(m.created).toLocaleDateString([], { dateStyle: 'medium' }), '',
       said.split('\n').map((l) => ('> ' + l).trimEnd()).join('\n'), '');
-    const kept = {};
-    for (const k of KEEP) if (m[k] != null && m[k] !== '') kept[k] = m[k];
-    out.push('<!-- bork ' + JSON.stringify(kept).replace(/--/g, '-\\u002d') + ' -->', '');
+    if (m.note) out.push(plain && by ? '**' + by + ':** ' + m.note : m.note, '');
+    if (!plain) out.push('<!-- bork ' + JSON.stringify(kept(m)).replace(/--/g, '-\\u002d') + ' -->', '');
   }
+  if (plain) out.push('---', '', '*Kept up to date by Bork Mark. Changes made here are written over.*', '');
   return out.join('\n');
+}
+const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !== '').map((k) => [k, m[k]]));
+// The same bookmarks for the app alone, as JSON: what goes beside the plain file in a shared folder.
+export function bookmarksData(b, by) {
+  return JSON.stringify({ app: 'Bork Mark ' + VERSION, by: by || '', title: b.title, author: b.author, duration: Math.round(b.duration),
+    marks: [...b.marks].sort((x, y) => x.t - y.t).map(kept) });
 }
 
 // Hands the file to the share sheet where there is one, and saves it otherwise.
@@ -106,6 +120,7 @@ function importBookmarks(source) {
     } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
     else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
     else m.status = 'pending';
+    if (k.note) m.note = String(k.note);
     b.marks.push(m);
     added++;
   }

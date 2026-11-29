@@ -1,5 +1,6 @@
 // The intro guide.
 
+import { applyIcon, ICON_COLORS, iconColor, setIconColor } from './app-icon.js';
 import { welcome } from './logo.js';
 import { save, state } from './state.js';
 import { $, el, icon, toast } from './ui/dom.js';
@@ -18,10 +19,13 @@ const INTRO = [
   { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Everything stays on this device',
     body: 'There is no account and no server. Your books and bookmarks are saved in this browser’s own storage on your phone, like an app’s files, and nothing is uploaded. Even the listening happens here, with a small speech model that is downloaded once.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true,
-    body: 'One thing to know about that storage: Safari clears a website’s saved files after about a week without a visit. An app on the Home Screen is exempt, so your books and bookmarks stay.',
-    other: 'Installed, Bork Mark opens in its own window, works without a connection, and the browser is less likely to clear your books to save space.' },
+    body: 'Safari clears a website’s files after a week without a visit. A Home Screen app keeps them.',
+    other: 'Installed, it opens in its own window, works offline, and is less likely to have its books cleared.' },
 ];
 let introAt = 0;
+// Someone arriving by a link to a shared book sees the guide first, with a note on its first step
+// saying so; `after` then opens Add a book with that link, however the guide is closed.
+let after = null;
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
@@ -41,7 +45,12 @@ function renderIntro() {
   const step = INTRO[introAt], last = introAt === INTRO.length - 1;
   // The Home Screen step shows how to get there, unless that is where we are.
   const done = step.home && installed();
-  $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
+  // The Home Screen step shows the icon itself, with colours to pick from.
+  const tile = !!step.home && !done;
+  $('introArt').classList.toggle('tile', tile);
+  $('introIcon').hidden = !tile;
+  if (tile) { $('introArt').replaceChildren(iconImg); showIcon(applyIcon()); }
+  else $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
   $('introBody').textContent = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : step.home && !onIOS ? step.other : step.body;
   const offer = !!step.home && !done && !!installOffer;
@@ -51,17 +60,38 @@ function renderIntro() {
   $('introStep').classList.toggle('compact', !!step.home && !done);
   $('introArrow').hidden = !step.home || done || !onIOS;
   $('introDots').replaceChildren(...INTRO.map((_, k) => el('span', k === introAt ? 'on' : '')));
-  $('introNext').textContent = last ? (state.books.length ? 'Done' : 'Add a book') : 'Next';
+  $('introShared').hidden = !after || introAt > 0;
+  $('introNext').textContent = last ? (after ? 'Get the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
   $('introSkip').textContent = introAt ? 'Back' : 'Skip';
   // Restart the slide-in for the new step.
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
 // The guide opens under the welcome screen, which then gets out of its way.
-export function showIntro() { introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
+// The icon's picture on that step, and its colours: the presets, then any colour.
+const iconImg = Object.assign(document.createElement('img'), { alt: 'The app’s icon' });
+function showIcon(drawn) {
+  drawn.then((url) => { iconImg.src = url; }, () => {});
+  const now = iconColor().toLowerCase();
+  let preset = false;
+  for (const b of $('introIcon').querySelectorAll('button')) {
+    const on = b.dataset.c === now;
+    b.setAttribute('aria-pressed', on); preset = preset || on;
+  }
+  $('introIcon').querySelector('.custom').classList.toggle('on', !preset);
+  $('iconPick').value = now;
+}
+for (const [value, shown, name] of ICON_COLORS) {
+  const b = el('button', 'swatch');
+  b.type = 'button'; b.dataset.c = shown; b.style.setProperty('--c', shown); b.setAttribute('aria-label', name);
+  b.addEventListener('click', () => showIcon(setIconColor(value)));
+  $('introIcon').insertBefore(b, $('introIcon').querySelector('.custom'));
+}
+$('iconPick').addEventListener('change', (e) => showIcon(setIconColor(e.target.value)));
+export function showIntro(then) { after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
   if (introAt < INTRO.length - 1) { turn(1); return; }
   closeSheet($('introDlg'));
-  if (!state.books.length) setTimeout(() => $('addBtn').click(), 240);
+  if (!state.books.length && !after) setTimeout(() => $('addBtn').click(), 240);
 });
 $('introSkip').addEventListener('click', () => { if (introAt) turn(-1); else closeSheet($('introDlg')); });
 // One step on or back, coming in from the side it lies on. Stops at either end.
@@ -85,5 +115,8 @@ $('introDlg').addEventListener('touchend', (e) => {
   if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turn(dx < 0 ? 1 : -1);
 }, { passive: true });
 $('introDlg').addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
-$('introDlg').addEventListener('close', () => { state.introSeen = true; save(true); });
-$('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(showIntro, 240); });
+$('introDlg').addEventListener('close', () => {
+  state.introSeen = true; save(true);
+  if (after) { const run = after; after = null; setTimeout(run, 60); }
+});
+$('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(() => showIntro(), 240); });
