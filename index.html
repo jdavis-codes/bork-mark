@@ -339,6 +339,13 @@
   .quote { font-family: Georgia, "Iowan Old Style", serif; font-size: 1.04rem; line-height: 1.62; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
   .quote.clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .quote.heard { font-family: inherit; font-size: 0.92rem; color: var(--muted); cursor: default; }
+  /* a note in the reader's own words, and in a shared book whose bookmark it is */
+  .marknote { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--soft); font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .marknote[role="button"] { cursor: pointer; }
+  .noteedit { display: grid; gap: 8px; }
+  .noteedit textarea { resize: none; line-height: 1.45; }
+  .noteedit .row { gap: 8px; }
+  .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
   .pin { display: inline-block; width: 0.62em; height: 0.92em; margin: 0 0.22em 0 0.12em; vertical-align: -0.1em; color: var(--accent); }
   .pin svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
@@ -518,6 +525,8 @@
   .pick.chosen .pickstate .tick { display: inline; }
   .pick.chosen .pickicon { color: var(--accent); }
   #addDlg.busy .pick { opacity: 0.5; pointer-events: none; }
+  .linkpick { display: grid; gap: 6px; margin-top: 14px; }
+  .linkpick span { color: var(--muted); font-size: 0.85rem; text-align: center; }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -686,6 +695,9 @@
   }
   #infoList { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 14px 0; }
   #infoDlg > p { margin-bottom: 12px; }
+  .sharebox { margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
+  .sharebox p { margin: 0; font-size: 0.88rem; }
+  .sharebox .row { gap: 8px; flex-wrap: wrap; }
   .subnote { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
   .subnote:empty { display: none; }
   .filerow { display: grid; gap: 2px; min-width: 0; }
@@ -1043,6 +1055,10 @@
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
   </div>
+  <div id="addLinkRow" class="linkpick">
+    <span>or a book someone shared</span>
+    <input id="addLink" class="textfield" type="url" inputmode="url" placeholder="Paste its link" aria-label="Link to a shared book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+  </div>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
   <button id="addGo" class="primary" disabled>Add book</button>
@@ -1305,6 +1321,15 @@
     <label class="tile flat" id="marksAct" for="marksFile" role="button" tabindex="0"><span class="tileicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21zM12 6.5v6.5M9.2 10.3L12 13l2.8-2.7"/></svg><svg class="badge" viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 7v10M7 12h10"/><path class="tick" d="M7 12.5l3.5 3.5L17 9"/></svg></span><span class="tilename">Import bookmarks</span></label>
   </div>
   <input id="textFile" type="file" accept=".epub,.md,.markdown,.mdown,.txt,.text,application/epub+zip,text/markdown,text/plain"><input id="pageFile" type="file" accept=".pdf,application/pdf"><input id="extrasFile" type="file" accept=".pdf,application/pdf"><input id="coverFile" type="file" accept="image/*"><input id="marksFile" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
+  <!-- Sharing through a Google Drive folder (shared.js) -->
+  <div id="shareBox" class="sharebox" hidden>
+    <p id="shareText" class="muted"></p>
+    <div class="row">
+      <button id="shareGo" class="small">Share this book…</button>
+      <button id="shareLink" class="small">Send the link</button>
+      <button id="sharePush" class="small">Publish my bookmarks</button>
+    </div>
+  </div>
   <button id="removeBtn" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Remove book</button>
 </dialog>
 

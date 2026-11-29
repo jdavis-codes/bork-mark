@@ -61,6 +61,7 @@ const GLYPH = {
   play: 'M7 5v14l11-7z',
   trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
   share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+  note: 'M5 5h14v10h-8l-4 4v-4H5z',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
   table: 'M4 6h16v12H4zM4 10h16M4 14h16M10 6v12',
@@ -99,7 +100,7 @@ let filter = '';
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 function matches(b, m) {
   const words = fold(filter).split(/\s+/).filter(Boolean);
-  const c = chapterAt(b, m.t), hay = fold([m.before, m.after, m.transcript, c.count > 1 ? c.title : '', m.section].filter(Boolean).join(' '));
+  const c = chapterAt(b, m.t), hay = fold([m.before, m.after, m.transcript, c.count > 1 ? c.title : '', m.section, m.note, m.who].filter(Boolean).join(' '));
   return words.every((w) => hay.includes(w));
 }
 // Wraps the filter's words in <mark> inside the given elements.
@@ -162,11 +163,13 @@ export function renderMarks() {
   // The cards are only built while the sheet is open (opening it renders them),
   // so quotes arriving during playback just update the counts.
   if (!$('marksDlg').open) { list.textContent = ''; return; }
-  if (!n) {
+  // In a shared book the other readers' bookmarks are listed among one's own (shared.js keeps them, apart from these).
+  const all = b.marks.concat((cur.shared || []).flatMap((s) => s.marks));
+  if (!all.length) {
     list.append(el('p', 'muted', 'None yet. Press Bookmark, or next / previous track on your headphones or watch.'));
     return;
   }
-  const shown = filter.trim() ? b.marks.filter((m) => matches(b, m)) : b.marks;
+  const shown = filter.trim() ? all.filter((m) => matches(b, m)) : all;
   if (!shown.length) {
     list.append(el('p', 'muted', 'No bookmarks contain “' + filter.trim() + '”.'));
   } else if (order !== 'book') {
@@ -198,7 +201,7 @@ export function renderMarks() {
   }
   if (filter.trim()) {
     showRelated(b, list, new Set(shown.map((m) => m.id)));
-    markWords(list.querySelectorAll('.quote, .where, .grouphead span:first-child'));   // any word typed, in related ones too
+    markWords(list.querySelectorAll('.quote, .where, .marknote, .grouphead span:first-child'));   // any word typed, in related ones too
   }
   if (trim) paintTrim();
 }
@@ -246,7 +249,7 @@ $('marksSearchBtn').addEventListener('click', () => {
 $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value));
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
-$('marksDlg').addEventListener('close', () => { if (filter) $('marksSearchCancel').click(); });
+$('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
 $('markOrder').addEventListener('change', (e) => { settings.markOrder = e.target.value; save(true); renderMarks(); });
 
 // ---- motion in the list ----
@@ -295,17 +298,88 @@ function removeCard(b, m) {
   setTimeout(finish, 290);
 }
 
+function playPill(m) {
+  const pill = el('button', 'playpill');
+  pill.type = 'button'; pill.setAttribute('aria-label', 'Play from just before ' + fmt(m.t));
+  pill.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
+  pill.addEventListener('click', () => { seek(m.t - 30); play(); closeSheet($('marksDlg')); });
+  return pill;
+}
+function copyButton(b, m) {
+  const copy = iconButton('copy', 'Copy quote');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(shareText(b, m)); toast('Copied'); } catch (e) { toast('Copy failed', 'warn'); }
+  });
+  return copy;
+}
+
+// ---- notes ----
+// A bookmark can carry a note in one's own words, under its quote. It travels with the bookmark
+// (exchange.js), so in a shared book the others read it. One note is edited at a time.
+let noting = null;   // the id of the bookmark whose note is being written
+function noteBox(m) {
+  if (noting !== m.id) {
+    if (!m.note) return null;
+    const note = el('p', 'marknote', m.note);
+    note.setAttribute('role', 'button'); note.tabIndex = 0; note.setAttribute('aria-label', 'Edit note: ' + m.note);
+    const edit = () => easeCard(m.id, () => { noting = m.id; renderMarks(); focusNote(); });
+    note.addEventListener('click', edit);
+    note.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(); } });
+    return note;
+  }
+  const box = el('div', 'noteedit'), field = el('textarea', 'textfield'), row = el('div', 'row'), keep = el('button', 'small primary', 'Save'), drop = el('button', 'small', 'Cancel');
+  field.value = m.note || ''; field.rows = 3; field.placeholder = 'Your note'; field.setAttribute('aria-label', 'Note on this bookmark'); field.maxLength = 2000;
+  const finish = (kept) => easeCard(m.id, () => {
+    if (kept) { const text = field.value.trim(); if (text) m.note = text; else delete m.note; save(true); }
+    noting = null; renderMarks();
+  });
+  keep.type = drop.type = 'button';
+  keep.addEventListener('click', () => finish(true)); drop.addEventListener('click', () => finish(false));
+  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+  row.append(keep, drop); box.append(field, row);
+  return box;
+}
+function focusNote() {
+  const field = document.querySelector('#marks .noteedit textarea');
+  if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+}
+function noteButton(m) {
+  const b = iconButton('note', m.note ? 'Edit note' : 'Add a note');
+  b.addEventListener('click', () => easeCard(m.id, () => { noting = noting === m.id ? null : m.id; renderMarks(); focusNote(); }));
+  return b;
+}
+
+// Another reader's bookmark, in a shared book: their name, the quote and their note. It can be
+// played from and copied, not changed.
+function theirCard(b, m, showChapter) {
+  const card = el('div', 'mark theirs'), c = chapterAt(b, m.t), top = el('div', 'marktop'), where = el('span', 'where');
+  card.dataset.id = m.id;
+  where.append(el('b', 'who', m.who), document.createTextNode(showChapter && c.count > 1 ? ' · ' + c.title : ''));
+  top.append(where, playPill(m));
+  card.append(top);
+  const said = m.status === 'done' ? (m.before + m.after).trim() : m.transcript;
+  if (said) {
+    const open = expanded.has(m.id) || !!filter.trim(), quote = el('p', 'quote' + (m.status === 'done' ? '' : ' heard') + (open ? '' : ' clamped'), m.status === 'done' ? said : '“' + said + '”');
+    quote.addEventListener('click', () => easeCard(m.id, () => { if (open) expanded.delete(m.id); else expanded.add(m.id); renderMarks(); }));
+    card.append(quote);
+  }
+  if (m.note) card.append(el('p', 'marknote', m.note));
+  const foot = el('div', 'markfoot'), chips = el('div', 'chips'), acts = el('div', 'acts');
+  if (m.page) chips.append(el('span', 'chip', 'p. ' + m.page));
+  if (said) acts.append(copyButton(b, m));
+  foot.append(chips, acts);
+  card.append(foot);
+  return card;
+}
+
 function markCard(b, m, showChapter) {
+  if (m.who) return theirCard(b, m, showChapter);
   const card = el('div', 'mark'), c = chapterAt(b, m.t);
   card.dataset.id = m.id;
   const top = el('div', 'marktop');
   const day = new Date(m.created).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   top.append(el('span', 'where', STATUS[m.status] || (showChapter && c.count > 1 ? c.title : day)));
-  const pill = el('button', 'playpill');
-  pill.type = 'button'; pill.setAttribute('aria-label', 'Play from just before ' + fmt(m.t));
-  pill.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
-  pill.addEventListener('click', () => { seek(m.t - 30); play(); closeSheet($('marksDlg')); });
-  top.append(pill);
+  top.append(playPill(m));
   card.append(top);
 
   const remove = iconButton('trash', 'Delete bookmark');
@@ -330,10 +404,7 @@ function markCard(b, m, showChapter) {
     card.append(foot);
     return card;
   }
-  const copy = iconButton('copy', 'Copy quote');
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(shareText(b, m)); toast('Copied'); } catch (e) { toast('Copy failed', 'warn'); }
-  });
+  const copy = copyButton(b, m), note = noteBox(m);
   const share = navigator.share ? iconButton('share', 'Share quote') : null;   // the system share sheet: Are.na, Notes, Messages…
   if (share) share.addEventListener('click', () => {
     navigator.share({ text: shareText(b, m) }).catch((e) => { if (e.name !== 'AbortError') toast('Could not share', 'warn'); });
@@ -341,7 +412,9 @@ function markCard(b, m, showChapter) {
 
   if (m.status !== 'done') {   // heard, but not matched to book text
     card.append(el('p', 'quote heard', '“' + (m.transcript || '') + '”'));
+    if (note) card.append(note);
     chips.append(el('span', 'muted small', b.hasText ? 'Shown as heard.' : 'Shown as heard. Add the book text for the exact wording.'));
+    acts.append(noteButton(m));
     if (share) acts.append(share);
     acts.append(copy, remove); foot.append(chips, acts);
     card.append(foot);
@@ -365,6 +438,7 @@ function markCard(b, m, showChapter) {
   quote.addEventListener('click', toggle);
   quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   card.append(quote);
+  if (note) card.append(note);
 
   if (m.page) {
     const canShow = m.pdfPage != null && b.hasPagePdf;
@@ -386,6 +460,7 @@ function markCard(b, m, showChapter) {
     cut.addEventListener('click', () => startTrim(m));
     acts.append(cut);
   }
+  acts.append(noteButton(m));
   if (share) acts.append(share);
   acts.append(copy, remove);
   foot.append(chips, acts);

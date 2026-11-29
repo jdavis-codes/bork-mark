@@ -38,6 +38,8 @@ Files must be free of copy protection, such as the downloads from Libro.fm. A sh
 | **Exact quotes** | A small speech model (Whisper, running on the phone) listens to the seconds around a bookmark, and the app finds those words in the EPUB. Without an EPUB you get what the model heard. |
 | **Trimming** | Tap a sentence, drag the handles, or press and hold to cut a quote down. Ends can snap to whole sentences. |
 | **Markdown** | A Markdown file can be the book's text, with its headings as the contents. Bookmarks export as a Markdown file that reads well on its own, and another device can import that file for the same book. |
+| **Notes** | A bookmark can carry a note in your own words, under its quote. It is exported with the bookmark. |
+| **Shared books** | A book can live in a Google Drive folder: its files, and one bookmarks file per reader. Anyone with the link adds the book from it and sees the others' bookmarks and notes among their own. See [Sharing](#sharing). |
 | **Citations** | Quotes are copied and shared with a citation in a simple style, MLA, APA or Chicago, with or without the place in the audio. |
 | **Page numbers** | Taken from the EPUB when it records them, or found in a PDF of the print edition. |
 | **Search** | Search the book's text: each result shows its chapter and two lines, opens to its paragraph, and can play from there or become a bookmark. Recent searches are kept per book. The bookmarks list can be searched too, and also shows bookmarks related by meaning: “boat” finds a quote about a canoe. |
@@ -60,9 +62,22 @@ The audio time can be turned off or reworded, for example `Libro.fm audiobook at
 
 Title, author, publisher and year are read from the EPUB and can be corrected under **About this book** (the ⓘ button in the player). An EPUB's date is usually that edition's, so check the year. Each file there can also carry a link, such as where you bought it.
 
+### Sharing
+
+A shared book is a Google Drive folder that anyone with the link can open. The app's link to it is the app's address followed by `#drive=` and the folder's ID.
+
+- **Getting one.** Open the link, or paste it (or the folder's own Drive link) at the foot of **Add a book**. The files are downloaded onto the device, so the book then plays offline like any other. A link opened in Safari adds the book to Safari, not to the Home Screen app: paste it there instead.
+- **Reading along.** The other readers' bookmarks and notes show in the Bookmarks sheet under their names. They are fetched when the book opens and when the app comes back on screen, and kept for when there is no connection.
+- **Publishing yours.** **About this book** has **Publish my bookmarks**, which signs in to Google and writes a file of your own into the folder (`<name>.bork.md`, the same Markdown as an export). Nobody writes to anyone else's file.
+- **Sharing a book of yours.** **Share this book…** in **About this book** uploads its files and your bookmarks to a new folder in your Drive. Or make the folder by hand: put in the audio, and the EPUB and PDFs if you have them, and share it with “Anyone with the link”.
+
+Reading needs no Google account. Publishing does, and Google only lets the app write to folders it made or was given, so for now it is the person who shared the book from the app who can be sure of publishing into it. Share only books you may share.
+
+Sharing is off until the copy has its own Google keys: an API key (restricted to the Drive API and to the site's address) and an OAuth client ID for a web app, from one Google Cloud project, set at the top of `js/drive.js`.
+
 ## Good to know
 
-- Everything is stored in the browser on your device. Removing the app from the Home Screen removes its books and bookmarks.
+- Everything is stored in the browser on your device, unless you share a book (see Sharing). Removing the app from the Home Screen removes its books and bookmarks.
 - The speech model is about 40 MB and is downloaded once, the first time you add a book.
 - Built for Safari on iOS. It also runs in desktop Chrome and Safari.
 - Quotes are found while the app is on screen. Finding them with the phone locked is an experimental setting.
@@ -83,7 +98,7 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `js/sources/` | Readers that turn a file into the book text and its contents, pages and figures: EPUB, Markdown, plain text, PDF page scans, and the extras PDF. `index.js` describes the shape they all return |
 | `js/audio/` | Reading M4B and MP3 files and cutting clips (`container.js`), and decoding and transcribing a clip (`listen.js`) |
 | `js/ui/` | Shared interface pieces: DOM helpers, sheets and the swipe-down gesture, scrolling titles |
-| `js/*.js` | One module per part of the app: `library`, `add-book`, `player`, `screens` (moving between library and player), `marks`, `trim`, `queue` and `quotes` (finding quotes), `speech`, `figures`, `extras`, `viewer`, `info`, `book-files`, `settings-sheet`, `updates`, `intro` and so on. Each starts with a line saying what it holds |
+| `js/*.js` | One module per part of the app: `library`, `add-book`, `player`, `screens` (moving between library and player), `marks`, `trim`, `queue` and `quotes` (finding quotes), `speech`, `figures`, `extras`, `viewer`, `info`, `book-files`, `drive` and `shared` (books in a Google Drive folder), `settings-sheet`, `updates`, `intro` and so on. Each starts with a line saying what it holds |
 | `js/version.js` | The version and build number, written by `stamp.sh` |
 | `js/speech-worker.js` | The speech model, in a worker |
 | `js/store-worker.js` | Saving files to the browser's private storage |
