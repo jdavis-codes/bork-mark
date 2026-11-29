@@ -413,7 +413,7 @@ function markCard(b, m, showChapter) {
   if (m.status !== 'done') {   // heard, but not matched to book text
     card.append(el('p', 'quote heard', '“' + (m.transcript || '') + '”'));
     if (note) card.append(note);
-    chips.append(el('span', 'muted small', b.hasText ? 'Shown as heard.' : 'Shown as heard. Add the book text for the exact wording.'));
+    chips.append(el('span', 'muted small source', 'Text transcribed from audio'));
     acts.append(noteButton(m));
     if (share) acts.append(share);
     acts.append(copy, remove); foot.append(chips, acts);
@@ -455,6 +455,8 @@ function markCard(b, m, showChapter) {
     fig.addEventListener('click', () => openFigure(i));
     chips.append(fig);
   }
+  // Where the words came from, when the row has room: page and figure chips come first.
+  if (!chips.childElementCount) chips.append(el('span', 'muted small source', 'Text matched from ebook'));
   if (cur.text) {
     const cut = iconButton('trim', 'Trim quote', 'primary');
     cut.addEventListener('click', () => startTrim(m));
