@@ -7,8 +7,8 @@ import { CHANNEL } from './version.js';
 // Both come from one Google Cloud project (see the README, "Sharing"). The key only reads what is
 // already public and is tied to this site's address, so it can sit here. The copy run from the
 // source files has stand-ins: its tests answer Google's addresses themselves.
-const API_KEY = '' || (CHANNEL === 'local' ? 'local-key' : '');
-const CLIENT_ID = '' || (CHANNEL === 'local' ? 'local-client' : '');
+const API_KEY = 'AIzaSyCCJ-ZEmAvIuApN4-K0G8NzmyVXJFp98W8' || (CHANNEL === 'local' ? 'local-key' : '');
+const CLIENT_ID = '164474161103-g9og9dvss8cjc7m4v8gllm6pqeojcf42.apps.googleusercontent.com' || (CHANNEL === 'local' ? 'local-client' : '');
 // The narrowest permission: only files this app made, or that were opened with it.
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3/', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
