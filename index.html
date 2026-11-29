@@ -566,7 +566,7 @@
   #gotCover { width: 96px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16); }
   #gotCover:not([src]) { box-shadow: none; }
   #gotTitle { font-weight: 700; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
-  #gotLink { display: block; color: var(--accent); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #gotLink { display: inline-block; margin-top: 12px; color: var(--accent); font-size: 0.9rem; }
   #gotProgress { margin-top: 14px; height: 6px; border-radius: 3px; }
   #gotStatus { margin-top: 8px; min-height: 1.4em; }
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -1135,11 +1135,11 @@
     <img id="gotCover" alt="">
     <div><div id="gotTitle"></div><div id="gotAuthor" class="muted"></div><div id="gotHolds" class="muted small"></div></div>
   </div>
-  <a id="gotLink" target="_blank" rel="noopener"></a>
-  <p class="muted" style="margin:10px 0 0">The book is copied from that Google Drive folder into this app on your device, so it plays without a connection.</p>
+  <div id="gotKinds" class="chips"></div>
+  <a id="gotLink" target="_blank" rel="noopener">Google Drive folder</a>
   <div id="gotProgress" class="bar" style="visibility:hidden"><div id="gotFill"></div></div>
   <p id="gotStatus" class="muted"></p>
-  <button id="gotGo" class="primary" disabled>Add to my library</button>
+  <button id="gotGo" class="primary" disabled>Download to library</button>
 </dialog>
 
 <dialog id="settingsDlg">

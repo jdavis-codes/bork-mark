@@ -12,7 +12,7 @@ import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
 import { coverOf, fetchBook, lookUp, reconnect } from './shared.js';
 import { store } from './storage.js';
-import { $, fmt, setFill, toast } from './ui/dom.js';
+import { $, el, fmt, icon, setFill, toast } from './ui/dom.js';
 
 // On iOS the file picker greys out M4B audiobooks whatever the input says it accepts (audio/*, .m4b):
 // the system does not count them as audio. So there the audio input accepts anything, and a file that
@@ -80,18 +80,29 @@ $('addPaste').addEventListener('click', async () => {
 // It gets a sheet of its own in place of Add a book: the book's cover, title and what the folder
 // holds, the link to the folder, and one button. The folder is looked up as the sheet opens.
 let got = null;   // the folder as looked up, once it has answered
+// The pieces a folder can hold, as chips: the same pictures and names as the rows of Add a book.
+const KINDS = {
+  audio: ['Audiobook', 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z'],
+  text: ['Book text', 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6'],
+  pages: ['Page scan', 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6'],
+  extras: ['Extras', 'M8 4h8l4 4v12H8zM16 4v4h4M8 8H4v12h12M11 16v-3M14 16v-5M17 16v-2'],
+};
+const hours = (s) => (s >= 3600 ? Math.floor(s / 3600) + 'h ' : '') + Math.round((s % 3600) / 60) + 'm';
 async function openGot(folder) {
   at = GOT; got = null;
-  $('gotTitle').textContent = 'A shared book'; $('gotAuthor').textContent = ''; $('gotHolds').textContent = '';
+  $('gotTitle').textContent = 'A shared book'; $('gotAuthor').textContent = ''; $('gotHolds').textContent = ''; $('gotKinds').textContent = '';
   $('gotCover').removeAttribute('src'); $('gotCover').style.setProperty('--hue', freeHue(state.books));
-  $('gotLink').href = 'https://drive.google.com/drive/folders/' + folder; $('gotLink').textContent = 'drive.google.com/drive/folders/' + folder;
+  $('gotLink').href = 'https://drive.google.com/drive/folders/' + folder;
   addSay('Looking at the shared folder…'); addBusy(false);
   if (!$('gotDlg').open) $('gotDlg').showModal();
   try {
     const look = await lookUp(folder);
     if (at !== GOT || !$('gotDlg').open) return;
     got = look;
-    $('gotTitle').textContent = look.name; $('gotAuthor').textContent = look.author; $('gotHolds').textContent = look.holds;
+    $('gotTitle').textContent = look.name; $('gotAuthor').textContent = look.author;
+    // How long it is (when the folder says), how much there is to download, and whose bookmarks come with it.
+    $('gotHolds').textContent = [look.duration ? hours(look.duration) : '', mb(look.size), look.readers ? 'bookmarks from ' + look.readers + (look.readers === 1 ? ' reader' : ' readers') : ''].filter(Boolean).join(' · ');
+    $('gotKinds').replaceChildren(...look.kinds.map((k) => { const chip = el('span', 'chip'); chip.append(icon(KINDS[k][1]), KINDS[k][0]); return chip; }));
     addSay(''); addBusy(false);
     coverOf(look).then((blob) => { if (blob && got === look && $('gotDlg').open) $('gotCover').src = URL.createObjectURL(blob); });
   } catch (err) { if (at === GOT) warn((err && err.message) || String(err)); }
