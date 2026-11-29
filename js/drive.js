@@ -88,7 +88,8 @@ const json = (o) => [JSON.stringify(o), { 'Content-Type': 'application/json' }];
 // ---------- reading ----------
 // A folder's name and its files: [{ id, name, type, size, modified }].
 export async function folder(id) {
-  const info = await (await get('files/' + id, { fields: 'id,name,mimeType', supportsAllDrives: 'true' })).json();
+  const info = await (await get('files/' + id, { fields: 'id,name,mimeType,trashed', supportsAllDrives: 'true' })).json();
+  if (info.trashed) throw Object.assign(new Error('That folder has been deleted'), { status: 404 });   // in the bin: as good as gone
   if (info.mimeType !== FOLDER) throw new Error('That link is to a file, not a folder');
   const files = [];
   for (let page = ''; page != null;) {
@@ -127,6 +128,11 @@ export async function findFolder(name) {
   const q = "name = '" + name.replace(/['\\]/g, '\\$&') + "' and mimeType = '" + FOLDER + "' and 'root' in parents and trashed = false";
   const r = await (await send('GET', API + 'files?' + new URLSearchParams({ q, fields: 'files(id)', pageSize: '1' }))).json();
   return (r.files && r.files[0] && r.files[0].id) || '';
+}
+// Moves a file or folder the app made to the bin of whoever owns it, where it stays for 30 days.
+// One that is already gone counts as done.
+export async function trash(id) {
+  try { await send('PATCH', API + 'files/' + id + '?supportsAllDrives=true', ...json({ trashed: true })); } catch (err) { if (err.status !== 404) throw err; }
 }
 // Whether a folder or file the app made is still there, and not in the bin.
 export async function exists(id) {
