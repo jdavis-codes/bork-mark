@@ -100,7 +100,9 @@ function drive() {
   await page.click('#introNext');
   await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
   const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));
-  check('after the guide the book has a sheet of its own: its cover, title, what the folder holds and the folder’s link', first.sheet && !first.add && !first.intro && !first.hash && /audio, text · bookmarks from 1 reader/.test(first.holds) && first.link === 'https://drive.google.com/drive/folders/' + folder.id, JSON.stringify(first));
+  check('after the guide the book has a sheet of its own: its cover, title, what the folder holds and the folder’s link', first.sheet && !first.add && !first.intro && !first.hash && /^[\d.]+ MB · bookmarks from 1 reader$/.test(first.holds) && first.link === 'https://drive.google.com/drive/folders/' + folder.id, JSON.stringify(first));
+  const card = await page.evaluate(() => ({ chips: [...document.querySelectorAll('#gotKinds .chip')].map((n) => n.textContent + (n.querySelector('svg') ? '' : ' (no picture)')).join(', '), link: document.getElementById('gotLink').textContent, go: document.getElementById('gotGo').textContent }));
+  check('what the folder holds shows as chips; the link and the button say what they are', card.chips === 'Audiobook, Book text' && card.link === 'Google Drive folder' && card.go === 'Download to library', JSON.stringify(card));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
   check('the sheet closes once the book is in', !(await page.$eval('#gotDlg', (n) => n.open)));
@@ -270,6 +272,7 @@ function drive() {
     await two.page.goto(BASE + '#drive=' + made.folder);
     await two.page.click('#introSkip');
     await two.page.waitForFunction(() => !document.getElementById('gotGo').disabled && /MB/.test(document.getElementById('gotHolds').textContent));
+    check('a book shared from the app says how long it is', /^3m · [\d.]+ MB/.test(await two.page.textContent('#gotHolds')), await two.page.textContent('#gotHolds'));
     await two.page.click('#gotGo'); await two.page.waitForSelector('#player:not([hidden])'); await two.page.waitForTimeout(1500);
     const got = (await saved(two.page)).books[0];
     check('someone else gets the book from the link: details, text and figures as shared', got.hasText && got.title === made.name && (await two.page.textContent('#figsLabel')) === figures && got.hasCover === there.includes('cover.jpg'),

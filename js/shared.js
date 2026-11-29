@@ -86,7 +86,7 @@ function sortFolder(files, named) {
   return { audio, text: texts.find((f) => /\.epub$/i.test(f.name)) || texts[0] || null, textMeta: null, images: [], pages: pdfs.find((f) => f !== extras) || null, extras,
     cover: rest.find((f) => PICTURE.test(f.name)) || null, marks };
 }
-// Looks a folder up: { id, name, author, parts, info, size, holds, summary }. `info` is bork.json's contents, when it is there.
+// Looks a folder up: { id, name, author, parts, info, size, holds, kinds, readers, duration, summary }. `info` is bork.json's contents, when it is there.
 export async function lookUp(id) {
   const f = await drive.folder(id), manifest = f.files.find((x) => x.name === MANIFEST);
   let info = null;
@@ -97,7 +97,10 @@ export async function lookUp(id) {
   const size = all.reduce((n, x) => n + x.size, 0);
   const has = ['audio', parts.text ? 'text' : '', parts.pages ? 'page scan' : '', parts.extras ? 'extras' : ''].filter(Boolean).join(', ');
   const holds = mb(size) + ' · ' + has + (parts.marks.length ? ' · bookmarks from ' + parts.marks.length + (parts.marks.length === 1 ? ' reader' : ' readers') : '');
+  // `kinds` names the pieces the folder has, as Add a book names them; `duration` is the audio's length in seconds, when bork.json says.
+  const kinds = ['audio', parts.text ? 'text' : '', parts.pages ? 'pages' : '', parts.extras ? 'extras' : ''].filter(Boolean);
   return { id, name: (info && info.title) || f.name, author: (info && info.author) || '', parts, info, seen: manifest ? manifest.modified : '', size, holds,
+    kinds, readers: parts.marks.length, duration: (info && Number(info.duration)) || 0,
     summary: ((info && info.title) || f.name) + ' · ' + holds };
 }
 
