@@ -13,10 +13,10 @@ import { bookmarksMarkdown, readBookmarks } from './exchange.js';
 import { detail, log, mb } from './log.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
-import { META, save, settings } from './state.js';
+import { META, onSave, save, settings } from './state.js';
 import { download, store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
-import { $, toast } from './ui/dom.js';
+import { $, setAttr, toast } from './ui/dom.js';
 
 const MARKS = /\.bork\.md$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
 const MANIFEST = 'bork.json';
@@ -92,6 +92,7 @@ function theirMarks(file, source) {
 export async function loadShared(mine) {
   if (!mine.book.drive) return;
   const kept = await stored(mine.book.id, 'shared');
+  renderSync();
   if (kept && cur === mine && !mine.shared) try { mine.shared = JSON.parse(await kept.text()); renderMarks(); renderShare(); } catch (e) { /* fetched again below */ }
   await refreshShared(mine);
 }
@@ -113,13 +114,12 @@ export async function refreshShared(mine) {
     detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
     if (changed) { store('write', b.id, 'shared', new Blob([JSON.stringify(now)], { type: 'application/json' })).catch(() => {}); renderMarks(); renderShare(); }
   } catch (err) { detail('shared bookmarks not refreshed: ' + said(err)); }
-  if (drive.signedIn() && b.drive.mine && marksSum(b) !== b.drive.sum) publishMarks(b).catch(() => {});
+  sync();
 }
-// Back on screen: see what the others have added. Leaving: publish one's own, while the sign-in lasts.
+// Back on screen: see what the others have added. Leaving: one's own go up, if a change is still waiting.
 document.addEventListener('visibilitychange', () => {
   if (!cur || !cur.book.drive) return;
-  if (document.visibilityState === 'visible') refreshShared(cur);
-  else if (drive.signedIn() && cur.book.drive.mine && marksSum(cur.book) !== cur.book.drive.sum) publishMarks(cur.book).catch(() => {});
+  if (document.visibilityState === 'visible') refreshShared(cur); else sync();
 });
 
 // ---------- publishing one's own ----------
@@ -146,6 +146,44 @@ export async function publishMarks(b) {
   log('published ' + b.marks.length + ' bookmarks to the shared folder');
   if (cur && cur.book === b) renderShare();
 }
+
+// ---------- keeping one's own in step ----------
+// In a shared book every change to one's bookmarks goes up a moment later, for as long as the
+// Google sign-in lasts (about an hour; see drive.js). Once it has lapsed, the Bookmarks sheet's
+// heading shows a button that signs in again and sends what has changed: only a tap can do that.
+const SOON = 2500;
+let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
+const stale = (b) => !!b.drive && drive.canWrite && (b.marks.length > 0 || !!b.drive.mine) && marksSum(b) !== b.drive.sum;
+function renderSync() {
+  const b = cur && cur.book, show = !!b && stale(b);
+  $('marksSync').hidden = !show;
+  if (!show) return;
+  const live = syncing || !!working || (drive.signedIn() && marksSum(b) !== refused);   // on its way: nothing to tap
+  $('marksSync').classList.toggle('going', live);
+  setAttr($('marksSync'), 'aria-label', live ? 'Sending your bookmarks to the shared folder' : 'Your bookmarks have changed: tap to send them to the shared folder');
+}
+async function sync() {
+  clearTimeout(syncTimer); syncTimer = null;
+  const b = cur && cur.book;
+  if (b && stale(b) && drive.signedIn() && !syncing && !working && marksSum(b) !== refused) {
+    const sum = marksSum(b);
+    syncing = true; renderSync();
+    try { await publishMarks(b); refused = ''; } catch (err) { refused = sum; log('bookmarks not sent to the shared folder: ' + said(err)); }
+    syncing = false;
+    if (cur && cur.book === b && stale(b) && marksSum(b) !== sum) later();   // changed again meanwhile
+  }
+  renderSync();
+}
+function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
+onSave(() => { if (cur && cur.book.drive) later(); });
+$('marksBtn').addEventListener('click', renderSync);
+$('marksSync').addEventListener('click', () => work('Syncing', async (mine) => {
+  renderSync();
+  await drive.signIn();   // first, while the tap still allows Google's window to open
+  refused = '';
+  await publishMarks(mine.book);
+  toast('Bookmarks sent to the shared folder');
+}));
 
 // ---------- sharing a book of one's own ----------
 // Puts the open book's files and bookmarks into a new folder in the signed-in reader's Drive,
@@ -200,7 +238,7 @@ async function work(label, run) {
   if (working) return;
   const mine = cur, done = busy(label), say = (text) => { working = text; done.say(text.replace(/…/, '')); if (cur === mine) renderShare(); };
   working = label + '…';
-  try { await run(mine, say); } catch (err) { log(label.toLowerCase() + ' failed: ' + said(err)); toast(said(err), 'warn'); } finally { working = ''; done(); if (cur === mine) renderShare(); }
+  try { await run(mine, say); } catch (err) { log(label.toLowerCase() + ' failed: ' + said(err)); toast(said(err), 'warn'); } finally { working = ''; done(); if (cur === mine) renderShare(); renderSync(); }
 }
 $('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) => {
   const b = mine.book;

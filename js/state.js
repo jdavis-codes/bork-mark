@@ -68,7 +68,11 @@ export const settings = state.settings = {
 };
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;
+// Told of every save: `fn` runs each time, so it should do next to nothing itself (shared.js sets a timer).
+const savers = [];
+export const onSave = (fn) => { savers.push(fn); };
 export function save(now) {
+  for (const fn of savers) fn();
   const write = () => {
     saveTimer = null;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Not saved: storage is full', 'warn'); }
