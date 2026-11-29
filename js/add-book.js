@@ -13,13 +13,12 @@ import { $, fmt, setFill, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 import { detail, log, mb } from './log.js';
 
-// The five files a book can have. Only the audio is required.
+// The four files a book can have. Only the audio is required.
 const PICKS = [
   { key: 'Audio', hint: 'M4B, M4A or MP3 · required' },
   { key: 'Text', hint: 'EPUB, Markdown or text · exact quotes' },
   { key: 'Pdf', hint: 'PDF of the print edition · page numbers' },
   { key: 'Extras', hint: 'PDF that came with the audiobook · figures, notes' },
-  { key: 'Cover', hint: 'Picture · else taken from the files' },
 ];
 function renderPick({ key, hint }) {
   const f = $('add' + key).files[0];
@@ -46,14 +45,14 @@ $('addBtn').addEventListener('click', () => {
 $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
 for (const pick of PICKS) $('add' + pick.key).addEventListener('change', () => { renderPick(pick); addBusy(false); });
 $('addGo').addEventListener('click', async () => {
-  const af = $('addAudio').files[0], tf = $('addText').files[0], pf = $('addPdf').files[0], xf = $('addExtras').files[0], cf = $('addCover').files[0];
+  const af = $('addAudio').files[0], tf = $('addText').files[0], pf = $('addPdf').files[0], xf = $('addExtras').files[0];
   if (!af || $('addDlg').classList.contains('busy')) return;
   addBusy(true);
   const id = crypto.randomUUID();
   try {
     let t0 = performance.now();
     const took = () => { const ms = Math.round(performance.now() - t0); t0 = performance.now(); return ms + ' ms'; };
-    log('adding a book: ' + af.name + ' (' + mb(af.size) + ')' + (tf ? ' + ' + tf.name + ' (' + mb(tf.size) + ')' : '') + (pf ? ' + ' + pf.name + ' (' + mb(pf.size) + ')' : '') + (cf ? ' + cover ' + cf.name + ' (' + mb(cf.size) + ')' : '') + (xf ? ' + extras ' + xf.name : ''));
+    log('adding a book: ' + af.name + ' (' + mb(af.size) + ')' + (tf ? ' + ' + tf.name + ' (' + mb(tf.size) + ')' : '') + (pf ? ' + ' + pf.name + ' (' + mb(pf.size) + ')' : '') + (xf ? ' + extras ' + xf.name : ''));
     addSay('Reading the audiobook…', 0);
     const src = await openAudio(af, (p) => addSay('Reading the audiobook…', p * 0.1));
     detail('audio read: ' + src.kind + ', ' + fmt(src.duration) + ', ' + src.chapters.length + ' chapters, cover ' + (src.tags.cover ? mb(src.tags.cover.size) : 'none') + ', ' + took());
@@ -77,12 +76,13 @@ $('addGo').addEventListener('click', async () => {
         detail('page scan read: ' + pdf.pages.length + ' pages, ' + took());
       } catch (err) { pdf = null; pdfProblem = (err && err.message) || String(err); }
     }
-    // The cover: the one picked, else the audio's, else the EPUB's, else the page scan's first page.
-    let cover = cf || src.tags.cover || (doc && doc.cover) || null;
+    // The cover: the audio's, else the EPUB's, else the page scan's first page. (A cover of
+    // one's own is picked later, from the Cover tile in About this book.)
+    let cover = src.tags.cover || (doc && doc.cover) || null;
     if (!cover && pdf) {
       try { cover = await pdfCover(pf); detail('cover from the page scan: ' + mb(cover.size)); } catch (err) { /* no cover then */ }
     }
-    if (cover) { await store('write', id, 'cover', cover); detail('cover stored: ' + (cover === cf ? 'picked' : cover === src.tags.cover ? 'from the audio' : doc && cover === doc.cover ? 'from the EPUB' : 'from the page scan') + ', ' + mb(cover.size)); }
+    if (cover) { await store('write', id, 'cover', cover); detail('cover stored: ' + (cover === src.tags.cover ? 'from the audio' : doc && cover === doc.cover ? 'from the EPUB' : 'from the page scan') + ', ' + mb(cover.size)); }
     const book = {
       id, fromAudio: { title: src.tags.title || '', author: src.tags.author || '' },
       fromText: fromDoc(doc),

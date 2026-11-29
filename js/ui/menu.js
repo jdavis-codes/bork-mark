@@ -42,7 +42,8 @@ export function showMenu(box, items, { inside = null, live = true, onClose = nul
   open = { shade, menu, onClose };
   return { live: () => shade.classList.add('live') };
 }
-function escape(e) { if (e.key === 'Escape') closeMenu(); }
+// Escape closes the menu only, not the sheet it is in.
+function escape(e) { if (e.key === 'Escape') { e.preventDefault(); closeMenu(); } }
 // quiet: closed because something else takes over (a drag begins), so onClose isn't called.
 export function closeMenu(quiet) {
   if (!open) return;
