@@ -726,6 +726,7 @@
   #introIcon { justify-content: center; gap: 8px; margin: 12px 0 0; }
   #introIcon[hidden] { display: none; }
   #introIcon .swatch { width: 32px; height: 32px; }
+  #introShared { margin: 6px auto 0; max-width: 34ch; padding: 9px 14px; border-radius: 12px; background: var(--tint); color: var(--accent); font-size: 0.92rem; font-weight: 600; text-wrap: balance; }
   #introTitle { margin: 0 0 8px; }
   #introBody { margin: 0 auto; max-width: 34ch; min-height: 6em; color: var(--muted); }
   #introStep.compact #introArt { width: 48px; height: 48px; margin: 4px auto 8px; }
@@ -1265,6 +1266,7 @@
 
 <dialog id="introDlg" class="bottom">
   <div id="introStep">
+    <p id="introShared" hidden>Someone shared a book with you. It’s yours to add right after this short guide.</p>
     <div id="introArt"></div>
     <h2 id="introTitle" tabindex="-1" autofocus></h2>
     <p id="introBody"></p>

@@ -23,6 +23,9 @@ const INTRO = [
     other: 'Installed, it opens in its own window, works offline, and is less likely to have its books cleared.' },
 ];
 let introAt = 0;
+// Someone arriving by a link to a shared book sees the guide first, with a note on its first step
+// saying so; `after` then opens Add a book with that link, however the guide is closed.
+let after = null;
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
@@ -57,7 +60,8 @@ function renderIntro() {
   $('introStep').classList.toggle('compact', !!step.home && !done);
   $('introArrow').hidden = !step.home || done || !onIOS;
   $('introDots').replaceChildren(...INTRO.map((_, k) => el('span', k === introAt ? 'on' : '')));
-  $('introNext').textContent = last ? (state.books.length ? 'Done' : 'Add a book') : 'Next';
+  $('introShared').hidden = !after || introAt > 0;
+  $('introNext').textContent = last ? (after ? 'Get the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
   $('introSkip').textContent = introAt ? 'Back' : 'Skip';
   // Restart the slide-in for the new step.
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
@@ -83,11 +87,11 @@ for (const [value, shown, name] of ICON_COLORS) {
   $('introIcon').insertBefore(b, $('introIcon').querySelector('.custom'));
 }
 $('iconPick').addEventListener('change', (e) => showIcon(setIconColor(e.target.value)));
-export function showIntro() { introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
+export function showIntro(then) { after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
   if (introAt < INTRO.length - 1) { turn(1); return; }
   closeSheet($('introDlg'));
-  if (!state.books.length) setTimeout(() => $('addBtn').click(), 240);
+  if (!state.books.length && !after) setTimeout(() => $('addBtn').click(), 240);
 });
 $('introSkip').addEventListener('click', () => { if (introAt) turn(-1); else closeSheet($('introDlg')); });
 // One step on or back, coming in from the side it lies on. Stops at either end.
@@ -111,5 +115,8 @@ $('introDlg').addEventListener('touchend', (e) => {
   if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turn(dx < 0 ? 1 : -1);
 }, { passive: true });
 $('introDlg').addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
-$('introDlg').addEventListener('close', () => { state.introSeen = true; save(true); });
-$('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(showIntro, 240); });
+$('introDlg').addEventListener('close', () => {
+  state.introSeen = true; save(true);
+  if (after) { const run = after; after = null; setTimeout(run, 60); }
+});
+$('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(() => showIntro(), 240); });

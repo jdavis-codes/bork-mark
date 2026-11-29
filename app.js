@@ -73,5 +73,6 @@ if (navigator.storage && navigator.storage.estimate) {
   Promise.all([navigator.storage.estimate(), kept]).then(([{ usage, quota }, kept]) => detail('launch: ' + state.books.length + ' books, storage ' + mb(usage || 0) + ' of ' + mb(quota || 0) + (kept ? ' (kept)' : ' (may be cleared)')
     + ', ' + (navigator.hardwareConcurrency || '?') + ' cores, screen ' + screen.width + '×' + screen.height + ' @' + devicePixelRatio)).catch(() => {});
 }
-// Opened from a link to a shared book: that comes first, and the guide waits for another launch.
-openLink().then((linked) => { if (!linked && !state.books.length && !state.introSeen && !lastCrash) showIntro(); });
+// Someone new sees the guide. Opened from a link to a shared book, it says so, and the book is offered after it.
+const isNew = !state.books.length && !state.introSeen && !lastCrash;
+openLink(isNew ? showIntro : null).then((linked) => { if (!linked && isNew) showIntro(); });
