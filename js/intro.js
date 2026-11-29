@@ -1,5 +1,6 @@
 // The intro guide.
 
+import { welcome } from './logo.js';
 import { save, state } from './state.js';
 import { $, el, icon, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
@@ -53,12 +54,34 @@ function renderIntro() {
   // Restart the slide-in for the new step.
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
-export function showIntro() { introAt = 0; renderIntro(); $('introDlg').showModal(); }
+// The guide opens under the welcome screen, which then gets out of its way.
+export function showIntro() { introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
-  if (introAt < INTRO.length - 1) { introAt++; renderIntro(); return; }
+  if (introAt < INTRO.length - 1) { turn(1); return; }
   closeSheet($('introDlg'));
   if (!state.books.length) setTimeout(() => $('addBtn').click(), 240);
 });
-$('introSkip').addEventListener('click', () => { if (introAt) { introAt--; renderIntro(); } else closeSheet($('introDlg')); });
+$('introSkip').addEventListener('click', () => { if (introAt) turn(-1); else closeSheet($('introDlg')); });
+// One step on or back, coming in from the side it lies on. Stops at either end.
+function turn(by) {
+  const to = introAt + by;
+  if (to < 0 || to >= INTRO.length) return;
+  introAt = to;
+  $('introStep').style.setProperty('--dir', by);
+  renderIntro();
+}
+// A sideways swipe turns the step, like pages: left for the next, right for the one before. It has to
+// be clearly sideways, so that pulling the sheet down to close it and scrolling stay as they are.
+let swipe = null;
+$('introDlg').addEventListener('touchstart', (e) => {
+  swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+$('introDlg').addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) turn(dx < 0 ? 1 : -1);
+}, { passive: true });
+$('introDlg').addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
 $('introDlg').addEventListener('close', () => { state.introSeen = true; save(true); });
 $('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(showIntro, 240); });

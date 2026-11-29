@@ -85,7 +85,7 @@ function showBook(book, file, blob, coverAt) {
   cur = { book, source: null, text: null, meta: { toc: [], pages: [], figures: [] }, pageSrc: null, audioUrl: null, coverUrl: coverAt, openedAt: Date.now() };
   detail('opening ' + book.title + ': audio ' + mb(file.size));
   if (coverAt) $('cover').src = coverAt; else $('cover').removeAttribute('src');
-  for (const img of [$('cover'), $('miniCover')]) img.style.setProperty('--hue', hueOf(book));
+  for (const img of [$('cover'), $('miniCover'), $('coverBorky')]) img.style.setProperty('--hue', hueOf(book));
   showPlayer();
   setScroll($('title'), book.title);
   $('author').textContent = book.author;

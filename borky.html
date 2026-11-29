@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bork Mark – Borky animations</title>
 <meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="borky.css">
 <style>
   :root {
     color-scheme: light dark;
@@ -38,7 +39,7 @@
     border-radius: 12px; background: var(--bg); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   }
   .card.pink .stage { background: #ff96dd; color: #1c1b19; }
-  .card.pink .stage .tongue path:last-child { fill: #1c1b19; }
+  .card.pink .stage .tongue path, .card.pink .stage .ribbon { fill: #1c1b19 !important; }   /* the paths set their pink inline */
   .stage svg { width: 160px; height: auto; overflow: visible; display: block; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   button {
@@ -49,315 +50,6 @@
   label.toggle { font-size: 0.875rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
   #support { font-size: 0.8rem; color: var(--muted); }
 
-  /* ---------- Folds ----------
-     The ear, the nose and the tongue are corners of a sheet, folded over a line that lies in the drawing:
-     the ear's left edge, the nose's right edge (the snout's tip), the tongue's top edge. A corner turned
-     by θ about a line in the plane, seen straight on, sits at cos θ of its reach across that line.
-
-     Ear and nose are triangles. Their stroked path is the two outer edges only; the crease is its own
-     line (.crease), hidden while a corner is being folded from flat until it is past edge-on, when the
-     white back fills in and the crease shows. Where the browser can animate a path's points (the CSS
-     "d" property, gated by @supports below) the free corner moves and the strokes and round joins stay
-     true; the shadow stays on the page. The paths come from icons/borky-keyframes.py. Where it can't,
-     the whole group is squeezed across its fold line instead: turned so the line is horizontal, scaled
-     by --k (cos θ), turned back. The tongue, a filled shape with no stroke, always uses that squeeze,
-     pivoting on its top-left corner so that corner never leaves the mouth. --s is an in-plane swing
-     about the same pivot. */
-  @property --k { syntax: '<number>'; inherits: false; initial-value: 1; }
-  @property --s { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-  .borky .all, .borky .head, .borky .neck, .borky .ear, .borky .nose, .borky .eye, .borky .tongue, .borky .wave, .borky .zzz { transform-box: fill-box; }
-  .borky .ear, .borky .nose, .borky .tongue {
-    transform: rotate(var(--s)) rotate(var(--ax)) scaleY(var(--k)) rotate(calc(-1 * var(--ax)));
-  }
-  .borky .ear    { --ax: 117.5deg; transform-origin: 56.2% 0%; }   /* pivot: the ear's tip, on its left edge */
-  .borky .nose   { --ax: 99.6deg;  transform-origin: 68.42% 0%; }  /* pivot: the snout's top corner (the .box rect keeps the box still) */
-  .borky .tongue { --ax: 17.5deg;  transform-origin: 0% 0%; }      /* pivot: the top-left corner, pinned to the mouth */
-  .borky .earleaf, .borky .noseleaf, .borky .edge { display: none; }   /* used only where paths can't be animated */
-  .borky .edge { transform-box: fill-box; transform-origin: 0 0; }
-  .borky .neck   { transform-origin: 0% 100%; }
-  .borky .chin   { transform-box: fill-box; transform-origin: 0% 0%; }   /* the lower jaw: hinged at the mouth's corner */                    /* pivot: the bottom end */
-  .borky .all    { transform-origin: 50% 100%; }
-  .borky .head   { transform-origin: 12% 88%; }                    /* where the neck meets the jaw */
-  .borky .eye    { transform-origin: 50% 50%; }
-  .borky .wave   { transform-origin: 0% 0%; }                      /* the waves grow out of the mouth corner */
-  .borky .sh     { opacity: 0.3; }                                 /* the drop shadows */
-  .borky .zzz    { opacity: 0; }
-  .borky .nose .ink, .borky .nose .crease { stroke-width: 1.42; }
-  /* The neck line is drawn as the page's left edge, up to the top; at rest only its lower part (the
-     neck) shows, by a dash. pathLength is 1, and the neck is 0.5068 of the whole edge. */
-  .borky .neck .ink { stroke-dasharray: 0.5068 1.2; stroke-dashoffset: 0; }
-
-  @media (prefers-reduced-motion: reduce) {
-    .borky *, .borky { animation: none !important; }
-  }
-
-  /* Shared keyframes */
-  @keyframes rollOut { from { --k: 0; opacity: 1; } 60% { --k: 1; } 80% { --k: 0.9; } to { --k: 1; opacity: 1; } }   /* the tongue comes out, with a little overshoot */
-  @keyframes pant { from { --k: 1; } to { --k: var(--in, 0.6); } }    /* bottom pulls up toward the mouth, top edge stays put */
-  @keyframes lunge {
-    0%   { transform: none; }
-    18%  { transform: translate(1.4px, 0.2px) rotate(5deg); }
-    45%  { transform: translate(-0.3px, 0) rotate(-1deg); }
-    100% { transform: none; }
-  }
-  @keyframes tongueIn { 0% { --k: 1; --s: 0deg; } 22% { --k: 0.25; --s: 4deg; } 60% { --k: 1; --s: -5deg; } 100% { --k: 1; --s: 0deg; } }
-  @keyframes wince    { 0% { transform: none; } 18% { transform: scaleY(0.45); } 100% { transform: none; } }
-  @keyframes hop {
-    0%   { transform: none; }
-    15%  { transform: translateY(-1.2px) scale(1.02, 0.98); }
-    50%  { transform: translateY(0) scale(0.99, 1.02); }
-    100% { transform: none; }
-  }
-  @keyframes waveOut {
-    0%   { opacity: 0; transform: scale(0.25); }
-    20%  { opacity: 1; transform: scale(1.05); }
-    65%  { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(1.25); }
-  }
-  @keyframes breathe { from { transform: scale(1, 1); } to { transform: scale(1.012, 1.03); } }
-  @keyframes blink   { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
-  @keyframes draw     { from { stroke-dashoffset: 1.1; } to { stroke-dashoffset: 0; } }     /* pathLength is 1 on every drawn line */
-  @keyframes drawNeck { from { stroke-dashoffset: 0.5; } to { stroke-dashoffset: 0; } }      /* offset only: neckIn below owns the dash's length, so the two never fight */
-  @keyframes neckIn   { from { stroke-dasharray: 0.428 1.2; } to { stroke-dasharray: 0.5068 1.2; } }  /* the line grows to the neck's length under the ear */
-  @keyframes neckTilt { from { transform: translate(-2.4px, 0) rotate(-8.018deg); } to { transform: none; } }    /* from upright, the page's edge, to the neck's lean */
-  @keyframes backSide { 0%, 49.9% { fill-opacity: 0; } 50%, 100% { fill-opacity: 1; } }    /* paper with a white back: filled once it is past edge-on */
-  @keyframes creaseIn { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
-  @keyframes chinOpen { from { transform: rotate(-30.66deg); opacity: 1; } to { transform: none; opacity: 1; } }   /* closed, it lies on the jaw line */
-  @keyframes chinBark { 0%, 100% { transform: none; } 20% { transform: rotate(9deg); } 50% { transform: rotate(-4deg); } }
-  @keyframes shadowIn { from { opacity: 0; } to { opacity: 0.3; } }
-
-  /* ---------- Bork bork ---------- */
-  .bark .wave { opacity: 0; }
-  .bark.go .head   { animation: lunge 0.42s cubic-bezier(.2,.8,.3,1) 2; }
-  .bark.go .tongue { animation: tongueIn 0.42s ease-out 2; }
-  .bark.go .eye    { animation: wince 0.42s ease-out 2; }
-  .bark.go .chin   { animation: chinBark 0.42s ease-out 2; }
-  .bark.go .all    { animation: hop 0.42s ease-out 2; }
-  .bark.go .wave   { animation: waveOut 0.42s ease-out 2; }
-  .bark.go .w2     { animation-delay: 0.05s; }
-  .bark.go .w3     { animation-delay: 0.10s; }
-
-  /* ---------- Flat: the start of Sketch in and Pop in ----------
-     A flat page. The neck line stands upright as the page's left edge, through the ear's bottom-left
-     point; the ear is the page's top-left corner, a right angle, the nose its top-right corner, wider
-     than the nose will be; no creases, no fills, no shadows on those corners. */
-  .flat .neck { transform: translate(-2.4px, 0) rotate(-8.018deg); }   /* upright, through the ear's bottom-left point */
-  .flat .crease { opacity: 0; }
-  .flat .chin { transform: rotate(-30.66deg); }                    /* mouth shut: the lower jaw lies on the jaw line */
-  .flat .tip { opacity: 0; }                                       /* the snout's rounded tip: the page ends square until the nose folds */
-  .flat .neck .ink { stroke-dasharray: 0.428 1.2; }                /* the edge up to the ear's corner; the ear's own leg is the rest */
-  .flat .ear > path, .flat .nose > path { fill-opacity: 0; }
-  .flat .ear .sh, .flat .nose .sh { opacity: 0; }
-
-  /* ---------- Sketch in ----------
-     The pen draws up the page's edge, the two outer edges of the ear's corner, along the top and around
-     the snout, the nose's corner. The corners fold over their creases, white side out once past edge-on,
-     when the crease shows; the nose shrinks. The edge's top retreats to the neck as it leans in, the
-     mouth opens (the lower jaw swings down from the jaw line), the eye is drawn, the tongue rolls out,
-     then shadows and waves. Each step's start state is in its
-     keyframes, with fill mode "both", so a part stays hidden through its delay. */
-  .sketch .ink { stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; }
-  .sketch .neck .ink { stroke-dasharray: 0.428 1.2; stroke-dashoffset: 0.5; }
-  .sketch .tongue { --k: 0; opacity: 0; }
-  .sketch .sh { opacity: 0; }
-  .sketch .wave { opacity: 1; }
-  .sketch .chin { opacity: 0; }
-  .sketch.go .chin        { animation: chinOpen 0.35s 1.3s cubic-bezier(.3,1.5,.5,1) forwards; }   /* no backwards fill: unseen until it opens */
-  /* One pen stroke at a steady speed (about 160 units a second), each piece starting as the last ends:
-     neck 10.7 units, the ear's two legs 21.3, the top 26.3, the square end 13.6, the jaw line 14.2.
-     The ear starts folding while the pen is still on the snout. */
-  .sketch.go .neck .ink   { animation: drawNeck 0.067s linear both, neckIn 0.4s 1.15s ease-in-out both; }
-  .sketch.go .neck        { animation: neckTilt 0.4s 1.15s ease-in-out both; }
-  .sketch.go .snout       { animation: draw 0.164s 0.200s linear both; }
-  .sketch.go .jaw         { animation: draw 0.089s 0.449s linear both; }
-  .sketch.go .tip         { animation: creaseIn 0.7s 0.6s both; }
-  .sketch.go .ear .crease { animation: creaseIn 0.8s 0.35s both; }
-  .sketch.go .nose .crease { animation: creaseIn 0.7s 0.6s both; }
-  .sketch.go .eye .ink    { animation: draw 0.3s 1.35s ease-out both; }
-  .sketch.go .tongue      { animation: rollOut 0.6s 1.55s cubic-bezier(.3,1.3,.5,1) both; }
-  .sketch.go .sh          { animation: shadowIn 0.5s 1.9s both; }
-  .sketch.go .wave .ink   { animation: draw 0.35s 2.1s ease-out both; }
-  .sketch.go .w2 .ink     { animation-delay: 2.25s; }
-  .sketch.go .w3 .ink     { animation-delay: 2.4s; }
-
-  /* ---------- Pop in (launch) ---------- */
-  .pop .wave { opacity: 0; }
-  .pop .all { opacity: 0; }
-  .pop .tongue { --k: 0; opacity: 0; }
-  .pop.go .all    { animation: popIn 0.7s cubic-bezier(.3,1.6,.5,1) forwards, hop 0.42s ease-out 1.6s 2; }
-  .pop.go .neck   { animation: neckTilt 0.5s 0.5s ease-in-out both; }
-  .pop.go .ear .crease  { animation: creaseIn 0.55s 0.35s both; }
-  .pop.go .nose .crease { animation: creaseIn 0.45s 0.5s both; }
-  .pop.go .tip    { animation: creaseIn 0.45s 0.5s both; }
-  .pop.go .neck .ink { animation: neckIn 0.5s 0.5s ease-in-out both; }
-  .pop.go .ear .sh  { animation: shadowIn 0.3s 0.9s both; }
-  .pop.go .nose .sh { animation: shadowIn 0.3s 0.95s both; }
-  .pop.go .tongue { animation: rollOut 0.5s 0.8s cubic-bezier(.3,1.3,.5,1) forwards, tongueIn 0.42s ease-out 1.6s 2; }
-  .pop.go .chin   { animation: chinOpen 0.3s 0.7s cubic-bezier(.3,1.5,.5,1) both, chinBark 0.42s ease-out 1.6s 2; }
-  .pop.go .head   { animation: lunge 0.42s cubic-bezier(.2,.8,.3,1) 1.6s 2; }
-  .pop.go .eye    { animation: wince 0.42s ease-out 1.6s 2; }
-  .pop.go .wave   { animation: waveOut 0.42s ease-out 1.6s 2; }
-  .pop.go .w2     { animation-delay: 1.65s; }
-  .pop.go .w3     { animation-delay: 1.70s; }
-  @keyframes popIn { from { opacity: 0; transform: scale(0) rotate(-20deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
-
-  /* ---------- Pant (a bookmark saved) ---------- */
-  .pant .wave { opacity: 0; }
-  .pant.go .tongue { --in: 0.45; animation: pant 0.17s ease-in-out 14 alternate; }
-  .pant.go .all    { animation: bounce 0.34s ease-in-out 7 alternate; }
-  .pant.go .eye    { animation: beam 2.4s ease-out; }
-  @keyframes bounce { from { transform: translateY(0) scale(1.02, 0.97); } to { transform: translateY(-1.8px) scale(0.98, 1.03); } }
-  @keyframes beam   { 10%, 85% { transform: scaleY(1.45); } 100% { transform: none; } }
-
-  /* ---------- Idle ---------- */
-  .idle .wave   { opacity: 0.45; }
-  .idle .all    { animation: breathe 3.4s ease-in-out infinite alternate; }
-  .idle .eye    { animation: blink 4.7s linear infinite; }
-  .idle .tongue { --in: 0.88; animation: pant 2.6s ease-in-out infinite alternate; }
-
-  /* ---------- Playing ---------- */
-  .playing .wave   { animation: ripple 1.6s ease-out infinite; opacity: 0; }
-  .playing .w2     { animation-delay: 0.22s; }
-  .playing .w3     { animation-delay: 0.44s; }
-  .playing .head   { animation: groove 0.8s ease-in-out infinite alternate; }
-  .playing .tongue { --in: 0.7; animation: pant 0.8s ease-in-out infinite alternate; }
-  @keyframes ripple {
-    0%   { opacity: 0; transform: scale(0.55); }
-    30%  { opacity: 1; transform: scale(1); }
-    70%  { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(1.12); }
-  }
-  @keyframes groove { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg) translateY(0.3px); } }
-
-  /* ---------- Listening (transcribing) ---------- */
-  .listening .head   { animation: tilt 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
-  .listening .wave   { animation: rippleIn 1.5s ease-in infinite; opacity: 0; }
-  .listening .w3     { animation-delay: 0s; }
-  .listening .w2     { animation-delay: 0.25s; }
-  .listening .w1     { animation-delay: 0.5s; }
-  @keyframes tilt { to { transform: rotate(-11deg); } }
-  @keyframes rippleIn {
-    0%   { opacity: 0; transform: scale(1.25); }
-    30%  { opacity: 1; transform: scale(1); }
-    65%  { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(0.5); }
-  }
-
-  /* ---------- Sleep (let go in the background) ---------- */
-  .sleep .wave   { opacity: 0; }
-  .sleep .head   { animation: droop 1.4s cubic-bezier(.4,0,.2,1) forwards; }
-  .sleep .eye    { animation: shut 1s ease-in forwards; }
-  .sleep .tongue { --in: 0.92; animation: hang 1.4s ease-out forwards, pant 5s 1.4s ease-in-out infinite alternate; }
-  .sleep .all    { animation: breathe 5s ease-in-out infinite alternate; }
-  .sleep .zzz    { animation: zz 3s ease-out infinite; }
-  .sleep .z2     { animation-delay: 1s; }
-  .sleep .z3     { animation-delay: 2s; }
-  @keyframes droop { to { transform: rotate(13deg) translateY(1.4px); } }
-  @keyframes shut  { to { transform: scaleY(0.25) translateY(0.3px); } }
-  @keyframes hang  { to { --s: 7deg; } }
-  @keyframes zz {
-    0%   { opacity: 0; transform: translate(0, 2px) scale(0.6); }
-    25%  { opacity: 1; }
-    100% { opacity: 0; transform: translate(2.5px, -4.5px) scale(1.2); }
-  }
-
-  /* ---------- Ear and nose: their points move ---------- */
-  @supports (d: path("M 0 0")) {
-    /* GEN: made by icons/borky-keyframes.py */
-    @keyframes earFold { 0% { d: path("M 226.496 270.856 L 226.496 256.857 L 233.781 256.857"); } 12% { d: path("M 226.496 270.856 L 226.932 257.084 L 233.781 256.857"); } 25% { d: path("M 226.496 270.856 L 228.175 257.731 L 233.781 256.857"); } 37% { d: path("M 226.496 270.856 L 230.035 258.699 L 233.781 256.857"); } 50% { d: path("M 226.496 270.856 L 232.229 259.840 L 233.781 256.857"); } 62% { d: path("M 226.496 270.856 L 234.270 263.370 L 233.781 256.857"); } 75% { d: path("M 226.496 270.856 L 236.001 266.361 L 233.781 256.857"); } 87% { d: path("M 226.496 270.856 L 237.157 268.361 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
-    @keyframes noseFold { 0% { d: path("M 258.385 261.298 L 259.600 261.298 L 259.600 269.890 L 255.875 269.890"); } 12% { d: path("M 258.385 261.298 L 259.498 261.281 L 259.391 269.854 L 255.875 269.890"); } 25% { d: path("M 258.385 261.298 L 259.209 261.232 L 258.795 269.754 L 255.875 269.890"); } 37% { d: path("M 258.385 261.298 L 258.776 261.158 L 257.903 269.603 L 255.875 269.890"); } 50% { d: path("M 258.385 261.298 L 258.264 261.072 L 256.852 269.425 L 255.875 269.890"); } 62% { d: path("M 258.318 261.333 L 257.168 262.350 L 256.296 267.506 L 256.438 268.597"); } 75% { d: path("M 258.262 261.363 L 256.238 263.433 L 255.824 265.879 L 256.914 267.500"); } 87% { d: path("M 258.224 261.383 L 255.617 264.156 L 255.509 264.792 L 257.233 266.768"); } 100% { d: path("M 258.211 261.390 L 255.398 264.411 L 255.398 264.411 L 257.345 266.511"); } }
-    .flat .ear .ink  { d: path("M 226.496 270.856 L 226.496 256.857 L 233.781 256.857"); }
-    .flat .nose .ink { d: path("M 258.385 261.298 L 259.600 261.298 L 259.600 269.890 L 255.875 269.890"); }
-    @keyframes earBackD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 18% { d: path("M 226.496 270.856 L 232.778 266.573 L 233.781 256.857"); } 55% { d: path("M 226.496 270.856 L 236.925 268.731 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
-    @keyframes twitchD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 78% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 81% { d: path("M 226.496 270.856 L 235.809 268.150 L 233.781 256.857"); } 84% { d: path("M 226.496 270.856 L 237.244 268.897 L 233.781 256.857"); } 87% { d: path("M 226.496 270.856 L 236.606 268.565 L 233.781 256.857"); } 90% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
-    @keyframes earPant88 { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 236.606 268.565 L 233.781 256.857"); } }
-    @keyframes earPant85 { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 236.367 268.440 L 233.781 256.857"); } }
-    @keyframes perkD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 235.171 267.818 L 233.781 256.857"); } }
-    @keyframes relaxD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 233.975 267.195 L 233.781 256.857"); } }
-    /* END GEN */
-    .bark.go .ear .ink      { animation: earBackD 0.42s ease-out 2; }
-    .idle .ear .ink         { animation: twitchD 6.5s ease-in-out infinite; }
-    .playing .ear .ink      { animation: earPant88 0.8s ease-in-out infinite alternate; }
-    .pant.go .ear .ink      { animation: earPant85 0.34s ease-in-out 7 alternate; }
-    .listening .ear .ink    { animation: perkD 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
-    .sleep .ear .ink        { animation: relaxD 1.4s cubic-bezier(.4,0,.6,1.3) forwards; }
-    .sketch.go .ear .ink    { animation: draw 0.133s 0.067s linear both, earFold 0.8s 0.35s linear both, backSide 0.8s 0.35s both; }
-    .sketch.go .nose .ink   { animation: draw 0.085s 0.364s linear both, noseFold 0.7s 0.6s linear both, backSide 0.7s 0.6s both; }
-    .pop.go .ear .ink       { animation: earFold 0.55s 0.35s linear both, backSide 0.55s 0.35s both, earBackD 0.42s ease-out 1.6s 2; }
-    .pop.go .nose .ink      { animation: noseFold 0.45s 0.5s linear both, backSide 0.45s 0.5s both; }
-  }
-
-  /* ---------- Ear and nose, where paths can't be animated: the whole group is squeezed ---------- */
-  @supports not (d: path("M 0 0")) {
-    @keyframes earBack  { 0% { --k: 1; } 18% { --k: 0.4; } 55% { --k: 0.92; } 100% { --k: 1; } }
-    @keyframes twitch   { 0%, 78%, 90%, 100% { --k: 1; } 81% { --k: 0.78; } 84% { --k: 0.96; } 87% { --k: 0.88; } }
-    @keyframes perk     { to { --k: 0.7; } }
-    @keyframes relax    { to { --k: 0.55; } }
-    .bark.go .ear       { animation: earBack 0.42s ease-out 2; }
-    .idle .ear          { animation: twitch 6.5s ease-in-out infinite; }
-    .playing .ear       { --in: 0.88; animation: pant 0.8s ease-in-out infinite alternate; }
-    .pant.go .ear       { --in: 0.85; animation: pant 0.34s ease-in-out 7 alternate; }
-    .listening .ear     { animation: perk 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
-    .sleep .ear         { animation: relax 1.4s cubic-bezier(.4,0,.6,1.3) forwards; }
-    /* The flat corners are drawn as separate square outlines (.earleaf, .noseleaf). When a fold
-       starts, the outline hands over to loose edges (.edge): each is a line moved to its start point,
-       turned, and cut to length with a dash, so line weight and round ends stay true. Over the first
-       half the square corner turns up to edge-on; over the second half the resting shape comes down
-       from the crease, its fill a squeezed copy with no stroke. At the end the edges hand over to the
-       real ear and nose. */
-    /* FB: made by icons/borky-keyframes.py */
-    @keyframes edgeEA { 0% { transform: translate(226.496px, 270.856px) rotate(-90.00deg); stroke-dasharray: 13.999 99; } 6.25% { transform: translate(226.496px, 270.856px) rotate(-89.55deg); stroke-dasharray: 13.942 99; } 12.5% { transform: translate(226.496px, 270.856px) rotate(-88.19deg); stroke-dasharray: 13.779 99; } 18.75% { transform: translate(226.496px, 270.856px) rotate(-85.91deg); stroke-dasharray: 13.531 99; } 25% { transform: translate(226.496px, 270.856px) rotate(-82.71deg); stroke-dasharray: 13.232 99; } 31.25% { transform: translate(226.496px, 270.856px) rotate(-78.63deg); stroke-dasharray: 12.926 99; } 37.5% { transform: translate(226.496px, 270.856px) rotate(-73.77deg); stroke-dasharray: 12.662 99; } 43.75% { transform: translate(226.496px, 270.856px) rotate(-68.30deg); stroke-dasharray: 12.482 99; } 50% { transform: translate(226.496px, 270.856px) rotate(-62.51deg); stroke-dasharray: 12.418 99; } 56.25% { transform: translate(226.496px, 270.856px) rotate(-47.84deg); stroke-dasharray: 6.925 99; } 62.5% { transform: translate(226.496px, 270.856px) rotate(-35.33deg); stroke-dasharray: 7.531 99; } 68.75% { transform: translate(226.496px, 270.856px) rotate(-25.80deg); stroke-dasharray: 8.356 99; } 75% { transform: translate(226.496px, 270.856px) rotate(-19.01deg); stroke-dasharray: 9.235 99; } 81.25% { transform: translate(226.496px, 270.856px) rotate(-14.38deg); stroke-dasharray: 10.038 99; } 87.5% { transform: translate(226.496px, 270.856px) rotate(-11.40deg); stroke-dasharray: 10.671 99; } 93.75% { transform: translate(226.496px, 270.856px) rotate(-9.74deg); stroke-dasharray: 11.073 99; } 100% { transform: translate(226.496px, 270.856px) rotate(-9.20deg); stroke-dasharray: 11.211 99; } }
-    @keyframes edgeEB { 0% { transform: translate(226.496px, 256.857px) rotate(0.00deg); stroke-dasharray: 7.285 99; } 6.25% { transform: translate(226.606px, 256.914px) rotate(-0.46deg); stroke-dasharray: 7.175 99; } 12.5% { transform: translate(226.932px, 257.084px) rotate(-1.90deg); stroke-dasharray: 6.853 99; } 18.75% { transform: translate(227.462px, 257.360px) rotate(-4.55deg); stroke-dasharray: 6.339 99; } 25% { transform: translate(228.175px, 257.731px) rotate(-8.86deg); stroke-dasharray: 5.674 99; } 31.25% { transform: translate(229.044px, 258.183px) rotate(-15.64deg); stroke-dasharray: 4.920 99; } 37.5% { transform: translate(230.035px, 258.699px) rotate(-26.18deg); stroke-dasharray: 4.175 99; } 43.75% { transform: translate(231.110px, 259.258px) rotate(-41.96deg); stroke-dasharray: 3.592 99; } 50% { transform: translate(232.229px, 259.840px) rotate(-62.51deg); stroke-dasharray: 3.363 99; } 56.25% { transform: translate(231.145px, 265.722px) rotate(-73.44deg); stroke-dasharray: 9.249 99; } 62.5% { transform: translate(232.640px, 266.501px) rotate(-83.25deg); stroke-dasharray: 9.711 99; } 68.75% { transform: translate(234.019px, 267.218px) rotate(-91.32deg); stroke-dasharray: 10.364 99; } 75% { transform: translate(235.227px, 267.847px) rotate(-97.50deg); stroke-dasharray: 11.085 99; } 81.25% { transform: translate(236.219px, 268.363px) rotate(-101.96deg); stroke-dasharray: 11.762 99; } 87.5% { transform: translate(236.956px, 268.747px) rotate(-104.95deg); stroke-dasharray: 12.306 99; } 93.75% { transform: translate(237.410px, 268.983px) rotate(-106.66deg); stroke-dasharray: 12.657 99; } 100% { transform: translate(237.563px, 269.063px) rotate(-107.22deg); stroke-dasharray: 12.778 99; } }
-    @keyframes edgeEC { 0% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 6.25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 12.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 18.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 31.25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 37.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 43.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 50% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 56.25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 62.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 68.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 81.25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 87.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 93.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 100% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } }
-    @keyframes edgeNA { 0% { transform: translate(258.385px, 261.298px) rotate(0.00deg); stroke-dasharray: 1.215 99; } 6.25% { transform: translate(258.385px, 261.298px) rotate(-0.21deg); stroke-dasharray: 1.190 99; } 12.5% { transform: translate(258.385px, 261.298px) rotate(-0.88deg); stroke-dasharray: 1.114 99; } 18.75% { transform: translate(258.385px, 261.298px) rotate(-2.20deg); stroke-dasharray: 0.991 99; } 25% { transform: translate(258.385px, 261.298px) rotate(-4.59deg); stroke-dasharray: 0.827 99; } 31.25% { transform: translate(258.385px, 261.298px) rotate(-9.17deg); stroke-dasharray: 0.630 99; } 37.5% { transform: translate(258.385px, 261.298px) rotate(-19.63deg); stroke-dasharray: 0.415 99; } 43.75% { transform: translate(258.385px, 261.298px) rotate(-52.35deg); stroke-dasharray: 0.230 99; } 49.99% { transform: translate(258.385px, 261.298px) rotate(-118.04deg); stroke-dasharray: 0.256 99; } 50% { transform: translate(258.211px, 261.390px) rotate(-260.40deg); stroke-dasharray: 3.447 99; } 56.25% { transform: translate(258.211px, 261.390px) rotate(-253.08deg); stroke-dasharray: 3.476 99; } 62.5% { transform: translate(258.211px, 261.390px) rotate(-246.26deg); stroke-dasharray: 3.555 99; } 68.75% { transform: translate(258.211px, 261.390px) rotate(-240.31deg); stroke-dasharray: 3.671 99; } 75% { transform: translate(258.211px, 261.390px) rotate(-235.44deg); stroke-dasharray: 3.802 99; } 81.25% { transform: translate(258.211px, 261.390px) rotate(-231.71deg); stroke-dasharray: 3.930 99; } 87.5% { transform: translate(258.211px, 261.390px) rotate(-229.10deg); stroke-dasharray: 4.035 99; } 93.75% { transform: translate(258.211px, 261.390px) rotate(-227.55deg); stroke-dasharray: 4.103 99; } 100% { transform: translate(258.211px, 261.390px) rotate(-227.05deg); stroke-dasharray: 4.127 99; } }
-    @keyframes edgeNB { 0% { transform: translate(259.600px, 261.298px) rotate(90.00deg); stroke-dasharray: 8.592 99; } 6.25% { transform: translate(259.574px, 261.293px) rotate(90.18deg); stroke-dasharray: 8.587 99; } 12.5% { transform: translate(259.498px, 261.281px) rotate(90.72deg); stroke-dasharray: 8.574 99; } 18.75% { transform: translate(259.375px, 261.260px) rotate(91.59deg); stroke-dasharray: 8.555 99; } 25% { transform: translate(259.209px, 261.232px) rotate(92.78deg); stroke-dasharray: 8.532 99; } 31.25% { transform: translate(259.006px, 261.197px) rotate(94.23deg); stroke-dasharray: 8.509 99; } 37.5% { transform: translate(258.776px, 261.158px) rotate(95.90deg); stroke-dasharray: 8.489 99; } 43.75% { transform: translate(258.525px, 261.116px) rotate(97.71deg); stroke-dasharray: 8.476 99; } 49.99% { transform: translate(258.264px, 261.072px) rotate(99.60deg); stroke-dasharray: 8.472 99; } 50% { transform: translate(257.636px, 264.789px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 56.25% { transform: translate(257.199px, 264.715px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 62.5% { transform: translate(256.780px, 264.644px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 68.75% { transform: translate(256.393px, 264.579px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 75% { transform: translate(256.054px, 264.521px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 81.25% { transform: translate(255.775px, 264.474px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 87.5% { transform: translate(255.569px, 264.439px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 93.75% { transform: translate(255.441px, 264.418px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 100% { transform: translate(255.398px, 264.411px) rotate(99.60deg); stroke-dasharray: 0.000 99; } }
-    @keyframes edgeNC { 0% { transform: translate(259.600px, 269.890px) rotate(180.00deg); stroke-dasharray: 3.725 99; } 6.25% { transform: translate(259.547px, 269.881px) rotate(179.86deg); stroke-dasharray: 3.672 99; } 12.5% { transform: translate(259.391px, 269.854px) rotate(179.42deg); stroke-dasharray: 3.516 99; } 18.75% { transform: translate(259.137px, 269.811px) rotate(178.62deg); stroke-dasharray: 3.262 99; } 25% { transform: translate(258.795px, 269.754px) rotate(177.33deg); stroke-dasharray: 2.923 99; } 31.25% { transform: translate(258.379px, 269.683px) rotate(175.28deg); stroke-dasharray: 2.512 99; } 37.5% { transform: translate(257.903px, 269.603px) rotate(171.95deg); stroke-dasharray: 2.048 99; } 43.75% { transform: translate(257.388px, 269.516px) rotate(166.11deg); stroke-dasharray: 1.558 99; } 49.99% { transform: translate(256.852px, 269.425px) rotate(154.55deg); stroke-dasharray: 1.081 99; } 50% { transform: translate(257.636px, 264.789px) rotate(99.60deg); stroke-dasharray: 1.746 99; } 56.25% { transform: translate(257.199px, 264.715px) rotate(85.37deg); stroke-dasharray: 1.801 99; } 62.5% { transform: translate(256.780px, 264.644px) rotate(73.16deg); stroke-dasharray: 1.950 99; } 68.75% { transform: translate(256.393px, 264.579px) rotate(63.77deg); stroke-dasharray: 2.154 99; } 75% { transform: translate(256.054px, 264.521px) rotate(57.02deg); stroke-dasharray: 2.371 99; } 81.25% { transform: translate(255.775px, 264.474px) rotate(52.38deg); stroke-dasharray: 2.571 99; } 87.5% { transform: translate(255.569px, 264.439px) rotate(49.39deg); stroke-dasharray: 2.728 99; } 93.75% { transform: translate(255.441px, 264.418px) rotate(47.71deg); stroke-dasharray: 2.829 99; } 100% { transform: translate(255.398px, 264.411px) rotate(47.18deg); stroke-dasharray: 2.863 99; } }
-    @keyframes edgeND { 0% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 6.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 12.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 18.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 31.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 37.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 43.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 50% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 56.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 62.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 68.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 81.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 87.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 93.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 100% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } }
-    /* END FB */
-    @keyframes visAll    { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
-    @keyframes visFirst  { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
-    @keyframes visSecond { 0%, 49.9% { opacity: 0; } 50%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
-    @keyframes leafGone  { from, to { opacity: 0; } }
-    @keyframes openOut   { 0%, 50% { --k: 0; } 75% { --k: 0.707; } 100% { --k: 1; } }
-    @keyframes inkIn     { 0%, 49.9% { stroke-opacity: 0; fill-opacity: 0; } 50%, 99.9% { stroke-opacity: 0; fill-opacity: 1; } 100% { stroke-opacity: 1; fill-opacity: 1; } }
-    @keyframes creaseEnd { 0%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
-    .flat .earleaf, .flat .noseleaf { display: inline; }
-    .flat .edge { display: inline; opacity: 0; transform: translate(228px, 265px); }   /* parked inside the head, so the head's and the dog's pivots don't move */
-    .flat .ear, .flat .nose { --k: 0; }
-    .flat .ear > .ink, .flat .nose > .ink { stroke-opacity: 0; stroke-dasharray: none; }
-    .sketch.go .earleaf .ink  { animation: draw 0.133s 0.067s linear both; }
-    .sketch.go .noseleaf .ink { animation: draw 0.085s 0.364s linear both; }
-    .sketch.go .eA { animation: edgeEA 0.8s 0.35s linear forwards, visAll 0.8s 0.35s forwards; }
-    .sketch.go .eB { animation: edgeEB 0.8s 0.35s linear forwards, visAll 0.8s 0.35s forwards; }
-    .sketch.go .eC { animation: edgeEC 0.8s 0.35s linear forwards, visSecond 0.8s 0.35s forwards; }
-    .sketch.go .nA { animation: edgeNA 0.7s 0.6s linear forwards, visAll 0.7s 0.6s forwards; }
-    .sketch.go .nB { animation: edgeNB 0.7s 0.6s linear forwards, visFirst 0.7s 0.6s forwards; }
-    .sketch.go .nC { animation: edgeNC 0.7s 0.6s linear forwards, visAll 0.7s 0.6s forwards; }
-    .sketch.go .nD { animation: edgeND 0.7s 0.6s linear forwards, visSecond 0.7s 0.6s forwards; }
-    .sketch.go .earleaf  { animation: leafGone 0.001s 0.35s forwards; }
-    .sketch.go .noseleaf { animation: leafGone 0.001s 0.6s forwards; }
-    .sketch.go .ear  { animation: openOut 0.8s 0.35s linear both; }
-    .sketch.go .nose { animation: openOut 0.7s 0.6s linear both; }
-    .sketch.go .ear > .ink  { animation: inkIn 0.8s 0.35s both; }
-    .sketch.go .nose > .ink { animation: inkIn 0.7s 0.6s both; }
-    .sketch.go .ear .crease  { animation: creaseEnd 0.8s 0.35s both; }
-    .sketch.go .nose .crease { animation: creaseEnd 0.7s 0.6s both; }
-    .pop.go .eA { animation: edgeEA 0.55s 0.35s linear forwards, visAll 0.55s 0.35s forwards; }
-    .pop.go .eB { animation: edgeEB 0.55s 0.35s linear forwards, visAll 0.55s 0.35s forwards; }
-    .pop.go .eC { animation: edgeEC 0.55s 0.35s linear forwards, visSecond 0.55s 0.35s forwards; }
-    .pop.go .nA { animation: edgeNA 0.45s 0.5s linear forwards, visAll 0.45s 0.5s forwards; }
-    .pop.go .nB { animation: edgeNB 0.45s 0.5s linear forwards, visFirst 0.45s 0.5s forwards; }
-    .pop.go .nC { animation: edgeNC 0.45s 0.5s linear forwards, visAll 0.45s 0.5s forwards; }
-    .pop.go .nD { animation: edgeND 0.45s 0.5s linear forwards, visSecond 0.45s 0.5s forwards; }
-    .pop.go .earleaf  { animation: leafGone 0.001s 0.35s forwards; }
-    .pop.go .noseleaf { animation: leafGone 0.001s 0.5s forwards; }
-    .pop.go .ear  { animation: openOut 0.55s 0.35s linear both, earBack 0.42s ease-out 1.6s 2; }
-    .pop.go .nose { animation: openOut 0.45s 0.5s linear both; }
-    .pop.go .ear > .ink  { animation: inkIn 0.55s 0.35s both; }
-    .pop.go .nose > .ink { animation: inkIn 0.45s 0.5s both; }
-    .pop.go .ear .crease  { animation: creaseEnd 0.55s 0.35s both; }
-    .pop.go .nose .crease { animation: creaseEnd 0.45s 0.5s both; }
-  }
 </style>
 </head>
 <body>
@@ -365,81 +57,31 @@
 <p class="lead">CSS animations of the icon. The ear, nose and tongue fold over lines in the drawing (the ear's left edge, the snout's tip, the tongue's top edge), as corners of a sheet of paper. Tap a dog to play it again. A filmstrip of one idea: <code>?idea=sketch&amp;t=500,1500,2500</code> (milliseconds).</p>
 <p class="row"><button id="all" class="primary">Play everything</button><label class="toggle"><input type="checkbox" id="pinkbg"> on pink</label><span id="support"></span></p>
 
-<template id="borky">
-<svg class="borky" viewBox="-1 -1 39.13 32.12" aria-hidden="true">
- <g transform="translate(-225.78397,-256.13215)"><g class="all">
-  <g class="zzz z1"><text x="246" y="260" font-size="4.4" font-weight="700" font-family="inherit" fill="currentColor">z</text></g>
-  <g class="zzz z2"><text x="248.5" y="259.5" font-size="3.6" font-weight="700" font-family="inherit" fill="currentColor">z</text></g>
-  <g class="zzz z3"><text x="251" y="259" font-size="2.8" font-weight="700" font-family="inherit" fill="currentColor">z</text></g>
-  <g class="head">
-   <g class="neck"><path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round" d="M 228.8984,281.53247 L 230.65997,269.02787 L 232.37455,256.85704"/></g>
-   <g class="ear">
-    <path class="sh" style="fill:#2d2d2d;stroke:#2e2e2e;stroke-width:1.4241;stroke-linecap:round;stroke-linejoin:round" d="m 233.80078,256.92891 -7.12622,13.92539 12.77434,0.80975 z"/>
-    <path class="ink" pathLength="1" style="fill:currentColor;stroke:currentColor;stroke-width:1.4241;stroke-linecap:round;stroke-linejoin:round" d="M 226.49595,270.85579 L 237.56297,269.06261 L 233.78115,256.85704"/>
-    <path class="crease" style="fill:none;stroke:currentColor;stroke-width:1.4241;stroke-linecap:round" d="M 233.78115,256.85704 L 226.49595,270.85579"/>
-   </g>
-   <g class="earleaf"><path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.4241;stroke-linecap:round;stroke-linejoin:round" d="M 226.49595,270.85579 L 226.49595,256.85704 L 233.78115,256.85704"/></g>
-   <g class="eye">
-    <path class="sh" style="fill:none;stroke:#4b4b4b;stroke-width:1.4241;stroke-linecap:round;stroke-linejoin:round" d="m 239.22363,262.03588 c 0.79172,-0.72909 2.42298,-1.09404 4.02687,-0.29143"/>
-    <path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.4241;stroke-linecap:round;stroke-linejoin:round" d="m 238.99526,262.20677 c 1.0229,-1.25344 2.42902,-1.72712 4.30076,-1.14102"/>
-   </g>
-   <g transform="matrix(2.1310644,0,0,2.4865309,207.45698,189.12532)" style="fill:none;stroke:currentColor;stroke-width:0.608181;stroke-linecap:round;stroke-linejoin:round">
-    <path class="snout ink" pathLength="1" d="m 12.334532,27.252007 4.989399,0.0062 2.513275,1.799922 4.060586,-0.03269"/>
-    <path class="tip" d="M 23.897792,29.025439 a 6.0543974,6.0543974 108.00289 0 1 -1.069047,3.289623 l -0.108478,0.165795"/>
-    <path class="jaw ink" pathLength="1" d="M 22.720267,32.480857 l -6.653317,-0.03714"/>
-   </g>
-   <g class="chin"><path style="fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round" d="M 241.6968,269.7974 L 253.4949,276.7924"/></g>
-   <g class="nose">
-    <rect class="box" x="250" y="261.38992" width="12" height="10.6" fill="none"/>
-    <path class="sh" style="fill:#2d2d2d;stroke:#2e2e2e;stroke-width:1.42;stroke-linecap:round;stroke-linejoin:round" d="m 257.32777,266.29529 0.40201,-4.45267 -3.33113,2.67696 z"/>
-    <path class="ink" pathLength="1" style="fill:currentColor;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round" d="M 258.21063,261.38992 L 255.39834,264.41058 L 255.39834,264.41058 L 257.34466,266.51062"/>
-    <path class="crease" style="fill:none;stroke:currentColor;stroke-linecap:round" d="M 258.21063,261.38992 L 257.34466,266.51062"/>
-   </g>
-   <g class="noseleaf"><path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.42;stroke-linecap:round;stroke-linejoin:round" d="M 258.3847,261.2978 L 259.6,261.2978 L 259.6,269.8897 L 255.8754,269.8897"/></g>
-   <g style="fill:none;stroke:currentColor;stroke-width:1.42;stroke-linecap:round"><path class="edge eA" pathLength="30" d="M 0 0 h 30"/><path class="edge eB" pathLength="30" d="M 0 0 h 30"/><path class="edge eC" pathLength="30" d="M 0 0 h 30"/><path class="edge nA" pathLength="30" d="M 0 0 h 30"/><path class="edge nB" pathLength="30" d="M 0 0 h 30"/><path class="edge nC" pathLength="30" d="M 0 0 h 30"/><path class="edge nD" pathLength="30" d="M 0 0 h 30"/></g>
-   <g class="tongue">
-    <path class="sh" style="fill:#2d2d2d" d="m 134.21208,271.25371 7.0455,2.03927 a 1.1569435,1.1569435 50.393088 0 1 0.83023,1.00333 l 1.11013,11.83979 a 0.63583632,0.63583632 148.9134 0 1 -0.98107,0.59151 l -2.85142,-1.86474 a 0.85044022,0.85044022 173.28906 0 0 -1.08343,0.12748 l -2.5839,2.7329 a 0.51225104,0.51225104 20.629259 0 1 -0.88411,-0.33284 z" transform="matrix(0.9224489,0,0,0.92194114,120.89517,20.838816)"/>
-    <path style="fill:#ff96dd" d="m 133.9323,270.88853 7.40872,2.34263 a 0.98012048,0.98012048 53.789659 0 1 0.68462,0.93507 l -0.006,10.47972 a 0.6038576,0.6038576 153.03991 0 1 -0.9592,0.48789 l -2.46765,-1.79597 a 1.0994781,1.0994781 179.76162 0 0 -1.30136,0.005 l -2.27796,1.68709 a 0.67806913,0.67806913 26.738712 0 1 -1.08163,-0.54492 z" transform="matrix(0.9224489,0,0,0.92194114,120.89517,20.838816)"/>
-   </g>
-  </g>
-  <g class="bark"><g transform="matrix(0.92303546,-0.17345229,0.17351664,0.92269313,109.42174,-15.918785)">
-   <g class="wave w1"><path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.27792;stroke-linecap:round;stroke-linejoin:round" d="m 95.798181,334.73266 c 1.43504,-0.4968 2.39815,-1.85317 2.39827,-3.37752 1e-5,-0.14309 -0.009,-0.28606 -0.0255,-0.42812"/></g>
-   <g class="wave w2">
-    <path class="sh" style="fill:none;stroke:#2d2d2d;stroke-width:1.27792;stroke-linecap:round;stroke-linejoin:round" d="m 96.132482,337.43366 c 2.59872,-0.64775 4.423438,-2.99061 4.423438,-5.67954 2e-5,-0.15171 -0.007,-0.30337 -0.0176,-0.45463 l -6e-5,1e-5"/>
-    <path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.27792;stroke-linecap:round;stroke-linejoin:round" d="m 96.042541,337.03471 c 2.59872,-0.64775 4.423439,-2.99061 4.423439,-5.67954 2e-5,-0.15171 -0.007,-0.30337 -0.0176,-0.45463 l -6e-5,1e-5"/>
-   </g>
-   <g class="wave w3">
-    <path class="sh" style="fill:none;stroke:#2d2d2d;stroke-width:1.27792;stroke-linecap:round;stroke-linejoin:round" d="m 96.59472,340.16575 c 3.75745,-0.78345 6.45128,-4.10801 6.45137,-7.96189 -7e-5,-0.16061 -0.004,-0.32118 -0.0144,-0.48152 l 5e-5,1e-5"/>
-    <path class="ink" pathLength="1" style="fill:none;stroke:currentColor;stroke-width:1.27792;stroke-linecap:round;stroke-linejoin:round" d="m 96.284851,339.31704 c 3.757449,-0.78345 6.451289,-4.10801 6.451379,-7.96189 -7e-5,-0.16061 -0.004,-0.32118 -0.0144,-0.48152 l 5e-5,1e-5"/>
-   </g>
-  </g></g>
- </g></g>
-</svg>
-</template>
 
 <div class="grid" id="grid"></div>
 
-<script>
+<script type="module">
+import { newBorky } from './js/borky.js';
+
 const IDEAS = [
   { cls: 'bark', once: true, title: 'Bork bork', tag: 'tap to bark',
     note: 'Two sharp lunges. The ear lifts off the page and drops back, the tongue pulls in and flicks out, the waves fire. For when a bookmark lands.' },
   { cls: 'sketch', once: true, flat: true, title: 'Sketch in', tag: 'tap to play',
-    note: 'A flat page: the pen draws up its edge, the ear’s corner, the snout, the nose’s corner. The snout ends square until the corners fold over, white side out; the edge leans into the neck; eye, tongue, shadows, waves.' },
+    note: 'The pen draws an open book; its gutter, cover and bookmark show for a moment. The book snaps into the dog\u2019s outline, the corners fold over into ear and nose, the jaw drops, then eye, tongue, shadows, waves.' },
   { cls: 'pop', once: true, flat: true, title: 'Pop in', tag: 'tap to play',
-    note: 'Launch: the dog springs in, ear and nose fold over, the tongue rolls out, and a greeting bark once it has settled.' },
+    note: 'Launch: an open book springs in, becomes the dog, ear and nose fold over, the jaw drops, the tongue rolls out, and a greeting bark.' },
   { cls: 'pant', once: true, title: 'Pant', tag: 'tap to play',
     note: 'The tongue goes in and out of the mouth, bottom first, while the whole dog bounces and the eye beams. Bookmark saved.' },
   { cls: 'idle', title: 'Idle', tag: 'loops',
-    note: 'Slow breathing, a blink, an ear twitch now and then, the tongue barely moving. Barely there, which is the point.' },
+    note: 'Slow breathing, a blink, an ear twitch and a nose twitch now and then, the tongue barely moving. Barely there, which is the point.' },
   { cls: 'playing', title: 'Playing', tag: 'loops',
     note: 'The waves roll out in sequence, the head grooves, the tongue pants in time. A play indicator that is still the icon.' },
   { cls: 'listening', title: 'Listening', tag: 'loops',
-    note: 'Head tilts, the ear lifts, and the waves run inward instead of out. For while a capture is being transcribed.' },
+    note: 'The eye turns to the sound, the ear lifts, and the sound lines arrive at the ear, running inward. For while a capture is being transcribed.' },
   { cls: 'sleep', title: 'Sleep', tag: 'loops',
-    note: 'Head droops, the ear comes half unfolded, eye shuts, the tongue hangs and the z’s float off. Letting the speech model go.' },
+    note: 'The eye shuts, the ear comes half unfolded, the tongue hangs and the z’s float off. Letting the speech model go.' },
 ];
 
-const tpl = document.getElementById('borky');
 const grid = document.getElementById('grid');
 const cards = [];
 const q = new URLSearchParams(location.search);
@@ -455,8 +97,7 @@ function build(idea) {
   card.className = 'card';
   card.innerHTML = `<h2>${idea.title}<small>${idea.t === undefined ? idea.tag : idea.t + ' ms'}</small></h2><div class="stage"></div><p>${idea.note}</p><div class="row"><button>Replay</button></div>`;
   const stage = card.querySelector('.stage');
-  const svg = tpl.content.firstElementChild.cloneNode(true);
-  svg.classList.add(idea.cls);
+  const svg = newBorky(idea.cls);
   if (idea.flat) svg.classList.add('flat');
   stage.append(svg);
   const play = () => {
@@ -482,9 +123,9 @@ list.forEach(build);
 document.getElementById('all').addEventListener('click', () => {
   cards.forEach(({ play }, i) => setTimeout(play, i * 150));
 });
-document.getElementById('pinkbg').addEventListener('change', e => {
-  cards.forEach(({ card }) => card.classList.toggle('pink', e.target.checked));
-});
+const pink = document.getElementById('pinkbg');
+pink.addEventListener('change', () => cards.forEach(({ card }) => card.classList.toggle('pink', pink.checked)));
+if (q.get('pink')) { pink.checked = true; pink.dispatchEvent(new Event('change')); }
 </script>
 </body>
 </html>

@@ -1,0 +1,426 @@
+/* Borky's animations: the logo in the header (js/logo.js), the welcome screen, and the test page
+   borky.html, which shows every one. The drawing they move is in js/borky.js. The blocks between
+   GEN, FB and PG markers are printed by icons/borky-keyframes.py; paste its output over them. */
+.borky { overflow: visible; }
+
+/* ---------- Folds ----------
+   The ear, the nose and the tongue are corners of a sheet, folded over a line that lies in the drawing:
+   the ear's left edge, the nose's right edge (the snout's tip), the tongue's top edge. A corner turned
+   by θ about a line in the plane, seen straight on, sits at cos θ of its reach across that line.
+
+   Ear and nose are triangles. Their stroked path is the two outer edges only; the crease is its own
+   line (.crease), hidden while a corner is being folded from flat until it is past edge-on, when the
+   white back fills in and the crease shows. Where the browser can animate a path's points (the CSS
+   "d" property, gated by @supports below) the free corner moves and the strokes and round joins stay
+   true; the shadow stays on the page. The paths come from icons/borky-keyframes.py. Where it can't,
+   the whole group is squeezed across its fold line instead: turned so the line is horizontal, scaled
+   by --k (cos θ), turned back. The tongue, a filled shape with no stroke, always uses that squeeze,
+   pivoting on its top-left corner so that corner never leaves the mouth. --s is an in-plane swing
+   about the same pivot. */
+@property --m { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --p { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --k { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --s { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.borky .all, .borky .head, .borky .neck, .borky .ear, .borky .nose, .borky .eye, .borky .tongue, .borky .tonguesh, .borky .earsh, .borky .wave, .borky .zzz { transform-box: fill-box; }
+.borky .ear, .borky .nose, .borky .tongue {
+  transform: rotate(var(--s)) rotate(var(--ax)) scaleY(var(--k)) rotate(calc(-1 * var(--ax)));
+}
+.borky .ear    { --ax: 117.5deg; transform-origin: 56.2% 0%; }   /* pivot: the ear's tip, on its left edge */
+.borky .nose   { --ax: 99.6deg;  transform-origin: 68.42% 0%; }  /* pivot: the snout's top corner (the .box rect keeps the box still) */
+.borky .tongue { --ax: 17.5deg;  transform-origin: 0% 0%; }      /* pivot: the top-left corner, pinned to the mouth */
+/* The tongue is also drawn in like a rope: --p units straight up into the mouth, where a clip (the
+   mouth line, #mouthclip) hides what has gone in. Its shadow goes with it. */
+.borky .tongue { transform: translate(0, calc(var(--p) * -1px)) rotate(var(--s)) rotate(var(--ax)) scaleY(var(--k)) rotate(calc(-1 * var(--ax))); }
+/* Shadows lie flat on the page, cast by one distant light up and to the left, well out in front of the
+   page: a point at height z throws its shadow z times a fixed slope away, down and to the right. They
+   are separate shapes, not part of the ear or tongue. A shadow keeps the corners on its fold line and
+   is slid along that line (--m) and stretched across it (--k). The ear's values are worked out in
+   icons/borky-keyframes.py. The tongue's follow from the tongue's own --k (the same animations run on
+   both): the tongue hangs about 12.5 degrees off the page, so at squeeze k it stands at an angle with
+   cos = 0.976 k, and --h is its height per unit of length; the constants put the shadow exactly on the
+   drawn one at rest (k = 1), and throw it further, and keep it long, as the tongue lifts. */
+.borky .earsh    { transform-origin: 55.8% 0%; transform: rotate(117.14deg) matrix(1, 0, var(--m), var(--k), 0, 0) rotate(-117.14deg); }
+.borky .tonguesh {
+  --h: calc(sqrt(max(0, 1 - 0.953 * var(--k) * var(--k))) / 0.976);
+  transform-origin: -3.1% -2.4%;
+  transform: translate(0, calc(var(--p) * -1px)) rotate(var(--s)) rotate(17.5deg) matrix(1, 0, calc(0.699 * var(--h) - 0.156), calc((var(--k) + 0.584 * var(--h)) / 1.13), 0, 0) rotate(-17.5deg);
+}
+/* the ear's shadow follows the ear's part-way lifts too */
+.bark.go .earsh   { animation: earBackS 0.42s ease-out 2; }
+.idle .earsh      { animation: twitchS 6.5s ease-in-out infinite; }
+.playing .earsh   { animation: earPant88S 0.8s ease-in-out infinite alternate; }
+.pant.go .earsh   { animation: earPant85S 0.34s ease-in-out 7 alternate; }
+.listening .earsh { animation: perkS 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
+.sleep .earsh     { animation: relaxS 1.4s cubic-bezier(.4,0,.6,1.3) forwards; }
+.borky .earleaf, .borky .noseleaf, .borky .edge { display: none; }   /* used only where paths can't be animated */
+.borky .edge { transform-box: fill-box; transform-origin: 0 0; }
+.borky .neck   { transform-origin: 0% 100%; }
+.borky .chin   { transform-box: fill-box; transform-origin: 0% 0%; }   /* the lower jaw: hinged at the mouth's corner */                    /* pivot: the bottom end */
+.borky .all    { transform-origin: 50% 100%; }
+.borky .head   { transform-origin: 12% 88%; }                    /* where the neck meets the jaw */
+.borky .eye    { transform-origin: 50% 50%; }
+.borky .wave   { transform-origin: 0% 0%; }                      /* the waves grow out of the mouth corner */
+.borky .sh     { opacity: 0.3; }                                 /* the drop shadows */
+.borky .zzz    { opacity: 0; }
+.borky .hear   { display: none; }                               /* the sound lines again, turned round and set beside the ear: sound coming in */
+.borky .nose .ink, .borky .nose .crease { stroke-width: 1.42; }
+/* The neck line is drawn as the page's left edge, up to the top; at rest only its lower part (the
+   neck) shows, by a dash. pathLength is 1, and the neck is 0.5068 of the whole edge. */
+.borky .neck .ink { stroke-dasharray: 0.5068 1.2; stroke-dashoffset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .borky *, .borky { animation: none !important; }
+}
+
+/* Shared keyframes */
+@keyframes rollOut { from { --k: 0.7; --p: 10.5; opacity: 1; } 60% { --k: 1; --p: 0; } 80% { --k: 0.95; --p: 0.9; } to { --k: 1; --p: 0; opacity: 1; } }   /* the tongue slides out of the mouth, with a little overshoot */
+@keyframes rollOutS { from { --k: 0.7; --p: 10.5; opacity: 0; } 40% { opacity: 1; } 60% { --k: 1; --p: 0; } 80% { --k: 0.95; --p: 0.9; } to { --k: 1; --p: 0; opacity: 1; } }   /* the tongue's shadow: the same, fading in */
+@keyframes pant { from { --k: 1; --p: 0; } to { --k: var(--in, 0.6); --p: var(--pull, 0); } }    /* the tongue is drawn up into the mouth (--pull) and tips up a little (--in) */
+@keyframes lunge {
+  0%   { transform: none; }
+  18%  { transform: translate(1.4px, 0.2px) rotate(5deg); }
+  45%  { transform: translate(-0.3px, 0) rotate(-1deg); }
+  100% { transform: none; }
+}
+@keyframes tongueIn { 0% { --k: 1; --s: 0deg; } 22% { --k: 0.75; --p: 6.5; --s: 3deg; } 60% { --k: 1; --p: 0; --s: -4deg; } 100% { --k: 1; --p: 0; --s: 0deg; } }
+@keyframes wince    { 0% { transform: none; } 18% { transform: scaleY(0.45); } 100% { transform: none; } }
+@keyframes hop {
+  0%   { transform: none; }
+  15%  { transform: translateY(-1.2px) scale(1.02, 0.98); }
+  50%  { transform: translateY(0) scale(0.99, 1.02); }
+  100% { transform: none; }
+}
+@keyframes waveOut {
+  0%   { opacity: 0; transform: scale(0.25); }
+  20%  { opacity: 1; transform: scale(1.05); }
+  65%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+@keyframes sniff { 0%, 40%, 53%, 100% { --s: 0deg; } 43% { --s: -9deg; } 46% { --s: 5deg; } 49% { --s: -6deg; } 51% { --s: 2deg; } }   /* the nose twitches about the snout's corner */
+@keyframes breathe { from { transform: scale(1, 1); } to { transform: scale(1.012, 1.03); } }
+@keyframes blink   { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+@keyframes draw     { from { stroke-dashoffset: 1.1; } to { stroke-dashoffset: 0; } }     /* pathLength is 1 on every drawn line */
+@keyframes drawNeck { from { stroke-dashoffset: 0.5; } to { stroke-dashoffset: 0; } }      /* offset only: neckIn below owns the dash's length, so the two never fight */
+@keyframes neckIn   { from { stroke-dasharray: 0.428 1.2; } to { stroke-dasharray: 0.5068 1.2; } }  /* the line grows to the neck's length under the ear */
+@keyframes neckTilt { from { transform: translate(-2.4px, 0) rotate(-8.018deg); } to { transform: none; } }    /* from upright, the page's edge, to the neck's lean */
+@keyframes backSide { 0%, 49.9% { fill-opacity: 0; } 50%, 100% { fill-opacity: 1; } }    /* paper with a white back: filled once it is past edge-on */
+@keyframes creaseIn { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes chinOpen { from { transform: rotate(-30.66deg); opacity: 1; } to { transform: none; opacity: 1; } }   /* closed, it lies on the jaw line */
+@keyframes chinBark { 0%, 100% { transform: none; } 20% { transform: rotate(9deg); } 50% { transform: rotate(-4deg); } }
+@keyframes shadowIn { from { opacity: 0; } to { opacity: 0.3; } }
+
+/* ---------- Bork bork ---------- */
+.bark .wave { opacity: 0; }
+.bark.go .head   { animation: lunge 0.42s cubic-bezier(.2,.8,.3,1) 2; }
+.bark.go .tongue, .bark.go .tonguesh { animation: tongueIn 0.42s ease-out 2; }
+.bark.go .eye    { animation: wince 0.42s ease-out 2; }
+.bark.go .chin   { animation: chinBark 0.42s ease-out 2; }
+.bark.go .all    { animation: hop 0.42s ease-out 2; }
+.bark.go .wave   { animation: waveOut 0.42s ease-out 2; }
+.bark.go .w2     { animation-delay: 0.05s; }
+.bark.go .w3     { animation-delay: 0.10s; }
+
+/* ---------- Flat: the start of Sketch in and Pop in ----------
+   A flat page. The neck line stands upright as the page's left edge, through the ear's bottom-left
+   point; the ear is the page's top-left corner, a right angle, the nose its top-right corner, wider
+   than the nose will be; no creases, no fills, no shadows on those corners. */
+.flat .neck { transform: translate(-2.4px, 0) rotate(-8.018deg); }   /* upright, through the ear's bottom-left point */
+.flat .crease { opacity: 0; }
+.flat .chin { transform: rotate(-30.66deg); }                    /* mouth shut: the lower jaw lies on the jaw line */
+.flat .tip { opacity: 0; }                                       /* the snout's rounded tip: the page ends square until the nose folds */
+.flat .neck .ink { stroke-dasharray: 0.428 1.2; }                /* the edge up to the ear's corner; the ear's own leg is the rest */
+.flat .ear > path, .flat .nose > path { fill-opacity: 0; }
+.flat .nose .sh { opacity: 0; }
+.flat .earsh { opacity: 0; }                                     /* the ear's shadow grows as the corner lifts */
+
+/* ---------- The book ----------
+   Sketch in and Pop in start as a book: a rectangle the size of the dog's head and neck (.pgrect) with page edges and a
+   bookmark under it (.pages). It hands over to seven loose edges (.pgedge), each a line
+   moved, turned and cut to length, which reshape it into the dog's flat outline. The book already has the dog's left, top
+   and right edges, so only two things move: the nose's bridge drops (the top's right part and the
+   step down to it) and the mouth comes up (the bottom edge lifts to the jaw line and pulls back to
+   the mouth's corner). Then the dog's own parts (.dog) take over, flat, and the
+   folds begin. */
+/* PG: made by icons/borky-keyframes.py */
+@keyframes page1 { 0% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 6.25% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 12.5% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 18.75% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 25% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 31.25% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 37.5% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 43.75% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 50% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 56.25% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 62.5% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 68.75% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 75% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 81.25% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 87.5% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 93.75% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } 100% { transform: translate(226.496px, 281.532px) rotate(-90.00deg); stroke-dasharray: 10.677 99; } }
+@keyframes page2 { 0% { transform: translate(233.781px, 257.913px) rotate(8.25deg); stroke-dasharray: 9.364 99; } 6.25% { transform: translate(233.781px, 257.842px) rotate(7.65deg); stroke-dasharray: 9.440 99; } 12.5% { transform: translate(233.781px, 257.720px) rotate(6.63deg); stroke-dasharray: 9.574 99; } 18.75% { transform: translate(233.781px, 257.575px) rotate(5.47deg); stroke-dasharray: 9.736 99; } 25% { transform: translate(233.781px, 257.423px) rotate(4.29deg); stroke-dasharray: 9.911 99; } 31.25% { transform: translate(233.781px, 257.275px) rotate(3.18deg); stroke-dasharray: 10.085 99; } 37.5% { transform: translate(233.781px, 257.138px) rotate(2.19deg); stroke-dasharray: 10.248 99; } 43.75% { transform: translate(233.781px, 257.020px) rotate(1.36deg); stroke-dasharray: 10.392 99; } 50% { transform: translate(233.781px, 256.924px) rotate(0.70deg); stroke-dasharray: 10.511 99; } 56.25% { transform: translate(233.781px, 256.853px) rotate(0.22deg); stroke-dasharray: 10.600 99; } 62.5% { transform: translate(233.781px, 256.807px) rotate(-0.08deg); stroke-dasharray: 10.658 99; } 68.75% { transform: translate(233.781px, 256.785px) rotate(-0.22deg); stroke-dasharray: 10.685 99; } 75% { transform: translate(233.781px, 256.785px) rotate(-0.23deg); stroke-dasharray: 10.686 99; } 81.25% { transform: translate(233.781px, 256.800px) rotate(-0.13deg); stroke-dasharray: 10.666 99; } 87.5% { transform: translate(233.781px, 256.823px) rotate(0.03deg); stroke-dasharray: 10.637 99; } 93.75% { transform: translate(233.781px, 256.846px) rotate(0.18deg); stroke-dasharray: 10.608 99; } 100% { transform: translate(233.781px, 256.857px) rotate(0.25deg); stroke-dasharray: 10.594 99; } }
+@keyframes page3 { 0% { transform: translate(243.048px, 259.257px) rotate(-8.25deg); stroke-dasharray: 6.753 99; } 6.25% { transform: translate(243.137px, 259.099px) rotate(-5.22deg); stroke-dasharray: 6.621 99; } 12.5% { transform: translate(243.291px, 258.826px) rotate(0.26deg); stroke-dasharray: 6.440 99; } 18.75% { transform: translate(243.473px, 258.503px) rotate(7.06deg); stroke-dasharray: 6.306 99; } 25% { transform: translate(243.664px, 258.165px) rotate(14.40deg); stroke-dasharray: 6.264 99; } 31.25% { transform: translate(243.850px, 257.834px) rotate(21.54deg); stroke-dasharray: 6.323 99; } 37.5% { transform: translate(244.022px, 257.530px) rotate(27.92deg); stroke-dasharray: 6.461 99; } 43.75% { transform: translate(244.171px, 257.267px) rotate(33.18deg); stroke-dasharray: 6.644 99; } 50% { transform: translate(244.291px, 257.052px) rotate(37.21deg); stroke-dasharray: 6.831 99; } 56.25% { transform: translate(244.381px, 256.894px) rotate(40.06deg); stroke-dasharray: 6.990 99; } 62.5% { transform: translate(244.439px, 256.792px) rotate(41.81deg); stroke-dasharray: 7.101 99; } 68.75% { transform: translate(244.466px, 256.743px) rotate(42.62deg); stroke-dasharray: 7.156 99; } 75% { transform: translate(244.467px, 256.742px) rotate(42.65deg); stroke-dasharray: 7.158 99; } 81.25% { transform: translate(244.448px, 256.776px) rotate(42.08deg); stroke-dasharray: 7.119 99; } 87.5% { transform: translate(244.418px, 256.829px) rotate(41.18deg); stroke-dasharray: 7.060 99; } 93.75% { transform: translate(244.389px, 256.880px) rotate(40.30deg); stroke-dasharray: 7.005 99; } 100% { transform: translate(244.375px, 256.904px) rotate(39.88deg); stroke-dasharray: 6.980 99; } }
+@keyframes page4 { 0% { transform: translate(249.731px, 258.288px) rotate(-8.25deg); stroke-dasharray: 9.972 99; } 6.25% { transform: translate(249.731px, 258.496px) rotate(-7.73deg); stroke-dasharray: 9.959 99; } 12.5% { transform: translate(249.731px, 258.855px) rotate(-6.84deg); stroke-dasharray: 9.939 99; } 18.75% { transform: translate(249.731px, 259.278px) rotate(-5.78deg); stroke-dasharray: 9.919 99; } 25% { transform: translate(249.731px, 259.722px) rotate(-4.66deg); stroke-dasharray: 9.901 99; } 31.25% { transform: translate(249.731px, 260.156px) rotate(-3.57deg); stroke-dasharray: 9.888 99; } 37.5% { transform: translate(249.731px, 260.556px) rotate(-2.56deg); stroke-dasharray: 9.878 99; } 43.75% { transform: translate(249.731px, 260.902px) rotate(-1.68deg); stroke-dasharray: 9.873 99; } 50% { transform: translate(249.731px, 261.183px) rotate(-0.97deg); stroke-dasharray: 9.870 99; } 56.25% { transform: translate(249.731px, 261.392px) rotate(-0.44deg); stroke-dasharray: 9.869 99; } 62.5% { transform: translate(249.731px, 261.526px) rotate(-0.10deg); stroke-dasharray: 9.869 99; } 68.75% { transform: translate(249.731px, 261.589px) rotate(0.06deg); stroke-dasharray: 9.869 99; } 75% { transform: translate(249.731px, 261.591px) rotate(0.07deg); stroke-dasharray: 9.869 99; } 81.25% { transform: translate(249.731px, 261.547px) rotate(-0.05deg); stroke-dasharray: 9.869 99; } 87.5% { transform: translate(249.731px, 261.477px) rotate(-0.22deg); stroke-dasharray: 9.869 99; } 93.75% { transform: translate(249.731px, 261.410px) rotate(-0.39deg); stroke-dasharray: 9.869 99; } 100% { transform: translate(249.731px, 261.379px) rotate(-0.47deg); stroke-dasharray: 9.869 99; } }
+@keyframes page5 { 0% { transform: translate(259.600px, 256.857px) rotate(90.00deg); stroke-dasharray: 24.675 99; } 6.25% { transform: translate(259.600px, 257.156px) rotate(90.00deg); stroke-dasharray: 23.592 99; } 12.5% { transform: translate(259.600px, 257.671px) rotate(90.00deg); stroke-dasharray: 21.727 99; } 18.75% { transform: translate(259.600px, 258.279px) rotate(90.00deg); stroke-dasharray: 19.524 99; } 25% { transform: translate(259.600px, 258.918px) rotate(90.00deg); stroke-dasharray: 17.212 99; } 31.25% { transform: translate(259.600px, 259.541px) rotate(90.00deg); stroke-dasharray: 14.954 99; } 37.5% { transform: translate(259.600px, 260.115px) rotate(90.00deg); stroke-dasharray: 12.876 99; } 43.75% { transform: translate(259.600px, 260.613px) rotate(90.00deg); stroke-dasharray: 11.073 99; } 50% { transform: translate(259.600px, 261.017px) rotate(90.00deg); stroke-dasharray: 9.610 99; } 56.25% { transform: translate(259.600px, 261.316px) rotate(90.00deg); stroke-dasharray: 8.525 99; } 62.5% { transform: translate(259.600px, 261.509px) rotate(90.00deg); stroke-dasharray: 7.827 99; } 68.75% { transform: translate(259.600px, 261.600px) rotate(90.00deg); stroke-dasharray: 7.497 99; } 75% { transform: translate(259.600px, 261.603px) rotate(90.00deg); stroke-dasharray: 7.488 99; } 81.25% { transform: translate(259.600px, 261.539px) rotate(90.00deg); stroke-dasharray: 7.719 99; } 87.5% { transform: translate(259.600px, 261.439px) rotate(90.00deg); stroke-dasharray: 8.081 99; } 93.75% { transform: translate(259.600px, 261.342px) rotate(90.00deg); stroke-dasharray: 8.431 99; } 100% { transform: translate(259.600px, 261.298px) rotate(90.00deg); stroke-dasharray: 8.592 99; } }
+@keyframes page6 { 0% { transform: translate(259.600px, 281.532px) rotate(171.75deg); stroke-dasharray: 16.725 99; } 6.25% { transform: translate(259.600px, 280.748px) rotate(172.28deg); stroke-dasharray: 16.613 99; } 12.5% { transform: translate(259.600px, 279.398px) rotate(173.20deg); stroke-dasharray: 16.424 99; } 18.75% { transform: translate(259.600px, 277.803px) rotate(174.31deg); stroke-dasharray: 16.207 99; } 25% { transform: translate(259.600px, 276.129px) rotate(175.52deg); stroke-dasharray: 15.985 99; } 31.25% { transform: translate(259.600px, 274.495px) rotate(176.73deg); stroke-dasharray: 15.775 99; } 37.5% { transform: translate(259.600px, 272.991px) rotate(177.86deg); stroke-dasharray: 15.589 99; } 43.75% { transform: translate(259.600px, 271.686px) rotate(178.88deg); stroke-dasharray: 15.432 99; } 50% { transform: translate(259.600px, 270.627px) rotate(179.71deg); stroke-dasharray: 15.309 99; } 56.25% { transform: translate(259.600px, 269.841px) rotate(180.34deg); stroke-dasharray: 15.219 99; } 62.5% { transform: translate(259.600px, 269.336px) rotate(180.75deg); stroke-dasharray: 15.163 99; } 68.75% { transform: translate(259.600px, 269.097px) rotate(180.94deg); stroke-dasharray: 15.136 99; } 75% { transform: translate(259.600px, 269.090px) rotate(180.95deg); stroke-dasharray: 15.135 99; } 81.25% { transform: translate(259.600px, 269.258px) rotate(180.81deg); stroke-dasharray: 15.154 99; } 87.5% { transform: translate(259.600px, 269.520px) rotate(180.60deg); stroke-dasharray: 15.183 99; } 93.75% { transform: translate(259.600px, 269.773px) rotate(180.39deg); stroke-dasharray: 15.212 99; } 100% { transform: translate(259.600px, 269.890px) rotate(180.30deg); stroke-dasharray: 15.225 99; } }
+@keyframes page7 { 0% { transform: translate(243.048px, 283.932px) rotate(-171.75deg); stroke-dasharray: 16.725 99; } 6.25% { transform: translate(243.137px, 282.981px) rotate(-171.84deg); stroke-dasharray: 15.777 99; } 12.5% { transform: translate(243.291px, 281.343px) rotate(-172.03deg); stroke-dasharray: 14.145 99; } 18.75% { transform: translate(243.473px, 279.409px) rotate(-172.31deg); stroke-dasharray: 12.219 99; } 25% { transform: translate(243.664px, 277.379px) rotate(-172.72deg); stroke-dasharray: 10.196 99; } 31.25% { transform: translate(243.850px, 275.396px) rotate(-173.32deg); stroke-dasharray: 8.222 99; } 37.5% { transform: translate(244.022px, 273.572px) rotate(-174.19deg); stroke-dasharray: 6.407 99; } 43.75% { transform: translate(244.171px, 271.989px) rotate(-175.48deg); stroke-dasharray: 4.834 99; } 50% { transform: translate(244.291px, 270.704px) rotate(-177.36deg); stroke-dasharray: 3.561 99; } 56.25% { transform: translate(244.381px, 269.751px) rotate(-179.94deg); stroke-dasharray: 2.621 99; } 62.5% { transform: translate(244.439px, 269.138px) rotate(-182.86deg); stroke-dasharray: 2.021 99; } 68.75% { transform: translate(244.466px, 268.849px) rotate(-184.94deg); stroke-dasharray: 1.741 99; } 75% { transform: translate(244.467px, 268.841px) rotate(-185.01deg); stroke-dasharray: 1.733 99; } 81.25% { transform: translate(244.448px, 269.044px) rotate(-183.48deg); stroke-dasharray: 1.929 99; } 87.5% { transform: translate(244.418px, 269.361px) rotate(-181.62deg); stroke-dasharray: 2.239 99; } 93.75% { transform: translate(244.389px, 269.668px) rotate(-180.26deg); stroke-dasharray: 2.540 99; } 100% { transform: translate(244.375px, 269.810px) rotate(-179.73deg); stroke-dasharray: 2.679 99; } }
+@keyframes coverTuck { 0% { transform: translate(0px, -0.00px) scale(1.000, 1.000); } 6.25% { transform: translate(0px, -1.01px) scale(0.969, 0.933); } 12.5% { transform: translate(0px, -2.76px) scale(0.916, 0.817); } 18.75% { transform: translate(0px, -4.82px) scale(0.853, 0.680); } 25% { transform: translate(0px, -6.99px) scale(0.787, 0.536); } 31.25% { transform: translate(0px, -9.10px) scale(0.722, 0.396); } 37.5% { transform: translate(0px, -11.05px) scale(0.663, 0.266); } 43.75% { transform: translate(0px, -12.74px) scale(0.611, 0.154); } 50% { transform: translate(0px, -14.11px) scale(0.569, 0.063); } 56.25% { transform: translate(0px, -15.12px) scale(0.540, 0.000); } 62.5% { transform: translate(0px, -15.78px) scale(0.540, 0.000); } 68.75% { transform: translate(0px, -16.08px) scale(0.540, 0.000); } 75% { transform: translate(0px, -16.09px) scale(0.540, 0.000); } 81.25% { transform: translate(0px, -15.88px) scale(0.540, 0.000); } 87.5% { transform: translate(0px, -15.54px) scale(0.540, 0.000); } 93.75% { transform: translate(0px, -15.21px) scale(0.540, 0.000); } 100% { transform: translate(0px, -15.06px) scale(0.540, 0.000); } }
+@keyframes ribbonTuck { 0% { transform: translate(0px, 0.00px) scaleY(1.000); } 6.25% { transform: translate(0px, 0.79px) scaleY(0.933); } 12.5% { transform: translate(0px, 2.16px) scaleY(0.817); } 18.75% { transform: translate(0px, 3.78px) scaleY(0.680); } 25% { transform: translate(0px, 5.48px) scaleY(0.536); } 31.25% { transform: translate(0px, 7.13px) scaleY(0.396); } 37.5% { transform: translate(0px, 8.66px) scaleY(0.266); } 43.75% { transform: translate(0px, 9.98px) scaleY(0.154); } 50% { transform: translate(0px, 11.05px) scaleY(0.063); } 56.25% { transform: translate(0px, 11.85px) scaleY(0.000); } 62.5% { transform: translate(0px, 12.36px) scaleY(0.000); } 68.75% { transform: translate(0px, 12.60px) scaleY(0.000); } 75% { transform: translate(0px, 12.61px) scaleY(0.000); } 81.25% { transform: translate(0px, 12.44px) scaleY(0.000); } 87.5% { transform: translate(0px, 12.17px) scaleY(0.000); } 93.75% { transform: translate(0px, 11.92px) scaleY(0.000); } 100% { transform: translate(0px, 11.80px) scaleY(0.000); } }
+@keyframes earShadow { 0% { --m: -0.2334; --k: 0.7036; opacity: 0; } 6.25% { --m: -0.2334; --k: 0.7036; opacity: 0; } 12.5% { --m: -0.2334; --k: 0.7036; opacity: 0; } 18.75% { --m: -0.2334; --k: 0.7036; opacity: 0; } 25% { --m: -0.2334; --k: 0.7036; opacity: 0; } 31.25% { --m: -0.2334; --k: 0.7036; opacity: 0; } 37.5% { --m: -0.2334; --k: 0.7036; opacity: 0; } 43.75% { --m: -0.2334; --k: 0.7036; opacity: 0; } 50% { --m: -0.2334; --k: 0.7036; opacity: 0; } 56.25% { --m: -0.2283; --k: 0.8409; opacity: 0.2; } 62.5% { --m: -0.2112; --k: 0.9489; opacity: 0.4; } 68.75% { --m: -0.1830; --k: 1.0241; opacity: 0.6; } 75% { --m: -0.1455; --k: 1.0648; opacity: 0.8; } 81.25% { --m: -0.1015; --k: 1.0722; opacity: 1; } 87.5% { --m: -0.0556; --k: 1.0517; opacity: 1; } 93.75% { --m: -0.0166; --k: 1.0181; opacity: 1; } 100% { --m: -0.0000; --k: 1.0000; opacity: 1; } }
+@keyframes earBackS { 0% { --m: -0.0000; --k: 1.0000; } 18% { --m: -0.2089; --k: 0.9576; } 55% { --m: -0.0578; --k: 1.0533; } 100% { --m: -0.0000; --k: 1.0000; } }
+@keyframes twitchS { 0% { --m: -0.0000; --k: 1.0000; } 78% { --m: -0.0000; --k: 1.0000; } 81% { --m: -0.1215; --k: 1.0728; } 84% { --m: -0.0323; --k: 1.0332; } 87% { --m: -0.0793; --k: 1.0652; } 90% { --m: -0.0000; --k: 1.0000; } 100% { --m: -0.0000; --k: 1.0000; } }
+@keyframes earPant88S { 0% { --m: -0.0000; --k: 1.0000; } 100% { --m: -0.0793; --k: 1.0652; } }
+@keyframes earPant85S { 0% { --m: -0.0000; --k: 1.0000; } 100% { --m: -0.0934; --k: 1.0703; } }
+@keyframes perkS { 0% { --m: -0.0000; --k: 1.0000; } 100% { --m: -0.1476; --k: 1.0636; } }
+@keyframes relaxS { 0% { --m: -0.0000; --k: 1.0000; } 100% { --m: -0.1841; --k: 1.0221; } }
+/* END PG */
+@keyframes showNow { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hideNow { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pgVis   { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+.borky .page { display: none; }
+.borky .pgedge { transform-box: fill-box; transform-origin: 0 0; opacity: 0; transform: translate(228px, 265px); }
+.flat .page { display: inline; }
+.flat .dog { opacity: 0; }
+/* The ear's corner is the book's top-left corner, so the ear's own lines stand in for it from the
+   moment the outline is drawn, and the ear can start folding while the rest is still a book. */
+.sketch .dogear { opacity: 0; }
+.sketch.go .dogear { animation: showNow 0.001s 0.66s forwards; }   /* just before the ear starts to fold, at 0.7 s */
+/* The book's details: the cover around the pages (.cover), the gutter, and a bookmark hanging from
+   the gutter's foot (.ribbon). As the book turns into the dog the cover drops flat onto the jaw line
+   and the bookmark rides up into it. Hand-overs overlap by a few hundredths of a second (outline to
+   edges, edges to dog), with identical shapes on both sides, so no frame is ever empty. */
+.borky .cover  { transform-box: fill-box; transform-origin: 100% 100%; }
+.borky .ribbon { transform-box: fill-box; transform-origin: 50% 0%; }
+/* An open book: two pages leaning down to the gutter, the cover showing around them. */
+.borky .gutter { transform-box: fill-box; transform-origin: 50% 0%; }
+@keyframes gutterOut { from { transform: none; opacity: 1; } to { transform: scaleY(0.5); opacity: 0; } }
+.sketch .cover, .sketch .ribbon, .sketch .gutter { opacity: 0; }
+.sketch.go .cover  { animation: showNow 0.15s 0.42s both, coverTuck 0.28s 0.85s linear both; }
+.sketch.go .ribbon { animation: showNow 0.15s 0.42s both, ribbonTuck 0.28s 0.85s linear both; }
+.sketch.go .gutter { animation: showNow 0.15s 0.42s both, gutterOut 0.09s 0.85s ease-out forwards; }
+.pop.go .cover     { animation: coverTuck 0.22s 0.6s linear both; }
+.pop.go .ribbon    { animation: ribbonTuck 0.22s 0.6s linear both; }
+.pop.go .gutter    { animation: gutterOut 0.07s 0.6s ease-out forwards; }
+.sketch.go .pgrect { animation: draw 0.5s linear both, hideNow 0.001s 0.69s forwards; }
+.sketch.go .dog    { animation: showNow 0.001s 1.11s forwards; }
+.pop.go .pgrect    { animation: hideNow 0.001s 0.44s forwards; }
+.pop.go .dog       { animation: showNow 0.001s 0.8s forwards; }
+.sketch.go .pg1 { animation: page1 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg1    { animation: page1 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.sketch.go .pg2 { animation: page2 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg2    { animation: page2 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.sketch.go .pg3 { animation: page3 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg3    { animation: page3 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.sketch.go .pg4 { animation: page4 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg4    { animation: page4 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.sketch.go .pg5 { animation: page5 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg5    { animation: page5 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.sketch.go .pg6 { animation: page6 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.sketch.go .pg7 { animation: page7 0.28s 0.85s linear both, pgVis 0.47s 0.66s forwards; }
+.pop.go .pg6    { animation: page6 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+.pop.go .pg7    { animation: page7 0.22s 0.6s linear both, pgVis 0.4s 0.42s forwards; }
+
+/* ---------- Sketch in ----------
+   The pen draws up the page's edge, the two outer edges of the ear's corner, along the top and around
+   the snout, the nose's corner. The corners fold over their creases, white side out once past edge-on,
+   when the crease shows; the nose shrinks. The edge's top retreats to the neck as it leans in, the
+   mouth opens (the lower jaw swings down from the jaw line), the eye is drawn, the tongue rolls out,
+   then shadows and waves. Each step's start state is in its
+   keyframes, with fill mode "both", so a part stays hidden through its delay. */
+.sketch .ink { stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; }
+.sketch .neck .ink { stroke-dasharray: 0.428 1.2; stroke-dashoffset: 0.5; }
+.sketch .tongue, .sketch .tonguesh { --p: 10.5; opacity: 0; }
+.sketch .sh { opacity: 0; }
+.sketch .earsh .sh, .sketch .tonguesh .sh { opacity: 0.3; }      /* these two shadows move with their parts instead of fading in at the end */
+.sketch.go .earsh .sh, .sketch.go .tonguesh .sh { animation: none; }
+.sketch.go .earsh { animation: earShadow 0.6s 0.7s linear both; }
+.sketch .wave { opacity: 1; }
+.sketch .chin { opacity: 0; }
+.sketch.go .chin        { animation: chinOpen 0.35s 1.6s cubic-bezier(.3,1.5,.5,1) forwards; }   /* no backwards fill: unseen until it opens */
+/* The pen draws the book in one stroke (0.5 s), its pages show, and the book becomes the dog in a
+   snap (0.85 to 1.13 s). The dog's own lines need no drawing: they are swapped in whole. */
+.sketch.go .neck .ink   { animation: drawNeck 0.001s linear both, neckIn 0.4s 1.3s ease-in-out both; }
+.sketch.go .neck        { animation: neckTilt 0.4s 1.3s ease-in-out both; }
+.sketch.go .snout       { animation: draw 0.001s linear both; }
+.sketch.go .jaw         { animation: draw 0.001s linear both; }
+.sketch.go .tip         { animation: creaseIn 0.45s 1.15s both; }
+.sketch.go .ear .crease { animation: creaseIn 0.6s 0.7s both; }
+.sketch.go .nose .crease { animation: creaseIn 0.45s 1.15s both; }
+.sketch.go .eye .ink    { animation: draw 0.3s 1.45s ease-out both; }
+.sketch.go .tongue   { animation: rollOut 0.6s 1.85s cubic-bezier(.3,1.3,.5,1) both; }
+.sketch.go .tonguesh { animation: rollOutS 0.6s 1.85s cubic-bezier(.3,1.3,.5,1) forwards; }   /* no backwards fill: its shadow has length even edge-on, so it must stay unseen until then */
+.sketch.go .sh          { animation: shadowIn 0.5s 2.2s both; }
+.sketch.go .wave .ink   { animation: draw 0.3s 1.62s ease-out both; }
+.sketch.go .w2 .ink     { animation-delay: 1.72s; }
+.sketch.go .w3 .ink     { animation-delay: 1.82s; }
+
+/* ---------- Pop in (launch) ---------- */
+.pop .wave { opacity: 0; }
+.pop .all { opacity: 0; }
+.pop .tongue, .pop .tonguesh { --p: 10.5; opacity: 0; }
+.pop.go .all    { animation: popIn 0.7s cubic-bezier(.3,1.6,.5,1) forwards, hop 0.42s ease-out 2.07s 2; }
+.pop.go .neck   { animation: neckTilt 0.5s 0.97s ease-in-out both; }
+.pop.go .ear .crease  { animation: creaseIn 0.45s 0.45s both; }
+.pop.go .nose .crease { animation: creaseIn 0.45s 0.97s both; }
+.pop.go .tip    { animation: creaseIn 0.45s 0.97s both; }
+.pop.go .neck .ink { animation: neckIn 0.5s 0.97s ease-in-out both; }
+.pop.go .earsh    { animation: earShadow 0.45s 0.45s linear both, earBackS 0.42s ease-out 2.07s 2; }
+.pop.go .nose .sh { animation: shadowIn 0.3s 1.42s both; }
+.pop.go .tongue   { animation: rollOut 0.5s 1.27s cubic-bezier(.3,1.3,.5,1) forwards, tongueIn 0.42s ease-out 2.07s 2; }
+.pop.go .tonguesh { animation: rollOutS 0.5s 1.27s cubic-bezier(.3,1.3,.5,1) forwards, tongueIn 0.42s ease-out 2.07s 2; }
+.pop.go .chin   { animation: chinOpen 0.3s 1.17s cubic-bezier(.3,1.5,.5,1) both, chinBark 0.42s ease-out 2.07s 2; }
+.pop.go .head   { animation: lunge 0.42s cubic-bezier(.2,.8,.3,1) 2.07s 2; }
+.pop.go .eye    { animation: wince 0.42s ease-out 2.07s 2; }
+.pop.go .wave   { animation: waveOut 0.42s ease-out 2.07s 2; }
+.pop.go .w2     { animation-delay: 2.12s; }
+.pop.go .w3     { animation-delay: 2.17s; }
+@keyframes popIn { from { opacity: 0; transform: scale(0) rotate(-20deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+
+/* ---------- Pant (a bookmark saved) ---------- */
+.pant .wave { opacity: 0; }
+.pant.go .tongue, .pant.go .tonguesh { --in: 0.86; --pull: 5; animation: pant 0.17s ease-in-out 14 alternate; }
+.pant.go .all    { animation: bounce 0.34s ease-in-out 7 alternate; }
+.pant.go .eye    { animation: beam 2.4s ease-out; }
+@keyframes bounce { from { transform: translateY(0) scale(1.02, 0.97); } to { transform: translateY(-1.8px) scale(0.98, 1.03); } }
+@keyframes beam   { 10%, 85% { transform: scaleY(1.45); } 100% { transform: none; } }
+
+/* ---------- Idle ---------- */
+.idle .wave   { opacity: 0.45; }
+.idle .wave .sh { opacity: 0; }       /* faint sound lines cast no shadow */
+.idle .all    { animation: breathe 3.4s ease-in-out infinite alternate; }
+.idle .eye    { animation: blink 4.7s linear infinite; }
+.idle .nose   { animation: sniff 5.3s ease-in-out infinite; }
+.idle .tongue, .idle .tonguesh { --in: 0.97; --pull: 0.9; animation: pant 2.6s ease-in-out infinite alternate; }
+
+/* ---------- Playing ---------- */
+.playing .wave   { animation: ripple 1.6s ease-out infinite; opacity: 0; }
+.playing .w2     { animation-delay: 0.22s; }
+.playing .w3     { animation-delay: 0.44s; }
+.playing .head   { animation: groove 0.8s ease-in-out infinite alternate; }
+.playing .tongue, .playing .tonguesh { --in: 0.92; --pull: 2.2; animation: pant 0.8s ease-in-out infinite alternate; }
+@keyframes ripple {
+  0%   { opacity: 0; transform: scale(0.55); }
+  30%  { opacity: 1; transform: scale(1); }
+  70%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+@keyframes groove { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg) translateY(0.3px); } }
+
+/* ---------- Listening (transcribing) ---------- */
+.listening .bark   { display: none; }
+.listening .hear   { display: inline; }
+.listening .eye    { animation: glance 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }   /* the head stays still: the eye turns to the sound */
+.listening .wave   { animation: rippleIn 1.5s ease-in infinite; opacity: 0; }
+.listening .w3     { animation-delay: 0s; }
+.listening .w2     { animation-delay: 0.25s; }
+.listening .w1     { animation-delay: 0.5s; }
+@keyframes glance { to { transform: translate(-1.1px, -0.5px) scaleY(1.3); } }
+@keyframes rippleIn {
+  0%   { opacity: 0; transform: scale(1.25); }
+  30%  { opacity: 1; transform: scale(1); }
+  65%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.5); }
+}
+
+/* ---------- Sleep (let go in the background) ---------- */
+.sleep .wave   { opacity: 0; }
+.sleep .eye    { animation: shut 1s ease-in forwards; }
+.sleep .tongue, .sleep .tonguesh { --in: 0.98; --pull: 0.5; animation: hang 1.4s ease-out forwards, pant 5s 1.4s ease-in-out infinite alternate; }
+.sleep .all    { animation: breathe 5s ease-in-out infinite alternate; }
+.sleep .zzz    { animation: zz 3s ease-out infinite; }
+.sleep .z2     { animation-delay: 1s; }
+.sleep .z3     { animation-delay: 2s; }
+@keyframes shut  { to { transform: scaleY(0.25) translateY(0.3px); } }
+@keyframes hang  { to { --s: 7deg; } }
+@keyframes zz {
+  0%   { opacity: 0; transform: translate(0, 2px) scale(0.6); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(2.5px, -4.5px) scale(1.2); }
+}
+
+/* ---------- Ear and nose: their points move ---------- */
+@supports (d: path("M 0 0")) {
+  /* GEN: made by icons/borky-keyframes.py */
+  @keyframes earFold { 0.0% { d: path("M 226.496 270.856 L 226.496 256.857 L 233.781 257.913"); } 6.25% { d: path("M 226.496 270.856 L 226.611 256.922 L 233.781 257.913"); } 12.5% { d: path("M 226.496 270.856 L 226.951 257.113 L 233.781 257.913"); } 18.75% { d: path("M 226.496 270.856 L 227.504 257.425 L 233.781 257.913"); } 25.0% { d: path("M 226.496 270.856 L 228.249 257.844 L 233.781 257.913"); } 31.25% { d: path("M 226.496 270.856 L 229.133 258.317 L 233.781 257.700"); } 37.5% { d: path("M 226.496 270.856 L 230.111 258.811 L 233.781 257.380"); } 43.75% { d: path("M 226.496 270.856 L 231.153 259.321 L 233.781 257.085"); } 50.0% { d: path("M 226.496 270.856 L 232.234 259.848 L 233.781 256.880"); } 56.25% { d: path("M 226.496 270.856 L 233.256 261.621 L 233.781 256.789"); } 62.5% { d: path("M 226.496 270.856 L 234.261 263.357 L 233.781 256.797"); } 68.75% { d: path("M 226.496 270.856 L 235.191 264.962 L 233.781 256.846"); } 75.0% { d: path("M 226.496 270.856 L 236.001 266.361 L 233.781 256.857"); } 81.25% { d: path("M 226.496 270.856 L 236.664 267.508 L 233.781 256.857"); } 87.5% { d: path("M 226.496 270.856 L 237.157 268.361 L 233.781 256.857"); } 93.75% { d: path("M 226.496 270.856 L 237.460 268.885 L 233.781 256.857"); } 100.0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
+  @keyframes earFoldP { 0.0% { d: path("M 226.496 270.856 L 226.496 256.857 L 233.781 257.913"); } 6.25% { d: path("M 226.496 270.856 L 226.611 256.922 L 233.781 257.913"); } 12.5% { d: path("M 226.496 270.856 L 226.951 257.113 L 233.781 257.913"); } 18.75% { d: path("M 226.496 270.856 L 227.504 257.425 L 233.781 257.913"); } 25.0% { d: path("M 226.496 270.856 L 228.249 257.844 L 233.781 257.913"); } 31.25% { d: path("M 226.496 270.856 L 229.155 258.354 L 233.781 257.913"); } 37.5% { d: path("M 226.496 270.856 L 230.173 258.909 L 233.781 257.801"); } 43.75% { d: path("M 226.496 270.856 L 231.235 259.445 L 233.781 257.513"); } 50.0% { d: path("M 226.496 270.856 L 232.312 259.962 L 233.781 257.211"); } 56.25% { d: path("M 226.496 270.856 L 233.290 261.670 L 233.781 256.969"); } 62.5% { d: path("M 226.496 270.856 L 234.265 263.363 L 233.781 256.825"); } 68.75% { d: path("M 226.496 270.856 L 235.184 264.953 L 233.781 256.783"); } 75.0% { d: path("M 226.496 270.856 L 235.998 266.357 L 233.781 256.814"); } 81.25% { d: path("M 226.496 270.856 L 236.664 267.508 L 233.781 256.856"); } 87.5% { d: path("M 226.496 270.856 L 237.157 268.361 L 233.781 256.857"); } 93.75% { d: path("M 226.496 270.856 L 237.460 268.885 L 233.781 256.857"); } 100.0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
+  @keyframes noseFold { 0% { d: path("M 258.385 261.298 L 259.600 261.298 L 259.600 269.890 L 255.875 269.890"); } 12% { d: path("M 258.385 261.298 L 259.498 261.281 L 259.391 269.854 L 255.875 269.890"); } 25% { d: path("M 258.385 261.298 L 259.209 261.232 L 258.795 269.754 L 255.875 269.890"); } 37% { d: path("M 258.385 261.298 L 258.776 261.158 L 257.903 269.603 L 255.875 269.890"); } 50% { d: path("M 258.385 261.298 L 258.264 261.072 L 256.852 269.425 L 255.875 269.890"); } 62% { d: path("M 258.318 261.333 L 257.168 262.350 L 256.296 267.506 L 256.438 268.597"); } 75% { d: path("M 258.262 261.363 L 256.238 263.433 L 255.824 265.879 L 256.914 267.500"); } 87% { d: path("M 258.224 261.383 L 255.617 264.156 L 255.509 264.792 L 257.233 266.768"); } 100% { d: path("M 258.211 261.390 L 255.398 264.411 L 255.398 264.411 L 257.345 266.511"); } }
+  .flat .ear .ink  { d: path("M 226.496 270.856 L 226.496 256.857 L 233.781 257.913"); }
+  .flat .nose .ink { d: path("M 258.385 261.298 L 259.600 261.298 L 259.600 269.890 L 255.875 269.890"); }
+  @keyframes earBackD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 18% { d: path("M 226.496 270.856 L 232.778 266.573 L 233.781 256.857"); } 55% { d: path("M 226.496 270.856 L 236.925 268.731 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
+  @keyframes twitchD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 78% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 81% { d: path("M 226.496 270.856 L 235.809 268.150 L 233.781 256.857"); } 84% { d: path("M 226.496 270.856 L 237.244 268.897 L 233.781 256.857"); } 87% { d: path("M 226.496 270.856 L 236.606 268.565 L 233.781 256.857"); } 90% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } }
+  @keyframes earPant88 { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 236.606 268.565 L 233.781 256.857"); } }
+  @keyframes earPant85 { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 236.367 268.440 L 233.781 256.857"); } }
+  @keyframes perkD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 235.171 267.818 L 233.781 256.857"); } }
+  @keyframes relaxD { 0% { d: path("M 226.496 270.856 L 237.563 269.063 L 233.781 256.857"); } 100% { d: path("M 226.496 270.856 L 233.975 267.195 L 233.781 256.857"); } }
+  /* END GEN */
+  .bark.go .ear .ink      { animation: earBackD 0.42s ease-out 2; }
+  .idle .ear .ink         { animation: twitchD 6.5s ease-in-out infinite; }
+  .playing .ear .ink      { animation: earPant88 0.8s ease-in-out infinite alternate; }
+  .pant.go .ear .ink      { animation: earPant85 0.34s ease-in-out 7 alternate; }
+  .listening .ear .ink    { animation: perkD 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
+  .sleep .ear .ink        { animation: relaxD 1.4s cubic-bezier(.4,0,.6,1.3) forwards; }
+  .sketch.go .ear .ink    { animation: draw 0.001s linear both, earFold 0.6s 0.7s linear both, backSide 0.6s 0.7s both; }
+  .sketch.go .nose .ink   { animation: draw 0.001s linear both, noseFold 0.45s 1.15s linear both, backSide 0.45s 1.15s both; }
+  .pop.go .ear .ink       { animation: earFoldP 0.45s 0.45s linear both, backSide 0.45s 0.45s both, earBackD 0.42s ease-out 2.07s 2; }
+  .pop.go .nose .ink      { animation: noseFold 0.45s 0.97s linear both, backSide 0.45s 0.97s both; }
+}
+
+/* ---------- Ear and nose, where paths can't be animated: the whole group is squeezed ---------- */
+@supports not (d: path("M 0 0")) {
+  @keyframes earBack  { 0% { --k: 1; } 18% { --k: 0.4; } 55% { --k: 0.92; } 100% { --k: 1; } }
+  @keyframes twitch   { 0%, 78%, 90%, 100% { --k: 1; } 81% { --k: 0.78; } 84% { --k: 0.96; } 87% { --k: 0.88; } }
+  @keyframes perk     { to { --k: 0.7; } }
+  @keyframes relax    { to { --k: 0.55; } }
+  .bark.go .ear       { animation: earBack 0.42s ease-out 2; }
+  .idle .ear          { animation: twitch 6.5s ease-in-out infinite; }
+  .playing .ear       { --in: 0.88; animation: pant 0.8s ease-in-out infinite alternate; }
+  .pant.go .ear       { --in: 0.85; animation: pant 0.34s ease-in-out 7 alternate; }
+  .listening .ear     { animation: perk 1.2s cubic-bezier(.3,1.4,.5,1) forwards; }
+  .sleep .ear         { animation: relax 1.4s cubic-bezier(.4,0,.6,1.3) forwards; }
+  /* The flat corners are drawn as separate square outlines (.earleaf, .noseleaf). When a fold
+     starts, the outline hands over to loose edges (.edge): each is a line moved to its start point,
+     turned, and cut to length with a dash, so line weight and round ends stay true. Over the first
+     half the square corner turns up to edge-on; over the second half the resting shape comes down
+     from the crease, its fill a squeezed copy with no stroke. At the end the edges hand over to the
+     real ear and nose. */
+  /* FB: made by icons/borky-keyframes.py */
+  @keyframes edgeEA { 0% { transform: translate(226.496px, 270.856px) rotate(-90.00deg); stroke-dasharray: 13.999 99; } 6.25% { transform: translate(226.496px, 270.856px) rotate(-89.53deg); stroke-dasharray: 13.935 99; } 12.5% { transform: translate(226.496px, 270.856px) rotate(-88.10deg); stroke-dasharray: 13.750 99; } 18.75% { transform: translate(226.496px, 270.856px) rotate(-85.71deg); stroke-dasharray: 13.469 99; } 25% { transform: translate(226.496px, 270.856px) rotate(-82.33deg); stroke-dasharray: 13.130 99; } 31.25% { transform: translate(226.496px, 270.856px) rotate(-78.12deg); stroke-dasharray: 12.813 99; } 37.5% { transform: translate(226.496px, 270.856px) rotate(-73.29deg); stroke-dasharray: 12.575 99; } 43.75% { transform: translate(226.496px, 270.856px) rotate(-68.01deg); stroke-dasharray: 12.440 99; } 50% { transform: translate(226.496px, 270.856px) rotate(-62.47deg); stroke-dasharray: 12.413 99; } 56.25% { transform: translate(226.496px, 270.856px) rotate(-47.89deg); stroke-dasharray: 6.909 99; } 62.5% { transform: translate(226.496px, 270.856px) rotate(-35.34deg); stroke-dasharray: 7.519 99; } 68.75% { transform: translate(226.496px, 270.856px) rotate(-25.80deg); stroke-dasharray: 8.355 99; } 75% { transform: translate(226.496px, 270.856px) rotate(-19.01deg); stroke-dasharray: 9.235 99; } 81.25% { transform: translate(226.496px, 270.856px) rotate(-14.38deg); stroke-dasharray: 10.038 99; } 87.5% { transform: translate(226.496px, 270.856px) rotate(-11.40deg); stroke-dasharray: 10.671 99; } 93.75% { transform: translate(226.496px, 270.856px) rotate(-9.74deg); stroke-dasharray: 11.073 99; } 100% { transform: translate(226.496px, 270.856px) rotate(-9.20deg); stroke-dasharray: 11.211 99; } }
+  @keyframes edgeEB { 0% { transform: translate(226.496px, 256.857px) rotate(8.25deg); stroke-dasharray: 7.361 99; } 6.25% { transform: translate(226.611px, 256.922px) rotate(7.87deg); stroke-dasharray: 7.238 99; } 12.5% { transform: translate(226.951px, 257.113px) rotate(6.68deg); stroke-dasharray: 6.876 99; } 18.75% { transform: translate(227.504px, 257.425px) rotate(4.45deg); stroke-dasharray: 6.296 99; } 25% { transform: translate(228.249px, 257.844px) rotate(0.72deg); stroke-dasharray: 5.533 99; } 31.25% { transform: translate(229.133px, 258.317px) rotate(-7.56deg); stroke-dasharray: 4.689 99; } 37.5% { transform: translate(230.111px, 258.811px) rotate(-21.31deg); stroke-dasharray: 3.939 99; } 43.75% { transform: translate(231.153px, 259.321px) rotate(-40.39deg); stroke-dasharray: 3.450 99; } 50% { transform: translate(232.234px, 259.848px) rotate(-62.47deg); stroke-dasharray: 3.347 99; } 56.25% { transform: translate(231.128px, 265.730px) rotate(-73.47deg); stroke-dasharray: 9.326 99; } 62.5% { transform: translate(232.629px, 266.506px) rotate(-83.24deg); stroke-dasharray: 9.777 99; } 68.75% { transform: translate(234.018px, 267.219px) rotate(-91.31deg); stroke-dasharray: 10.375 99; } 75% { transform: translate(235.227px, 267.847px) rotate(-97.50deg); stroke-dasharray: 11.085 99; } 81.25% { transform: translate(236.219px, 268.363px) rotate(-101.96deg); stroke-dasharray: 11.762 99; } 87.5% { transform: translate(236.956px, 268.747px) rotate(-104.95deg); stroke-dasharray: 12.306 99; } 93.75% { transform: translate(237.410px, 268.983px) rotate(-106.66deg); stroke-dasharray: 12.657 99; } 100% { transform: translate(237.563px, 269.063px) rotate(-107.22deg); stroke-dasharray: 12.778 99; } }
+  @keyframes edgeEC { 0% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 6.25% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 12.5% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 18.75% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 25% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 31.25% { transform: translate(233.781px, 257.700px) rotate(118.98deg); stroke-dasharray: 15.038 99; } 37.5% { transform: translate(233.781px, 257.380px) rotate(118.40deg); stroke-dasharray: 15.319 99; } 43.75% { transform: translate(233.781px, 257.085px) rotate(117.88deg); stroke-dasharray: 15.579 99; } 50% { transform: translate(233.781px, 256.880px) rotate(117.53deg); stroke-dasharray: 15.761 99; } 56.25% { transform: translate(233.781px, 256.789px) rotate(117.38deg); stroke-dasharray: 15.841 99; } 62.5% { transform: translate(233.781px, 256.797px) rotate(117.39deg); stroke-dasharray: 15.834 99; } 68.75% { transform: translate(233.781px, 256.846px) rotate(117.48deg); stroke-dasharray: 15.790 99; } 75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 81.25% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 87.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 93.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 100% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } }
+  @keyframes edgeEAP { 0% { transform: translate(226.496px, 270.856px) rotate(-90.00deg); stroke-dasharray: 13.999 99; } 6.25% { transform: translate(226.496px, 270.856px) rotate(-89.53deg); stroke-dasharray: 13.935 99; } 12.5% { transform: translate(226.496px, 270.856px) rotate(-88.10deg); stroke-dasharray: 13.750 99; } 18.75% { transform: translate(226.496px, 270.856px) rotate(-85.71deg); stroke-dasharray: 13.469 99; } 25% { transform: translate(226.496px, 270.856px) rotate(-82.33deg); stroke-dasharray: 13.130 99; } 31.25% { transform: translate(226.496px, 270.856px) rotate(-77.99deg); stroke-dasharray: 12.782 99; } 37.5% { transform: translate(226.496px, 270.856px) rotate(-72.89deg); stroke-dasharray: 12.500 99; } 43.75% { transform: translate(226.496px, 270.856px) rotate(-67.45deg); stroke-dasharray: 12.356 99; } 50% { transform: translate(226.496px, 270.856px) rotate(-61.90deg); stroke-dasharray: 12.349 99; } 56.25% { transform: translate(226.496px, 270.856px) rotate(-47.75deg); stroke-dasharray: 6.953 99; } 62.5% { transform: translate(226.496px, 270.856px) rotate(-35.34deg); stroke-dasharray: 7.525 99; } 68.75% { transform: translate(226.496px, 270.856px) rotate(-25.80deg); stroke-dasharray: 8.346 99; } 75% { transform: translate(226.496px, 270.856px) rotate(-19.01deg); stroke-dasharray: 9.231 99; } 81.25% { transform: translate(226.496px, 270.856px) rotate(-14.38deg); stroke-dasharray: 10.037 99; } 87.5% { transform: translate(226.496px, 270.856px) rotate(-11.40deg); stroke-dasharray: 10.671 99; } 93.75% { transform: translate(226.496px, 270.856px) rotate(-9.74deg); stroke-dasharray: 11.073 99; } 100% { transform: translate(226.496px, 270.856px) rotate(-9.20deg); stroke-dasharray: 11.211 99; } }
+  @keyframes edgeEBP { 0% { transform: translate(226.496px, 256.857px) rotate(8.25deg); stroke-dasharray: 7.361 99; } 6.25% { transform: translate(226.611px, 256.922px) rotate(7.87deg); stroke-dasharray: 7.238 99; } 12.5% { transform: translate(226.951px, 257.113px) rotate(6.68deg); stroke-dasharray: 6.876 99; } 18.75% { transform: translate(227.504px, 257.425px) rotate(4.45deg); stroke-dasharray: 6.296 99; } 25% { transform: translate(228.249px, 257.844px) rotate(0.72deg); stroke-dasharray: 5.533 99; } 31.25% { transform: translate(229.155px, 258.354px) rotate(-5.44deg); stroke-dasharray: 4.647 99; } 37.5% { transform: translate(230.173px, 258.909px) rotate(-17.07deg); stroke-dasharray: 3.774 99; } 43.75% { transform: translate(231.235px, 259.445px) rotate(-37.19deg); stroke-dasharray: 3.196 99; } 50% { transform: translate(232.312px, 259.962px) rotate(-61.90deg); stroke-dasharray: 3.119 99; } 56.25% { transform: translate(231.171px, 265.709px) rotate(-73.37deg); stroke-dasharray: 9.122 99; } 62.5% { transform: translate(232.634px, 266.504px) rotate(-83.24deg); stroke-dasharray: 9.747 99; } 68.75% { transform: translate(234.009px, 267.223px) rotate(-91.25deg); stroke-dasharray: 10.443 99; } 75% { transform: translate(235.224px, 267.849px) rotate(-97.45deg); stroke-dasharray: 11.128 99; } 81.25% { transform: translate(236.219px, 268.363px) rotate(-101.96deg); stroke-dasharray: 11.763 99; } 87.5% { transform: translate(236.956px, 268.747px) rotate(-104.95deg); stroke-dasharray: 12.306 99; } 93.75% { transform: translate(237.410px, 268.983px) rotate(-106.66deg); stroke-dasharray: 12.657 99; } 100% { transform: translate(237.563px, 269.063px) rotate(-107.22deg); stroke-dasharray: 12.778 99; } }
+  @keyframes edgeECP { 0% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 6.25% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 12.5% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 18.75% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 25% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 31.25% { transform: translate(233.781px, 257.913px) rotate(119.37deg); stroke-dasharray: 14.852 99; } 37.5% { transform: translate(233.781px, 257.801px) rotate(119.16deg); stroke-dasharray: 14.950 99; } 43.75% { transform: translate(233.781px, 257.513px) rotate(118.63deg); stroke-dasharray: 15.202 99; } 50% { transform: translate(233.781px, 257.211px) rotate(118.10deg); stroke-dasharray: 15.468 99; } 56.25% { transform: translate(233.781px, 256.969px) rotate(117.68deg); stroke-dasharray: 15.682 99; } 62.5% { transform: translate(233.781px, 256.825px) rotate(117.44deg); stroke-dasharray: 15.810 99; } 68.75% { transform: translate(233.781px, 256.783px) rotate(117.37deg); stroke-dasharray: 15.847 99; } 75% { transform: translate(233.781px, 256.814px) rotate(117.42deg); stroke-dasharray: 15.819 99; } 81.25% { transform: translate(233.781px, 256.856px) rotate(117.49deg); stroke-dasharray: 15.782 99; } 87.5% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 93.75% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } 100% { transform: translate(233.781px, 256.857px) rotate(117.49deg); stroke-dasharray: 15.781 99; } }
+  @keyframes edgeNA { 0% { transform: translate(258.385px, 261.298px) rotate(0.00deg); stroke-dasharray: 1.215 99; } 6.25% { transform: translate(258.385px, 261.298px) rotate(-0.21deg); stroke-dasharray: 1.190 99; } 12.5% { transform: translate(258.385px, 261.298px) rotate(-0.88deg); stroke-dasharray: 1.114 99; } 18.75% { transform: translate(258.385px, 261.298px) rotate(-2.20deg); stroke-dasharray: 0.991 99; } 25% { transform: translate(258.385px, 261.298px) rotate(-4.59deg); stroke-dasharray: 0.827 99; } 31.25% { transform: translate(258.385px, 261.298px) rotate(-9.17deg); stroke-dasharray: 0.630 99; } 37.5% { transform: translate(258.385px, 261.298px) rotate(-19.63deg); stroke-dasharray: 0.415 99; } 43.75% { transform: translate(258.385px, 261.298px) rotate(-52.35deg); stroke-dasharray: 0.230 99; } 49.99% { transform: translate(258.385px, 261.298px) rotate(-118.04deg); stroke-dasharray: 0.256 99; } 50% { transform: translate(258.211px, 261.390px) rotate(-260.40deg); stroke-dasharray: 3.447 99; } 56.25% { transform: translate(258.211px, 261.390px) rotate(-253.08deg); stroke-dasharray: 3.476 99; } 62.5% { transform: translate(258.211px, 261.390px) rotate(-246.26deg); stroke-dasharray: 3.555 99; } 68.75% { transform: translate(258.211px, 261.390px) rotate(-240.31deg); stroke-dasharray: 3.671 99; } 75% { transform: translate(258.211px, 261.390px) rotate(-235.44deg); stroke-dasharray: 3.802 99; } 81.25% { transform: translate(258.211px, 261.390px) rotate(-231.71deg); stroke-dasharray: 3.930 99; } 87.5% { transform: translate(258.211px, 261.390px) rotate(-229.10deg); stroke-dasharray: 4.035 99; } 93.75% { transform: translate(258.211px, 261.390px) rotate(-227.55deg); stroke-dasharray: 4.103 99; } 100% { transform: translate(258.211px, 261.390px) rotate(-227.05deg); stroke-dasharray: 4.127 99; } }
+  @keyframes edgeNB { 0% { transform: translate(259.600px, 261.298px) rotate(90.00deg); stroke-dasharray: 8.592 99; } 6.25% { transform: translate(259.574px, 261.293px) rotate(90.18deg); stroke-dasharray: 8.587 99; } 12.5% { transform: translate(259.498px, 261.281px) rotate(90.72deg); stroke-dasharray: 8.574 99; } 18.75% { transform: translate(259.375px, 261.260px) rotate(91.59deg); stroke-dasharray: 8.555 99; } 25% { transform: translate(259.209px, 261.232px) rotate(92.78deg); stroke-dasharray: 8.532 99; } 31.25% { transform: translate(259.006px, 261.197px) rotate(94.23deg); stroke-dasharray: 8.509 99; } 37.5% { transform: translate(258.776px, 261.158px) rotate(95.90deg); stroke-dasharray: 8.489 99; } 43.75% { transform: translate(258.525px, 261.116px) rotate(97.71deg); stroke-dasharray: 8.476 99; } 49.99% { transform: translate(258.264px, 261.072px) rotate(99.60deg); stroke-dasharray: 8.472 99; } 50% { transform: translate(257.636px, 264.789px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 56.25% { transform: translate(257.199px, 264.715px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 62.5% { transform: translate(256.780px, 264.644px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 68.75% { transform: translate(256.393px, 264.579px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 75% { transform: translate(256.054px, 264.521px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 81.25% { transform: translate(255.775px, 264.474px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 87.5% { transform: translate(255.569px, 264.439px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 93.75% { transform: translate(255.441px, 264.418px) rotate(99.60deg); stroke-dasharray: 0.000 99; } 100% { transform: translate(255.398px, 264.411px) rotate(99.60deg); stroke-dasharray: 0.000 99; } }
+  @keyframes edgeNC { 0% { transform: translate(259.600px, 269.890px) rotate(180.00deg); stroke-dasharray: 3.725 99; } 6.25% { transform: translate(259.547px, 269.881px) rotate(179.86deg); stroke-dasharray: 3.672 99; } 12.5% { transform: translate(259.391px, 269.854px) rotate(179.42deg); stroke-dasharray: 3.516 99; } 18.75% { transform: translate(259.137px, 269.811px) rotate(178.62deg); stroke-dasharray: 3.262 99; } 25% { transform: translate(258.795px, 269.754px) rotate(177.33deg); stroke-dasharray: 2.923 99; } 31.25% { transform: translate(258.379px, 269.683px) rotate(175.28deg); stroke-dasharray: 2.512 99; } 37.5% { transform: translate(257.903px, 269.603px) rotate(171.95deg); stroke-dasharray: 2.048 99; } 43.75% { transform: translate(257.388px, 269.516px) rotate(166.11deg); stroke-dasharray: 1.558 99; } 49.99% { transform: translate(256.852px, 269.425px) rotate(154.55deg); stroke-dasharray: 1.081 99; } 50% { transform: translate(257.636px, 264.789px) rotate(99.60deg); stroke-dasharray: 1.746 99; } 56.25% { transform: translate(257.199px, 264.715px) rotate(85.37deg); stroke-dasharray: 1.801 99; } 62.5% { transform: translate(256.780px, 264.644px) rotate(73.16deg); stroke-dasharray: 1.950 99; } 68.75% { transform: translate(256.393px, 264.579px) rotate(63.77deg); stroke-dasharray: 2.154 99; } 75% { transform: translate(256.054px, 264.521px) rotate(57.02deg); stroke-dasharray: 2.371 99; } 81.25% { transform: translate(255.775px, 264.474px) rotate(52.38deg); stroke-dasharray: 2.571 99; } 87.5% { transform: translate(255.569px, 264.439px) rotate(49.39deg); stroke-dasharray: 2.728 99; } 93.75% { transform: translate(255.441px, 264.418px) rotate(47.71deg); stroke-dasharray: 2.829 99; } 100% { transform: translate(255.398px, 264.411px) rotate(47.18deg); stroke-dasharray: 2.863 99; } }
+  @keyframes edgeND { 0% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 6.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 12.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 18.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 31.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 37.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 43.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 50% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 56.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 62.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 68.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 81.25% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 87.5% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 93.75% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } 100% { transform: translate(258.211px, 261.390px) rotate(99.60deg); stroke-dasharray: 5.193 99; } }
+  /* END FB */
+  @keyframes visAll    { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes visFirst  { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @keyframes visSecond { 0%, 49.9% { opacity: 0; } 50%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes leafGone  { from, to { opacity: 0; } }
+  @keyframes openOut   { 0%, 50% { --k: 0; } 75% { --k: 0.707; } 100% { --k: 1; } }
+  @keyframes inkIn     { 0%, 49.9% { stroke-opacity: 0; fill-opacity: 0; } 50%, 99.9% { stroke-opacity: 0; fill-opacity: 1; } 100% { stroke-opacity: 1; fill-opacity: 1; } }
+  @keyframes creaseEnd { 0%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
+  .flat .earleaf, .flat .noseleaf { display: inline; }
+  .flat .edge { display: inline; opacity: 0; transform: translate(228px, 265px); }   /* parked inside the head, so the head's and the dog's pivots don't move */
+  .flat .ear, .flat .nose { --k: 0; }
+  .flat .ear > .ink, .flat .nose > .ink { stroke-opacity: 0; stroke-dasharray: none; }
+  .sketch.go .earleaf .ink  { animation: draw 0.001s linear both; }
+  .sketch.go .noseleaf .ink { animation: draw 0.001s linear both; }
+  .sketch.go .eA { animation: edgeEA 0.6s 0.7s linear forwards, visAll 0.6s 0.7s forwards; }
+  .sketch.go .eB { animation: edgeEB 0.6s 0.7s linear forwards, visAll 0.6s 0.7s forwards; }
+  .sketch.go .eC { animation: edgeEC 0.6s 0.7s linear forwards, visSecond 0.6s 0.7s forwards; }
+  .sketch.go .nA { animation: edgeNA 0.45s 1.15s linear forwards, visAll 0.45s 1.15s forwards; }
+  .sketch.go .nB { animation: edgeNB 0.45s 1.15s linear forwards, visFirst 0.45s 1.15s forwards; }
+  .sketch.go .nC { animation: edgeNC 0.45s 1.15s linear forwards, visAll 0.45s 1.15s forwards; }
+  .sketch.go .nD { animation: edgeND 0.45s 1.15s linear forwards, visSecond 0.45s 1.15s forwards; }
+  .sketch.go .earleaf  { animation: leafGone 0.001s 0.7s forwards; }
+  .sketch.go .noseleaf { animation: leafGone 0.001s 1.15s forwards; }
+  .sketch.go .ear  { animation: openOut 0.6s 0.7s linear both; }
+  .sketch.go .nose { animation: openOut 0.45s 1.15s linear both; }
+  .sketch.go .ear > .ink  { animation: inkIn 0.6s 0.7s both; }
+  .sketch.go .nose > .ink { animation: inkIn 0.45s 1.15s both; }
+  .sketch.go .ear .crease  { animation: creaseEnd 0.6s 0.7s both; }
+  .sketch.go .nose .crease { animation: creaseEnd 0.45s 1.15s both; }
+  .pop.go .eA { animation: edgeEAP 0.45s 0.45s linear forwards, visAll 0.45s 0.45s forwards; }
+  .pop.go .eB { animation: edgeEBP 0.45s 0.45s linear forwards, visAll 0.45s 0.45s forwards; }
+  .pop.go .eC { animation: edgeECP 0.45s 0.45s linear forwards, visSecond 0.45s 0.45s forwards; }
+  .pop.go .nA { animation: edgeNA 0.45s 0.97s linear forwards, visAll 0.45s 0.97s forwards; }
+  .pop.go .nB { animation: edgeNB 0.45s 0.97s linear forwards, visFirst 0.45s 0.97s forwards; }
+  .pop.go .nC { animation: edgeNC 0.45s 0.97s linear forwards, visAll 0.45s 0.97s forwards; }
+  .pop.go .nD { animation: edgeND 0.45s 0.97s linear forwards, visSecond 0.45s 0.97s forwards; }
+  .pop.go .earleaf  { animation: leafGone 0.001s 0.45s forwards; }
+  .pop.go .noseleaf { animation: leafGone 0.001s 0.97s forwards; }
+  .pop.go .ear  { animation: openOut 0.45s 0.45s linear both, earBack 0.42s ease-out 2.07s 2; }
+  .pop.go .nose { animation: openOut 0.45s 0.97s linear both; }
+  .pop.go .ear > .ink  { animation: inkIn 0.45s 0.45s both; }
+  .pop.go .nose > .ink { animation: inkIn 0.45s 0.97s both; }
+  .pop.go .ear .crease  { animation: creaseEnd 0.45s 0.45s both; }
+  .pop.go .nose .crease { animation: creaseEnd 0.45s 0.97s both; }
+}
