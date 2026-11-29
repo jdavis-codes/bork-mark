@@ -20,7 +20,7 @@ function drive() {
     const req = route.request(), url = new URL(req.url()), method = req.method(), q = url.searchParams;
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (url.hostname === 'accounts.google.com') {   // Google's sign-in: hands over a token at once
-      return route.fulfill({ contentType: 'text/javascript', body: 'window.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "tok", expires_in: 3600 }), 20) }) } } };' });
+      return route.fulfill({ contentType: 'text/javascript', body: 'window.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "tok", expires_in: window.signInLasts || 3600 }), 20) }) } } };' });
     }
     const signedIn = req.headers().authorization === 'Bearer tok';
     let m;
@@ -102,16 +102,26 @@ function drive() {
   check('searching bookmarks looks in notes and the others’ bookmarks', await page.$$eval('#marks .mark', (l) => l.length === 1 && l[0].classList.contains('theirs')));
   await page.click('#marksSearchCancel'); await page.click('#marksClose'); await page.waitForTimeout(300);
 
-  // Publishing one's own.
+  // Sending one's own: not signed in yet, so the Bookmarks heading has a button to tap.
+  await page.click('#marksBtn'); await page.waitForSelector('#marksSync:not([hidden])');
+  check('with bookmarks not yet sent, the heading offers to send them', await page.$eval('#marksSync', (n) => !n.classList.contains('going') && /tap to send/.test(n.getAttribute('aria-label'))));
+  await page.waitForTimeout(500); await page.screenshot({ path: OUT + '/shared-sync.png' });
+  await page.click('#marksSync'); await page.waitForSelector('#marksSync', { state: 'hidden' });
+  await page.click('#marksClose'); await page.waitForTimeout(300);
   await page.click('#infoBtn'); await page.waitForTimeout(400);
   const box = await page.evaluate(() => ({ shown: !document.getElementById('shareBox').hidden, text: document.getElementById('shareText').textContent, go: document.getElementById('shareGo').hidden, push: !document.getElementById('sharePush').hidden }));
-  check('About this book says whose bookmarks are here', box.shown && box.go && box.push && /1 bookmark from Ana/.test(box.text) && /yours not published/.test(box.text), JSON.stringify(box));
+  check('About this book says whose bookmarks are here', box.shown && box.go && box.push && /1 bookmark from Ana/.test(box.text) && /yours published/.test(box.text), JSON.stringify(box));
   await page.$eval('#shareBox', (n) => n.scrollIntoView({ block: 'end' })); await page.screenshot({ path: OUT + '/shared-info.png' });
-  await page.click('#sharePush'); await page.waitForFunction(() => /yours published/.test(document.getElementById('shareText').textContent));
   const mine = d.inFolder(folder.id).find((f) => /^Jo-[0-9a-f]{4}\.bork\.md$/.test(f.name));
   check('one’s bookmarks are published as a file of one’s own', !!mine && (BYTES ? /by: "Jo"/.test(mine.body.toString()) && /My own thought/.test(mine.body.toString()) && /heard words/.test(mine.body.toString()) : mine.sent > 400), d.inFolder(folder.id).map((f) => f.name).join(', '));
   await page.click('#sharePush'); await page.waitForTimeout(800);
   check('publishing again writes the same file', d.inFolder(folder.id).filter((f) => /\.bork\.md$/.test(f.name)).length === 2);
+  // Signed in, a change goes up by itself a moment later.
+  const before = d.inFolder(folder.id).find((f) => /^Jo-/.test(f.name)).modifiedTime;
+  await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Changed my mind'; save(true); });
+  await page.waitForTimeout(4500);
+  const sent = d.inFolder(folder.id).find((f) => /^Jo-/.test(f.name));
+  check('a change is sent by itself while signed in', sent.modifiedTime !== before && (!BYTES || /Changed my mind/.test(sent.body.toString())) && await page.$eval('#marksSync', (n) => n.hidden) && d.inFolder(folder.id).filter((f) => /\.bork\.md$/.test(f.name)).length === 2);
   check('one’s own file is not listed as another reader’s', await page.evaluate(async () => { const { cur } = await import('./js/player.js'); return cur.shared.length === 1 && cur.shared[0].who === 'Ana'; }));
   await page.click('#infoClose'); await page.waitForTimeout(300);
   // Opening the same link again goes to the book that is here.
@@ -133,6 +143,7 @@ function drive() {
   const one = await open();
   await d.attach(one.ctx);
   await addBook(one.page, 'book.m4b', 'book.epub'); await one.page.waitForTimeout(1200);
+  await one.page.evaluate(() => { window.signInLasts = 70; });   // this sign-in is over ten seconds after it is given
   await one.page.click('#markBtn'); await one.page.waitForTimeout(200);
   await one.page.evaluate(async () => { const { state } = await import('./js/state.js'); Object.assign(state.books[0].marks[0], { status: 'transcribed', transcript: 'what the sharer heard', note: 'Start here' }); });
   await one.page.click('#infoBtn'); await one.page.waitForTimeout(400);
@@ -142,6 +153,16 @@ function drive() {
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
   const audio = d.inFolder(made.folder).find((f) => f.name === 'book.m4b');
   check('the audio arrives whole', BYTES ? audio.body.equals(fs.readFileSync(FIX + '/book.m4b')) : audio.sent === fs.statSync(FIX + '/book.m4b').size, 'sent ' + audio.sent);
+  // The sign-in has lapsed: a change waits, and the heading says to tap.
+  await one.page.waitForTimeout(10500);
+  const waited = d.inFolder(made.folder).find((f) => /\.bork\.md$/.test(f.name)).modifiedTime;
+  await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Start here, then'; save(true); });
+  await one.page.waitForTimeout(4000);
+  await one.page.click('#infoClose'); await one.page.waitForTimeout(300); await one.page.click('#marksBtn'); await one.page.waitForTimeout(300);
+  check('once the sign-in has lapsed a change waits, and the heading offers to send it', d.inFolder(made.folder).find((f) => /\.bork\.md$/.test(f.name)).modifiedTime === waited && await one.page.$eval('#marksSync', (n) => !n.hidden && !n.classList.contains('going')));
+  await one.page.click('#marksSync'); await one.page.waitForSelector('#marksSync', { state: 'hidden' });
+  check('a tap signs in again and sends it', d.inFolder(made.folder).find((f) => /\.bork\.md$/.test(f.name)).modifiedTime !== waited);
+  await one.page.click('#marksClose'); await one.page.waitForTimeout(300);
   const figures = await one.page.textContent('#figsLabel');
   done(one.page); await one.browser.close();
 
@@ -159,7 +180,7 @@ function drive() {
     await two.page.click('#searchClose'); await two.page.waitForTimeout(300);
     await two.page.click('#marksBtn'); await two.page.waitForTimeout(400);
     const theirs = await two.page.$$eval('#marks .mark.theirs', (l) => l.map((n) => n.innerText.replace(/\s+/g, ' ')));
-    check('and sees the sharer’s bookmark and note', theirs.length === 1 && /Jo/.test(theirs[0]) && /what the sharer heard/.test(theirs[0]) && /Start here/.test(theirs[0]), JSON.stringify(theirs));
+    check('and sees the sharer’s bookmark and note', theirs.length === 1 && /Jo/.test(theirs[0]) && /what the sharer heard/.test(theirs[0]) && /Start here, then/.test(theirs[0]), JSON.stringify(theirs));
     await two.page.click('#marksClose'); await two.page.click('#backBtn'); await two.page.waitForTimeout(600);
   } else {
     console.log('  skip adding a book from a folder the app made (see BYTES)');
