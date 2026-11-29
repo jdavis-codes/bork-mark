@@ -21,7 +21,7 @@ import { cur } from './player.js';
 import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
-import { $, setAttr, toast } from './ui/dom.js';
+import { $, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
@@ -195,7 +195,8 @@ export async function publishMarks(b) {
 // ---------- keeping one's own in step ----------
 // In a shared book every change to one's bookmarks goes up a moment later, for as long as the
 // Google sign-in lasts (about an hour; see drive.js). Once it has lapsed, the Bookmarks sheet's
-// heading shows a button that signs in again and sends what has changed: only a tap can do that.
+// heading shows a pill, “Not synced”, that signs in again and sends what has changed: only a tap
+// can do that.
 const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
 const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
@@ -217,6 +218,7 @@ function renderSync() {
   if (!show) return;
   const live = syncing || !!working || (drive.signedIn() && stamp(b) !== refused);   // on its way: nothing to tap
   $('marksSync').classList.toggle('going', live);
+  setText($('marksSyncText'), live ? 'Syncing…' : 'Not synced');
   setAttr($('marksSync'), 'aria-label', live ? 'Sending your bookmarks to the shared folder' : 'Your bookmarks have changed: tap to send them to the shared folder');
 }
 async function sync() {
