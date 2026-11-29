@@ -50,15 +50,5 @@ const { open, addBook, check, done, OUT } = require('./lib');
   check('Bookmark note: sheet and field above the keyboard', r.ok, 'sheet ' + r.sheet + ', visible ' + r.seen);
   await page.screenshot({ path: OUT + '/keyboard-note.png' });
   await keyboard(false); await page.click('#marks .noteedit button:not(.primary)'); await page.click('#marksClose'); await page.waitForTimeout(350);
-  // The link to a shared book, at the foot of Add a book.
-  await page.click('#backBtn'); await page.waitForTimeout(600);
-  await page.click('#addBtn'); await page.waitForTimeout(400);
-  await page.focus('#addLink');
-  await keyboard(true);
-  r = await fits('#addDlg', '#addLink');
-  check('Add a book (shared link): sheet and field above the keyboard', r.ok, 'sheet ' + r.sheet + ', visible ' + r.seen);
-  await page.screenshot({ path: OUT + '/keyboard-addDlg.png' });
-  await keyboard(false); await page.waitForTimeout(150);
-  await page.click('#addCancel'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();

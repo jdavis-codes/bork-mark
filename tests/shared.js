@@ -27,8 +27,8 @@ function drive() {
     let m;
     if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader' } });
     if (url.pathname === '/drive/v3/files' && method === 'GET') {
-      const parent = /'([^']+)' in parents/.exec(q.get('q'))[1], named = /name = '([^']+)'/.exec(q.get('q'));
-      return json(route, { files: [...files.values()].filter((f) => f.parent === parent && !binned(f) && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime })) });
+      const parents = [...q.get('q').matchAll(/'([^']+)' in parents/g)].map((x) => x[1]), named = /name = '([^']+)'/.exec(q.get('q'));
+      return json(route, { files: [...files.values()].filter((f) => parents.includes(f.parent) && !binned(f) && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime, parents: [f.parent] })) });
     }
     if (url.pathname === '/drive/v3/files' && method === 'POST') {
       if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401);
@@ -39,7 +39,7 @@ function drive() {
     if ((m = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname))) {
       const f = files.get(m[1]);
       if (!f) return json(route, { error: { message: 'File not found' } }, 404);
-      if (method === 'PATCH') { if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401); Object.assign(f, JSON.parse(req.postData())); return json(route, { id: f.id }); }
+      if (method === 'PATCH') { if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401); Object.assign(f, JSON.parse(req.postData())); if (q.get('addParents')) f.parent = q.get('addParents'); return json(route, { id: f.id }); }
       if (q.get('alt') !== 'media') return json(route, { id: f.id, name: f.name, mimeType: f.mimeType, trashed: binned(f) });
       if (q.get('alt') !== 'media') return json(route, { id: f.id, name: f.name, mimeType: f.mimeType });
       const from = Number((/bytes=(\d+)-/.exec(req.headers().range || '') || [0, 0])[1]);
@@ -66,7 +66,9 @@ function drive() {
     }
     return json(route, { error: { message: 'not answered by the test: ' + method + ' ' + url.pathname } }, 500);
   }
-  return { files, seen, refuses, put, inFolder: (parent) => [...files.values()].filter((f) => f.parent === parent), attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com/, answer) };
+  return { files, seen, refuses, put, inFolder: (parent) => { const out = [], walk = (p) => { for (const f of files.values()) if (f.parent === p) { if (/folder$/.test(f.mimeType)) walk(f.id); else out.push(f); } }; walk(parent); return out; },   // its files, and those in folders inside it
+    layout: (parent) => { const at = {}, walk = (p) => { for (const f of files.values()) if (f.parent === p && !binned(f)) { if (/folder$/.test(f.mimeType)) walk(f.id); else at[f.name.replace(/^Jo-[0-9a-f]{4}/, 'Jo').replace(/^(figure-\d+)\.\w+$/, '$1')] = files.get(p).name; } }; walk(parent); return at; },   // which folder each file is in
+    attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com/, answer) };
 }
 
 (async () => {
@@ -80,8 +82,9 @@ function drive() {
 
   const { browser, ctx, page } = await open();
   await d.attach(ctx);
-  await page.goto(BASE + '#drive=' + folder.id);
+  await page.goto(BASE + 'shared.html#drive=' + folder.id);   // the link as it is sent: a page for the preview, which passes it on to the app
   await page.waitForSelector('#introDlg[open]');
+  check('the link’s own page hands over to the app', page.url() === BASE);
   const guide = await page.evaluate(() => ({ note: !document.getElementById('introShared').hidden && document.getElementById('introShared').textContent, add: document.getElementById('addDlg').open }));
   check('someone new arriving by a link gets the guide, with a note that a book was shared', /shared a book with you/.test(guide.note) && !guide.add, JSON.stringify(guide));
   await page.waitForSelector('dialog.welcome', { state: 'detached' }); await page.screenshot({ path: OUT + '/shared-guide.png' });
@@ -143,6 +146,7 @@ function drive() {
   await page.click('#marksClose'); await page.waitForTimeout(300);
   await page.click('#shareBtn'); await page.waitForTimeout(400);
   const box = await page.evaluate(() => ({ shown: !document.getElementById('shareBtn').hidden && document.getElementById('shareDlg').open && document.getElementById('shareBtn').classList.contains('on'), text: document.getElementById('shareText').textContent, go: document.getElementById('shareGo').hidden, push: !document.getElementById('sharePush').hidden }));
+  check('the link to send is to the page with the shared-book preview', await page.evaluate(async () => (await import('./js/drive.js')).linkTo('abc')) === BASE + 'shared.html#drive=abc');
   check('the Sharing sheet says whose bookmarks are here', box.shown && box.go && box.push && /1 bookmark from Ana/.test(box.text) && /yours published/.test(box.text), JSON.stringify(box));
   await page.screenshot({ path: OUT + '/shared-info.png' });
   const mine = d.inFolder(folder.id).find((f) => /^Jo-[0-9a-f]{4}\.bork\.md$/.test(f.name));
@@ -162,7 +166,7 @@ function drive() {
   await page.click('#shareClose'); await page.waitForTimeout(300);
   // Opening the same link again goes to the book that is here.
   await page.goto(BASE + '#drive=' + folder.id); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(600);
-  check('the link of a book already here opens it', (await saved(page)).books.length === 1 && !(await page.$eval('#addDlg', (n) => n.open)));
+  check('the link of a book already here opens it', (await saved(page)).books.length === 1 && !(await page.$eval('#gotDlg', (n) => n.open)));
   // The others' bookmarks are kept for when there is no connection.
   await ctx.setOffline(true);
   const kept = await page.evaluate(async () => {
@@ -187,9 +191,9 @@ function drive() {
   // The link again: the book that is here is connected, not downloaded a second time.
   d.refuses.add(folder.id);   // from here on the folder takes no new files from this reader (see below)
   await page.click('#backBtn'); await page.waitForTimeout(600);
-  await page.click('#addBtn'); await page.fill('#addLink', 'https://drive.google.com/drive/folders/' + folder.id);
-  await page.waitForFunction(() => /Fox Book/.test(document.getElementById('addStatus').textContent));
-  await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
+  await page.evaluate((id) => { location.hash = 'drive=' + id; }, folder.id);   // a link followed with the app open: no reload
+  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book' && !document.getElementById('gotGo').disabled);
+  await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
   b = (await saved(page)).books;
   await page.click('#marksBtn'); await page.waitForTimeout(400);
   check('the link of a book one left connects it again', b.length === 1 && b[0].drive && b[0].drive.folder === folder.id && b[0].marks.length === 1 && (await page.$$('#marks .mark.theirs')).length === 1, JSON.stringify({ books: b.length, drive: b[0].drive }));
@@ -210,7 +214,7 @@ function drive() {
   const one = await open();
   await d.attach(one.ctx);
   await addBook(one.page, 'book.m4b', 'book.epub'); await one.page.waitForTimeout(1200);
-  await one.page.evaluate(() => { window.signInLasts = 75; });   // this sign-in is over fifteen seconds after it is given
+  await one.page.evaluate(() => { window.signInLasts = 90; });   // this sign-in is over thirty seconds after it is given
   await one.page.click('#markBtn'); await one.page.waitForTimeout(200);
   await one.page.evaluate(async () => {
     const { state } = await import('./js/state.js'), b = state.books[0];
@@ -231,10 +235,13 @@ function drive() {
   // Another device, which remembers nothing: the folder is found by its name and used again.
   const again = await one.page.evaluate(async () => { const { settings } = await import('./js/state.js'), drive = await import('./js/drive.js'); const had = settings.driveHome; return { had, found: await drive.findFolder('Bork Mark'), there: await drive.exists(had), gone: await drive.exists('nosuchfolder1234567890') }; });
   check('the “Bork Mark” folder is found again by name, and a deleted one is known to be gone', again.found === home.id && again.had === home.id && again.there && !again.gone, JSON.stringify(again));
+  const tidyNow = (lay) => lay['book.m4b'] === made.name && lay['book-text.txt'] === made.name && lay['Jo.bork.md'] === 'Notes' && lay['figure-0'] === 'Figures'
+    && lay['Jo.bork.json'] === 'Bork Mark data' && lay['bork.json'] === 'Bork Mark data' && lay['book-text.json'] === 'Bork Mark data';
+  check('the folder is laid out for people: the book at the top, then Notes, Figures and the app’s own files in folders', tidyNow(d.layout(made.folder)) && d.inFolder(made.folder).some((f) => /^figure-0\.(png|jpg|gif|svg|webp)$/.test(f.name)), JSON.stringify(d.layout(made.folder)));
   const audio = d.inFolder(made.folder).find((f) => f.name === 'book.m4b');
   check('the audio arrives whole', BYTES ? audio.body.equals(fs.readFileSync(FIX + '/book.m4b')) : audio.sent === fs.statSync(FIX + '/book.m4b').size, 'sent ' + audio.sent);
   // The sign-in has lapsed: a change waits, and the heading says to tap.
-  await one.page.waitForTimeout(15500);
+  await one.page.waitForTimeout(30500);
   const waited = d.inFolder(made.folder).find((f) => /\.bork\.json$/.test(f.name)).modifiedTime;
   await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Start here, then'; save(true); });
   await one.page.waitForTimeout(4000);
@@ -249,6 +256,12 @@ function drive() {
   await one.page.waitForTimeout(4500);
   const json = d.inFolder(made.folder).filter((f) => f.name === 'bork.json');
   check('the sharer’s chapter names are kept up to date in the folder', json.length === 1 && json[0].modifiedTime !== wrote && (!BYTES || JSON.parse(json[0].body.toString()).chapters[0].title === 'The Real Opening'));
+  // A folder from before it had folders inside: everything at the top. The sharer's copy puts it in order.
+  for (const f of d.inFolder(made.folder)) f.parent = made.folder;
+  for (const f of [...d.files.values()]) if (f.parent === made.folder && /folder$/.test(f.mimeType)) d.files.delete(f.id);
+  await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'), at = state.books[0].drive; at.layout = undefined; at.dirs = undefined; save(true); });
+  await one.page.waitForTimeout(6000);
+  check('an older folder, laid out flat, is put in order by the sharer’s copy', tidyNow(d.layout(made.folder)) && (await saved(one.page)).books[0].drive.layout === 2, JSON.stringify(d.layout(made.folder)));
   const figures = await one.page.textContent('#figsLabel');
 
   const two = await open();
@@ -296,11 +309,25 @@ function drive() {
     console.log('  skip adding a book from a folder the app made (see BYTES)');
     await two.page.goto(BASE); await two.page.click('#introSkip'); await two.page.waitForTimeout(400);
   }
-  // A wrong link says so.
-  await two.page.click('#addBtn'); await two.page.fill('#addLink', 'https://drive.google.com/drive/folders/nosuchfolder1234567890'); await two.page.waitForFunction(() => document.getElementById('addStatus').className === 'warn');
-  check('a folder that isn’t shared says so', /Anyone with the link/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addGo', (n) => !n.disabled));
-  await two.page.fill('#addLink', 'hello'); await two.page.waitForTimeout(100);
-  check('text that isn’t a link says so, and can’t be added', /isn’t a link/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addGo', (n) => n.disabled));
+  // A wrong link says so, in the sheet a link opens.
+  await two.page.evaluate(() => { location.hash = 'drive=nosuchfolder1234567890'; });
+  await two.page.waitForFunction(() => document.getElementById('gotStatus').className === 'warn');
+  check('a folder that isn’t shared says so, and can’t be added', /Anyone with the link/.test(await two.page.textContent('#gotStatus')) && await two.page.$eval('#gotGo', (n) => n.disabled) && await two.page.$eval('#gotDlg', (n) => n.open));
+  await two.page.click('#gotClose'); await two.page.waitForTimeout(350);
+  // Add a book has no field for a link: a button takes one that was copied.
+  await two.page.click('#addBtn'); await two.page.waitForTimeout(400);
+  check('Add a book has a button for a copied link, and no field', await two.page.evaluate(() => !document.getElementById('addLink') && !document.getElementById('addPaste').hidden && document.getElementById('addGo').disabled));
+  if (ENGINE === 'chromium') {   // only Chromium lets a test put something on the clipboard
+    await two.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await two.page.evaluate(() => navigator.clipboard.writeText('supercalifragilisticexpialidocious'));
+    await two.page.click('#addPaste'); await two.page.waitForTimeout(300);
+    check('with no link copied, it says to copy one', /Copy the link/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addDlg', (n) => n.open));
+    await two.page.evaluate((id) => navigator.clipboard.writeText('Here it is https://drive.google.com/drive/folders/' + id + '?usp=sharing'), folder.id);
+    await two.page.click('#addPaste');
+    await two.page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book');
+    check('with a link copied, the book’s own sheet opens', await two.page.evaluate(() => document.getElementById('gotDlg').open && !document.getElementById('addDlg').open));
+    await two.page.click('#gotClose'); await two.page.waitForTimeout(350);
+  } else { await two.page.click('#addCancel'); await two.page.waitForTimeout(350); }
   done(two.page); await two.browser.close();
 
   // The sharer stops sharing: the book's folder goes to the bin, and the book can be shared afresh.

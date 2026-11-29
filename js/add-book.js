@@ -1,5 +1,5 @@
 // The Add a book sheet: copies the audio, and the book text, page scan and extras if given, onto the device.
-// The files are picked here, or fetched from a shared folder whose link is pasted in (shared.js).
+// The files are picked here, or fetched from a shared folder (shared.js) whose link was opened or copied.
 
 import { openAudio } from './audio/container.js';
 import { storeText } from './book-files.js';
@@ -47,45 +47,35 @@ function addSay(msg, frac) {
 function addBusy(on) {
   $(at.dlg).classList.toggle('busy', on);
   if (at === GOT) { $('gotGo').disabled = on || !got; $('gotClose').disabled = on; return; }
-  $('addGo').disabled = on || !($('addAudio').files[0] || folderOf($('addLink').value));
-  $('addCancel').disabled = on; $('addLink').disabled = on;
+  $('addGo').disabled = on || !$('addAudio').files[0];
+  $('addCancel').disabled = on; $('addPaste').disabled = on;
   for (const { key } of PICKS) $('add' + key).disabled = on;
 }
 const warn = (msg) => { addSay(msg); $(at.status).className = 'warn'; };
-function openAdd(link) {
+function openAdd() {
   at = ADD;
   for (const pick of PICKS) { $('add' + pick.key).value = ''; renderPick(pick); }
-  $('addLink').value = link || ''; $('addLinkRow').hidden = !canRead; looked = null;
+  $('addPaste').hidden = !canRead;
   addSay(''); addBusy(false);
   if (!$('addDlg').open) $('addDlg').showModal();
-  if (link) lookAt();
 }
 $('addBtn').addEventListener('click', () => openAdd());
 
-// A link to a shared book, pasted in place of picking files. What the folder holds is looked
-// up a moment after typing stops, and said under the field before anything is downloaded.
-let looked = null, lookTimer = null;   // looked: { folder, result } once the folder has answered
-async function lookAt() {
-  const folder = folderOf($('addLink').value);
-  if (!folder || $('addAudio').files[0] || (looked && looked.folder === folder)) return;
-  looked = null;
-  addSay('Looking at the shared folder…');
-  try {
-    const result = await lookUp(folder);
-    if (folderOf($('addLink').value) !== folder || $('addDlg').classList.contains('busy')) return;
-    looked = { folder, result };
-    addSay(result.summary);
-  } catch (err) {
-    if (folderOf($('addLink').value) !== folder || $('addDlg').classList.contains('busy')) return;
-    warn((err && err.message) || String(err));
-  }
-}
-$('addLink').addEventListener('input', () => {
-  addBusy(false); clearTimeout(lookTimer);
-  if (!$('addLink').value.trim()) { looked = null; addSay(''); }
-  else if (!folderOf($('addLink').value)) warn('That isn’t a link to a shared folder');
-  else lookTimer = setTimeout(lookAt, 500);
+// A book someone shared arrives by its link, which opens the sheet further down. The Home Screen
+// app has no address bar to put a link in, and a link tapped in Messages opens in Safari, which
+// keeps its own books. So Add a book has one button for it: copy the link, then tap. The
+// clipboard is read at that tap (iOS shows its Paste bubble); there is no field to type in.
+$('addPaste').addEventListener('click', async () => {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) { /* not allowed, or nothing there */ }
+  const folder = /drive=|\/folders\/|[?&]id=/.test(text) ? folderOf(text) : '';   // a link, not any long word that happens to be copied
+  if (!folder) { warn('Copy the link you were sent, then tap that again.'); return; }
+  const had = state.books.find((x) => x.drive && x.drive.folder === folder);
+  closeSheet($('addDlg'));
+  if (had) { await openBook(had.id); toast('Already in your library'); return; }
+  setTimeout(() => openGot(folder), 240);   // once Add a book has slid away
 });
+
 // ---------- a book that arrives by link ----------
 // It gets a sheet of its own in place of Add a book: the book's cover, title and what the folder
 // holds, the link to the folder, and one button. The folder is looked up as the sheet opens.
@@ -129,12 +119,8 @@ $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
 for (const pick of PICKS) $('add' + pick.key).addEventListener('change', () => { renderPick(pick); addBusy(false); });
 $('addGo').addEventListener('click', async () => {
   const af = $('addAudio').files[0], tf = $('addText').files[0], pf = $('addPdf').files[0], xf = $('addExtras').files[0];
-  const folder = af ? '' : folderOf($('addLink').value);
-  if ((!af && !folder) || $('addDlg').classList.contains('busy')) return;
-  const had = folder && state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) { closeSheet($('addDlg')); await openBook(had.id); toast('Already in your library'); return; }
+  if (!af || $('addDlg').classList.contains('busy')) return;
   addBusy(true);
-  if (!af) { await addShared(folder, looked && looked.folder === folder ? looked.result : null); return; }
   const id = crypto.randomUUID();
   try { await addFiles(id, { af, tf, pf, xf }); } catch (err) { await failed(id, err); }
 });

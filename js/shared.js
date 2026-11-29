@@ -2,6 +2,12 @@
 // Fetching such a book onto this device, showing the other readers' bookmarks, publishing one's
 // own, and putting a book of one's own into a new folder. The Drive calls themselves are in drive.js.
 //
+// A folder made here is laid out for whoever opens it in Drive: the book itself at the top (the
+// audio, its text, the PDFs, the cover), each reader's bookmarks to read in Notes, the book's
+// pictures in Figures, and what only the app reads in “Bork Mark data” (see DIRS). Where a
+// file sits makes no difference to reading it: the folder is listed one level down, and files
+// are told apart by name, so a folder made by hand, or laid out flat by an older version, works too.
+//
 // A folder holds the audio, and whichever of these there are: the text (an EPUB, Markdown or plain
 // text), a PDF page scan, an extras PDF, a cover picture, and each reader's bookmarks. Those are
 // two files: `<reader>.bork.json` for the app, and `<reader>.bork.md` beside it, which is only
@@ -27,6 +33,42 @@ import { closeSheet } from './ui/sheets.js';
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
 const MANIFEST = 'bork.json';
 const said = (err) => (err && err.message) || String(err);
+// ---------- how a folder made here is laid out ----------
+const DIRS = { notes: 'Notes', figures: 'Figures', data: 'Bork Mark data' };
+// Which of those a file belongs in, by its name: '' for the top of the folder.
+const dirFor = (name) => (MARKS.test(name) ? 'notes' : /^figure-\d+/.test(name) ? 'figures' : DATA.test(name) || name === MANIFEST || name === 'book-text.json' ? 'data' : '');
+// The folder a file of that name goes in: one of the three, made the first time it is needed by
+// the sharer's copy (nobody else can make one), or the top. `listing` is the folder as just listed, if it has been.
+async function placeFor(b, name, listing) {
+  const key = dirFor(name), dirs = b.drive.dirs || (b.drive.dirs = {});
+  if (!key) return b.drive.folder;
+  if (!dirs[key]) {
+    const f = listing || await drive.folder(b.drive.folder);
+    dirs[key] = f.dirs[DIRS[key]] || (b.drive.owner ? await drive.makeFolder(DIRS[key], b.drive.folder) : '');
+  }
+  return dirs[key] || b.drive.folder;
+}
+// A folder laid out flat by an older version is put in order by the sharer's copy: each file
+// that belongs in one of the three folders is moved there. Its name, and so everything that reads it, stays the same.
+async function tidy(b) {
+  const f = await drive.folder(b.drive.folder);
+  let moved = 0;
+  for (const x of f.files) {
+    if (x.dir || !dirFor(x.name)) continue;
+    await drive.move(x.id, await placeFor(b, x.name, f), b.drive.folder);
+    moved++;
+  }
+  b.drive.layout = 2;
+  save(true);
+  if (moved) log('tidied the shared folder: ' + moved + ' files into folders');
+}
+// A picture's kind, from how its file begins, so a figure has a name Drive can open.
+const PICTURES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+async function pictureExt(blob) {
+  const h = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  return h[0] === 0x89 && h[1] === 0x50 ? '.png' : h[0] === 0xff && h[1] === 0xd8 ? '.jpg' : h[0] === 0x47 && h[1] === 0x49 ? '.gif' : h[0] === 0x52 && h[8] === 0x57 ? '.webp' : h[0] === 0x3c ? '.svg' : '';
+}
+
 // The files that hold readers' bookmarks: each .bork.json, and each .bork.md that has none beside it.
 const readerFiles = (files) => files.filter((f) => DATA.test(f.name) || (MARKS.test(f.name) && !files.some((x) => x.name === f.name.replace(MARKS, '.bork.json'))));
 
@@ -186,7 +228,7 @@ export async function publishMarks(b) {
   if (!b.drive.stem) b.drive.stem = fileSafe(by) + '-' + crypto.randomUUID().slice(0, 4);
   // A file that has since been deleted from the folder is made again.
   const put = (key, ext, text, type) => {
-    const blob = new Blob([text], { type }), fresh = () => drive.upload({ name: b.drive.stem + ext, blob, parent: b.drive.folder });
+    const blob = new Blob([text], { type }), fresh = async () => drive.upload({ name: b.drive.stem + ext, blob, parent: await placeFor(b, b.drive.stem + ext) });
     return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
   };
   try {
@@ -217,17 +259,18 @@ export async function publishMarks(b) {
 const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
 const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
-const infoStale = (b) => !!b.drive.owner && infoSum(b) !== b.drive.infoSum;   // the sharer's copy keeps bork.json up to date too
+const infoStale = (b) => !!b.drive.owner && (infoSum(b) !== b.drive.infoSum || b.drive.layout !== 2);   // the sharer's copy keeps bork.json up to date too, and the folder in order
 const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b));
-const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) : '');
+const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) + '|' + (b.drive.layout || 1) : '');
 // After Drive says something is missing: is it the folder itself?
 async function stillThere(b) {
   try { await drive.folder(b.drive.folder); } catch (err) { if (err.status === 404 && cur && cur.book === b) folderGone(b); }
 }
 // Sends whichever of the two has changed.
 async function send(b) {
+  if (b.drive.owner && b.drive.layout !== 2) await tidy(b);
   if (marksStale(b) || !b.drive.data) await publishMarks(b);
-  if (infoStale(b)) await publishInfo(b);
+  if (b.drive.owner && infoSum(b) !== b.drive.infoSum) await publishInfo(b);
 }
 function renderSync() {
   const b = cur && cur.book, show = !!b && stale(b);
@@ -298,10 +341,10 @@ function applyInfo(b, info) {
 }
 // The sharer's copy writes bork.json again when any of that changes, keeping the list of files it holds.
 async function publishInfo(b) {
-  const sum = infoSum(b), file = (await drive.folder(b.drive.folder)).files.find((x) => x.name === MANIFEST);
+  const sum = infoSum(b), listing = await drive.folder(b.drive.folder), file = listing.files.find((x) => x.name === MANIFEST);
   let old = {};
   if (file) try { old = JSON.parse(await (await drive.fetchFile(file)).text()); } catch (e) { /* written afresh */ }
-  await drive.upload({ id: file && file.id, name: MANIFEST, parent: b.drive.folder, blob: new Blob([JSON.stringify(infoOf(b, old.files), null, 1)], { type: 'application/json' }) });
+  await drive.upload({ id: file && file.id, name: MANIFEST, parent: file ? '' : await placeFor(b, MANIFEST, listing), blob: new Blob([JSON.stringify(infoOf(b, old.files), null, 1)], { type: 'application/json' }) });
   b.drive.infoSum = sum;
   save(true);
   detail('chapter names sent to the shared folder');
@@ -324,10 +367,11 @@ async function homeFolder() {
 async function shareBook(mine, say) {
   const b = mine.book, id = b.id, files = {};
   const folder = await drive.makeFolder(b.title, await homeFolder(), true);
+  const made = { drive: { folder, owner: true, dirs: {} } }, empty = { dirs: {} };   // the folder so far: new, with nothing in it
   const put = async (key, name, label, type) => {
     const blob = await stored(id, key);
     if (!blob) return '';
-    await drive.upload({ name, blob, parent: folder, type }, (p) => say(label + (blob.size > 4 << 20 ? ' ' + Math.round(p * 100) + '%' : '')));
+    await drive.upload({ name, blob, parent: await placeFor(made, name, empty), type }, (p) => say(label + (blob.size > 4 << 20 ? ' ' + Math.round(p * 100) + '%' : '')));
     return name;
   };
   const audioName = b.audioName || 'audiobook.m4b';
@@ -336,14 +380,17 @@ async function shareBook(mine, say) {
     files.text = await put('text', 'book-text.txt', 'Uploading the text…', 'text/plain');
     files.textMeta = await put('meta', 'book-text.json', 'Uploading the text…', 'application/json');
     files.images = [];
-    for (let i = 0; await stored(id, 'img-' + i); i++) files.images.push(await put('img-' + i, 'figure-' + i, 'Uploading the pictures…'));
+    for (let i = 0, pic; (pic = await stored(id, 'img-' + i)); i++) {
+      const ext = await pictureExt(pic);
+      files.images.push(await put('img-' + i, 'figure-' + i + ext, 'Uploading the pictures…', PICTURES[ext]));
+    }
   }
   if (b.hasPagePdf) files.pages = await put('pagepdf', b.pageSrcName && PDF.test(b.pageSrcName) ? b.pageSrcName : 'pages.pdf', 'Uploading the page scan…', 'application/pdf');
   if (b.hasExtras) files.extras = await put('extraspdf', 'extras-' + (b.extrasName && PDF.test(b.extrasName) ? b.extrasName : 'extras.pdf'), 'Uploading the extras…', 'application/pdf');
   if (b.hasCover) files.cover = await put('cover', 'cover.jpg', 'Uploading the cover…', 'image/jpeg');
   const infoSent = infoSum(b);
-  await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(infoOf(b, files), null, 1)], { type: 'application/json' }), parent: folder });
-  b.drive = { folder, name: b.title, owner: true, text: !!b.hasText, infoSum: infoSent };
+  await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(infoOf(b, files), null, 1)], { type: 'application/json' }), parent: await placeFor(made, MANIFEST, empty) });
+  b.drive = { ...made.drive, name: b.title, text: !!b.hasText, infoSum: infoSent, layout: 2 };
   save(true);
   say('Publishing your bookmarks…');
   await publishMarks(b);

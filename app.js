@@ -76,3 +76,5 @@ if (navigator.storage && navigator.storage.estimate) {
 // Someone new sees the guide. Opened from a link to a shared book, it says so, and the book is offered after it.
 const isNew = !state.books.length && !state.introSeen && !lastCrash;
 openLink(isNew ? showIntro : null).then((linked) => { if (!linked && isNew) showIntro(); });
+// A link followed while the app is already open only changes the address's ending: no reload.
+addEventListener('hashchange', () => { openLink(); });

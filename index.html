@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bork Mark</title>
+<!-- What Messages, Slack and the like show for a link to the app (the picture is drawn by icons/make-og.js). -->
+<meta name="description" content="An audiobook player that turns bookmarks into quotes.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bork Mark">
+<meta property="og:title" content="Bork Mark">
+<meta property="og:description" content="An audiobook player that turns bookmarks into quotes.">
+<meta property="og:image" content="https://bork.fyi/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bork Mark’s icon, and: an audiobook player that turns bookmarks into quotes">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="borky.css">
 <link rel="icon" href="icons/borky.svg" type="image/svg+xml">
@@ -559,8 +570,8 @@
   #gotProgress { margin-top: 14px; height: 6px; border-radius: 3px; }
   #gotStatus { margin-top: 8px; min-height: 1.4em; }
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
-  .linkpick { display: grid; gap: 6px; margin-top: 14px; }
-  .linkpick span { color: var(--muted); font-size: 0.85rem; text-align: center; }
+  #addPaste { display: block; width: 100%; margin-top: 14px; padding: 6px; color: var(--muted); font-size: 0.88rem; text-align: center; }
+  #addPaste[hidden] { display: none; }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -1111,10 +1122,7 @@
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
   </div>
-  <div id="addLinkRow" class="linkpick">
-    <span>or a book someone shared</span>
-    <input id="addLink" class="textfield" type="url" inputmode="url" placeholder="Paste its link" aria-label="Link to a shared book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
-  </div>
+  <button id="addPaste" class="plain" type="button">Sent a link to a shared book? Copy it, then tap here</button>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
   <button id="addGo" class="primary" disabled>Add book</button>
