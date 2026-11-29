@@ -76,9 +76,16 @@ function drive() {
   const { browser, ctx, page } = await open();
   await d.attach(ctx);
   await page.goto(BASE + '#drive=' + folder.id);
+  await page.waitForSelector('#introDlg[open]');
+  const guide = await page.evaluate(() => ({ note: !document.getElementById('introShared').hidden && document.getElementById('introShared').textContent, add: document.getElementById('addDlg').open }));
+  check('someone new arriving by a link gets the guide, with a note that a book was shared', /shared a book with you/.test(guide.note) && !guide.add, JSON.stringify(guide));
+  await page.waitForSelector('dialog.welcome', { state: 'detached' }); await page.screenshot({ path: OUT + '/shared-guide.png' });
+  await page.click('#introNext');
+  check('the note is only on the first step', await page.$eval('#introShared', (n) => n.hidden));
+  await page.click('#introSkip'); await page.click('#introSkip');   // back, then out of the guide
   await page.waitForFunction(() => /Fox Book/.test(document.getElementById('addStatus').textContent));
   const first = await page.evaluate(() => ({ sheet: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, link: document.getElementById('addLink').value, status: document.getElementById('addStatus').textContent, go: !document.getElementById('addGo').disabled, hash: location.hash }));
-  check('a link opens Add a book with the folder looked up, not the guide', first.sheet && !first.intro && first.go && !first.hash && /audio, text · bookmarks from 1 reader/.test(first.status), JSON.stringify(first));
+  check('after the guide, Add a book opens with the folder looked up', first.sheet && !first.intro && first.go && !first.hash && /audio, text · bookmarks from 1 reader/.test(first.status), JSON.stringify(first));
   await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
   let b = (await saved(page)).books[0];
@@ -170,6 +177,7 @@ function drive() {
   await d.attach(two.ctx);
   if (BYTES) {
     await two.page.goto(BASE + '#drive=' + made.folder);
+    await two.page.click('#introSkip');
     await two.page.waitForFunction(() => !document.getElementById('addGo').disabled && /MB/.test(document.getElementById('addStatus').textContent));
     await two.page.click('#addGo'); await two.page.waitForSelector('#player:not([hidden])'); await two.page.waitForTimeout(1500);
     const got = (await saved(two.page)).books[0];

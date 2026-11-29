@@ -79,13 +79,14 @@ $('addLink').addEventListener('input', () => {
   else lookTimer = setTimeout(lookAt, 500);
 });
 // Opened from a link (…#drive=ID): the book if it is already here, else the sheet with the link filled in.
-// Resolves to whether there was one.
-export async function openLink() {
+// Someone new is shown the guide first: `guide`, when given, is called with what to do after it.
+// Resolves to whether there was a link.
+export async function openLink(guide) {
   const folder = folderOf(location.hash);
   if (!folder || !canRead) return false;
   history.replaceState(null, '', location.pathname + location.search);   // so reloading doesn't ask again
   const had = state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) await openBook(had.id); else openAdd(folder);
+  if (had) await openBook(had.id); else if (guide) guide(() => openAdd(folder)); else openAdd(folder);
   return true;
 }
 $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
