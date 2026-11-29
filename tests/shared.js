@@ -26,13 +26,13 @@ function drive() {
     let m;
     if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader' } });
     if (url.pathname === '/drive/v3/files' && method === 'GET') {
-      const parent = /'([^']+)' in parents/.exec(q.get('q'))[1];
-      return json(route, { files: [...files.values()].filter((f) => f.parent === parent).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime })) });
+      const parent = /'([^']+)' in parents/.exec(q.get('q'))[1], named = /name = '([^']+)'/.exec(q.get('q'));
+      return json(route, { files: [...files.values()].filter((f) => f.parent === parent && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime })) });
     }
     if (url.pathname === '/drive/v3/files' && method === 'POST') {
       if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401);
       const meta = JSON.parse(req.postData());
-      return json(route, { id: put(meta.name, '', null, meta.mimeType).id });
+      return json(route, { id: put(meta.name, '', (meta.parents || ['root'])[0], meta.mimeType).id });
     }
     if ((m = /^\/drive\/v3\/files\/([^/]+)\/permissions$/.exec(url.pathname))) { files.get(m[1]).open = true; return json(route, {}); }
     if ((m = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname))) {
@@ -153,7 +153,7 @@ function drive() {
   const one = await open();
   await d.attach(one.ctx);
   await addBook(one.page, 'book.m4b', 'book.epub'); await one.page.waitForTimeout(1200);
-  await one.page.evaluate(() => { window.signInLasts = 70; });   // this sign-in is over ten seconds after it is given
+  await one.page.evaluate(() => { window.signInLasts = 75; });   // this sign-in is over fifteen seconds after it is given
   await one.page.click('#markBtn'); await one.page.waitForTimeout(200);
   await one.page.evaluate(async () => {
     const { state } = await import('./js/state.js'), b = state.books[0];
@@ -169,10 +169,15 @@ function drive() {
   await one.page.click('#shareGo'); await one.page.waitForFunction(() => /yours published/.test(document.getElementById('shareText').textContent), null, { timeout: 30000 });
   const made = (await saved(one.page)).books[0].drive, there = d.inFolder(made.folder).map((f) => f.name);
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
+  const home = d.files.get(d.files.get(made.folder).parent), homes = [...d.files.values()].filter((f) => f.name === 'Bork Mark');
+  check('the book’s folder is named for the book, inside a private “Bork Mark” folder', !!home && home.name === 'Bork Mark' && home.parent === 'root' && !home.open && homes.length === 1 && d.files.get(made.folder).name === made.name, JSON.stringify({ home: home && home.name, open: home && home.open, book: d.files.get(made.folder).name }));
+  // Another device, which remembers nothing: the folder is found by its name and used again.
+  const again = await one.page.evaluate(async () => { const { settings } = await import('./js/state.js'), drive = await import('./js/drive.js'); const had = settings.driveHome; return { had, found: await drive.findFolder('Bork Mark'), there: await drive.exists(had), gone: await drive.exists('nosuchfolder1234567890') }; });
+  check('the “Bork Mark” folder is found again by name, and a deleted one is known to be gone', again.found === home.id && again.had === home.id && again.there && !again.gone, JSON.stringify(again));
   const audio = d.inFolder(made.folder).find((f) => f.name === 'book.m4b');
   check('the audio arrives whole', BYTES ? audio.body.equals(fs.readFileSync(FIX + '/book.m4b')) : audio.sent === fs.statSync(FIX + '/book.m4b').size, 'sent ' + audio.sent);
   // The sign-in has lapsed: a change waits, and the heading says to tap.
-  await one.page.waitForTimeout(10500);
+  await one.page.waitForTimeout(15500);
   const waited = d.inFolder(made.folder).find((f) => /\.bork\.json$/.test(f.name)).modifiedTime;
   await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Start here, then'; save(true); });
   await one.page.waitForTimeout(4000);
