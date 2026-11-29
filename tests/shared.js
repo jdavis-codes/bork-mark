@@ -10,7 +10,7 @@ const BYTES = ENGINE !== 'webkit';
 
 // A stand-in for Drive: folders of files in memory, answering the calls js/drive.js makes.
 function drive() {
-  const files = new Map(), sessions = new Map(), seen = { range: 0 };   // files: id -> { id, name, mimeType, parent, body, modifiedTime }
+  const files = new Map(), sessions = new Map(), seen = { range: 0 }, refuses = new Set();   // refuses: folders that take no new files, as Google does for a folder the app didn't make   // files: id -> { id, name, mimeType, parent, body, modifiedTime }
   let seq = 0;
   const id = () => 'file' + String(++seq).padStart(4, '0') + 'abcdefghijklmnop';
   const binned = (f) => !!f && (!!f.trashed || binned(files.get(f.parent)));   // in the bin, or inside something that is
@@ -49,6 +49,7 @@ function drive() {
     if ((m = /^\/upload\/drive\/v3\/files(?:\/([^/]+))?$/.exec(url.pathname))) {   // an upload starts: where to send the pieces
       if (!signedIn) return json(route, { error: { message: 'not signed in' } }, 401);
       if (m[1] && !files.get(m[1])) return json(route, { error: { message: 'File not found' } }, 404);
+      if (!m[1] && refuses.has((JSON.parse(req.postData() || '{}').parents || [])[0])) return json(route, { error: { message: 'Insufficient permissions for the specified parent.' } }, 403);
       const s = 's' + (++seq);
       sessions.set(s, { id: m[1], meta: JSON.parse(req.postData() || '{}'), parts: [] });
       return json(route, {}, 200, { Location: 'https://www.googleapis.com/upload/session/' + s });
@@ -65,7 +66,7 @@ function drive() {
     }
     return json(route, { error: { message: 'not answered by the test: ' + method + ' ' + url.pathname } }, 500);
   }
-  return { files, seen, put, inFolder: (parent) => [...files.values()].filter((f) => f.parent === parent), attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com/, answer) };
+  return { files, seen, refuses, put, inFolder: (parent) => [...files.values()].filter((f) => f.parent === parent), attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com/, answer) };
 }
 
 (async () => {
@@ -167,6 +168,7 @@ function drive() {
     && await page.$eval('#marksSync', (n) => n.hidden) && await page.$eval('#shareBtn', (n) => !n.classList.contains('on')), JSON.stringify({ drive: b.drive, marks: b.marks.length }));
   await page.click('#marksClose'); await page.waitForTimeout(300);
   // The link again: the book that is here is connected, not downloaded a second time.
+  d.refuses.add(folder.id);   // from here on the folder takes no new files from this reader (see below)
   await page.click('#backBtn'); await page.waitForTimeout(600);
   await page.click('#addBtn'); await page.fill('#addLink', 'https://drive.google.com/drive/folders/' + folder.id);
   await page.waitForFunction(() => /Fox Book/.test(document.getElementById('addStatus').textContent));
@@ -174,7 +176,17 @@ function drive() {
   b = (await saved(page)).books;
   await page.click('#marksBtn'); await page.waitForTimeout(400);
   check('the link of a book one left connects it again', b.length === 1 && b[0].drive && b[0].drive.folder === folder.id && b[0].marks.length === 1 && (await page.$$('#marks .mark.theirs')).length === 1, JSON.stringify({ books: b.length, drive: b[0].drive }));
-  await page.click('#marksClose');
+  await page.click('#marksClose'); await page.waitForTimeout(300);
+  // Google refuses a reader's files in a folder someone else made: said once, then no longer offered.
+  await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'One more thought'; save(true); });
+  await page.waitForTimeout(4500);
+  await page.click('#shareBtn'); await page.waitForTimeout(400);
+  const shut = await page.evaluate(() => ({ text: document.getElementById('shareText').textContent, push: document.getElementById('sharePush').hidden, pill: document.getElementById('marksSync').hidden, beta: document.getElementById('shareBeta').textContent }));
+  check('a folder that refuses a reader’s bookmarks: said in the Sharing sheet, and sending is no longer offered', /yours stay on this device/.test(shut.text) && shut.push && shut.pill && (await saved(page)).books[0].drive.closed === true
+    && d.inFolder(folder.id).filter((f) => /^Jo-/.test(f.name) && !f.trashed).length === 0, JSON.stringify(shut));
+  check('the Sharing sheet says sign-in is for beta testers, and whom to write to', /beta testers/.test(shut.beta) && /james@jdavis\.dog/.test(shut.beta) && await page.$eval('#shareBeta a', (a) => a.href) === 'mailto:james@jdavis.dog');
+  await page.screenshot({ path: OUT + '/shared-closed.png' });
+  await page.click('#shareClose');
   done(page); await browser.close();
 
   // Sharing a book of one's own, and someone else adding it from the link.
