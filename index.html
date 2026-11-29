@@ -225,6 +225,9 @@
     position: fixed; inset: 0; z-index: 5; background: var(--bg);   /* above the library's fixed bars */
     display: flex; flex-direction: column;
     contain: layout size style;   /* the clock ticking inside never re-lays-out the page behind */
+    /* It covers the whole window and its side padding makes the 560px column. Without max-width: none,
+       main's own 560px limit applied as well, and on a wide window the padding left no room inside it. */
+    max-width: none; margin: 0;
     padding: calc(14px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) calc(4px + env(safe-area-inset-bottom));
   }
   .coverwrap {
