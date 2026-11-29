@@ -731,6 +731,8 @@
   .sharebox .row { gap: 8px; flex-wrap: wrap; }
   .sharebox a { color: var(--accent); font-size: 0.9rem; }
   .sharebox a[hidden] { display: none; }
+  #shareBeta { font-size: 0.82rem; }
+  #shareBeta a { font-size: inherit; }
   #shareStop { color: var(--warn); }
   .subnote { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
   .subnote:empty { display: none; }
@@ -1385,12 +1387,13 @@
       <button id="shareStop" class="small" hidden>Stop sharing</button>
     </div>
     <a id="shareFolder" target="_blank" rel="noopener" hidden>Open the folder in Google Drive</a>
+    <p id="shareBeta" class="muted">Sharing a book and sending bookmarks need a Google sign-in, which for now is open only to beta testers. To be put on the list, email <a href="mailto:james@jdavis.dog">james@jdavis.dog</a>.</p>
   </div>
   <ol id="shareHow">
     <li><div><b>The book lives in a Google Drive folder</b><span>Its audio, its text and its chapter names. Sharing a book of yours uploads them to a folder of its own, inside a “Bork Mark” folder in your Drive.</span></div></li>
     <li><div><b>Send the link</b><span>Anyone who opens it gets the book in Bork Mark, on their own device. They need no Google account to listen and read along.</span></div></li>
     <li><div><b>Everyone’s bookmarks, together</b><span>Bookmarks and notes show in each other’s Bookmarks, under the reader’s first name. Each reader’s are a file of their own in the folder, which also reads well in Drive.</span></div></li>
-    <li><div><b>Yours are sent as you make them</b><span>Once you have signed in to Google. A sign-in lasts about an hour; after that a cloud button in Bookmarks takes one tap to sign in again and send what is new.</span></div></li>
+    <li><div><b>Yours are sent as you make them</b><span>For now, only for whoever shared the book: other readers’ bookmarks stay on their own devices. Once you have signed in to Google, that is. A sign-in lasts about an hour; after that a cloud button in Bookmarks takes one tap to sign in again and send what is new.</span></div></li>
     <li><div><b>Who can see it</b><span>Anyone with the link can download the book and read the bookmarks, so share only what you may share. Stop sharing moves the folder to your Drive’s bin; a reader who leaves takes their bookmarks out of it.</span></div></li>
   </ol>
 </dialog>
