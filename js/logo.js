@@ -2,7 +2,7 @@
 // is doing follows what the app is doing.
 
 import { newBorky } from './borky.js';
-import { sound } from './sounds.js';
+import { readySound, sound } from './sounds.js';
 import { $, audio } from './ui/dom.js';
 
 // People who ask for less motion get the plain drawing: no state class at all.
@@ -31,9 +31,18 @@ function act(b, classes, ms) {
 if (!still.matches) { act(logo, 'sketch flat go', 3400); settle(); }   // the sketch runs about 3.2 s
 for (const b of [logo, cover]) b.addEventListener('click', () => {
   if (busy.has(b)) return;
-  sound('bark');
-  if (!still.matches) act(b, 'bark go', 950);
+  const heard = sound('bark');
+  if (still.matches) return;
+  // On iOS the sound starts a moment after the tap, so the bark waits for it to be heard (but not
+  // for long, in case it never is).
+  if (!heard) { act(b, 'bark go', 950); return; }
+  busy.add(b);
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; act(b, 'bark go', 950); } };
+  heard.addEventListener('playing', begin, { once: true });
+  setTimeout(begin, 400);
 });
+readySound('bark');
 audio.addEventListener('play', () => { asleep = false; settle(); });
 audio.addEventListener('pause', settle);
 still.addEventListener('change', () => { if (still.matches) for (const b of [logo, cover]) b.setAttribute('class', 'borky'); else settle(); });

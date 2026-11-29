@@ -19,8 +19,8 @@ const INTRO = [
   { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Everything stays on this device',
     body: 'There is no account and no server. Your books and bookmarks are saved in this browser’s own storage on your phone, like an app’s files, and nothing is uploaded. Even the listening happens here, with a small speech model that is downloaded once.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true,
-    body: 'One thing to know about that storage: Safari clears a website’s saved files after about a week without a visit. An app on the Home Screen is exempt, so your books and bookmarks stay.',
-    other: 'Installed, Bork Mark opens in its own window, works without a connection, and the browser is less likely to clear your books to save space.' },
+    body: 'Safari clears a website’s files after a week without a visit. A Home Screen app keeps them.',
+    other: 'Installed, it opens in its own window, works offline, and is less likely to have its books cleared.' },
 ];
 let introAt = 0;
 // Chrome, Edge and other Chromium browsers let a page offer its own install

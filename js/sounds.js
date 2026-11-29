@@ -58,7 +58,7 @@ const SOUNDS = {
   fwd: [[700, 45], [1050, 55]],
   back: [[1050, 45], [700, 55]],
   figure: [[660, 90], [880, 90], [1100, 150]],
-  bark: [[620, 120], [0, 210], [560, 140]],   // Borky, tapped: two barks in time with his two lunges (a pitch of 0 is a rest)
+  bark: [[620, 120], [0, 168], [560, 140]],   // Borky, tapped: two barks 0.42 s apart, as his two lunges are (a pitch of 0 is a rest)
 };
 // How the notes are voiced. Each style may change the pitch and length of a
 // note and shapes its wave and its fade: `wave(x)` takes the number of
@@ -146,11 +146,21 @@ export function retuneSounds(preview) {
   fxReady = false;   // the silent first play happens again at the next press of play
   if (preview && fx[preview] && voiceOf(preview) !== 'none') fx[preview].play().catch(() => {});
 }
+// Makes a sound's player ahead of its first use, so that use does not wait for it to load.
+export function readySound(key) {
+  if (fx[key]) return fx[key];
+  const a = fx[key] = new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))));
+  a.preload = 'auto'; a.load();
+  return a;
+}
+// Plays a sound, and returns its player (or nothing when sounds are off): on iOS a sound starts a
+// moment after it is asked for, and a caller with something to show in time with it can wait for
+// the player's "playing" event.
 export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
-  // Made on the spot if it has not been yet, which only works from a tap (Borky's bark is one).
-  const a = fx[key] || (fx[key] = new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)))));
+  const a = readySound(key);
   try { a.currentTime = 0; } catch (e) {}
   const p = a.play();
   if (p) p.catch((e) => log('sound "' + key + '" did not play: ' + e.name));
+  return a;
 }
