@@ -28,6 +28,8 @@ function drive() {
     if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader' } });
     if (url.pathname === '/drive/v3/files' && method === 'GET') {
       const parents = [...q.get('q').matchAll(/'([^']+)' in parents/g)].map((x) => x[1]), named = /name = '([^']+)'/.exec(q.get('q'));
+      // as Google does: several folders in one question are refused, though each alone is answered
+      if (parents.length > 1) return json(route, { error: { message: 'The user does not have sufficient permissions for this file.' } }, 403);
       return json(route, { files: [...files.values()].filter((f) => parents.includes(f.parent) && !binned(f) && (!named || f.name === named[1])).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: String(f.body.length), modifiedTime: f.modifiedTime, parents: [f.parent] })) });
     }
     if (url.pathname === '/drive/v3/files' && method === 'POST') {
