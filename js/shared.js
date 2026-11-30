@@ -275,14 +275,27 @@ async function send(b) {
   if (marksStale(b) || !b.drive.data) await publishMarks(b);
   if (b.drive.owner && infoSum(b) !== b.drive.infoSum) await publishInfo(b);
 }
+// How one's own bookmarks stand: 'going' (on their way), 'stale' (changed, and a tap is needed to
+// sign in again), 'closed' (the folder takes none from this reader), 'synced', or '' (not shared).
+function syncState(b) {
+  if (!b || !b.drive || b.drive.gone || !drive.canWrite) return '';
+  if (b.drive.closed) return 'closed';
+  if (!stale(b)) return 'synced';
+  return syncing || !!working || (drive.signedIn() && stamp(b) !== refused) ? 'going' : 'stale';
+}
+const SYNC_SAYS = {
+  synced: 'Your bookmarks are synced', going: 'Sending your bookmarks to the shared folder',
+  stale: 'Your bookmarks have changed: tap to send them to the shared folder', closed: 'Your bookmarks stay on this device',
+};
 function renderSync() {
-  const b = cur && cur.book, show = !!b && stale(b);
+  const b = cur && cur.book, now = syncState(b), show = now === 'going' || now === 'stale';
+  $('shareSync').hidden = !now;
+  if (now) { setAttr($('shareSync'), 'data-state', now); setAttr($('shareSync'), 'aria-label', SYNC_SAYS[now]); }
   $('marksSync').hidden = !show;
   if (!show) return;
-  const live = syncing || !!working || (drive.signedIn() && stamp(b) !== refused);   // on its way: nothing to tap
-  $('marksSync').classList.toggle('going', live);
-  setText($('marksSyncText'), live ? 'Syncing…' : 'Not synced');
-  setAttr($('marksSync'), 'aria-label', live ? 'Sending your bookmarks to the shared folder' : 'Your bookmarks have changed: tap to send them to the shared folder');
+  $('marksSync').classList.toggle('going', now === 'going');
+  setText($('marksSyncText'), now === 'going' ? 'Syncing…' : 'Not synced');
+  setAttr($('marksSync'), 'aria-label', SYNC_SAYS[now]);
 }
 async function sync() {
   clearTimeout(syncTimer); syncTimer = null;
@@ -299,13 +312,22 @@ async function sync() {
 function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
 onSave(() => { if (cur && cur.book.drive) later(); });
 $('marksBtn').addEventListener('click', renderSync);
-$('marksSync').addEventListener('click', () => work('Syncing', async (mine) => {
+const syncNow = () => work('Syncing', async (mine) => {
   renderSync();
   await drive.signIn();   // first, while the tap still allows Google's window to open
   refused = '';
   await send(mine.book);
   toast('Bookmarks sent to the shared folder');
-}));
+});
+$('marksSync').addEventListener('click', syncNow);
+// The Sharing sheet's cloud: sends when there is something to send, and otherwise says how things stand.
+$('shareSync').addEventListener('click', () => {
+  const b = cur && cur.book, now = syncState(b);
+  if (now === 'stale') return syncNow();
+  if (now === 'synced' && b.drive.pushed) toast('Synced · last sent ' + new Date(b.drive.pushed).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
+  else if (now === 'closed') toast('For now, only whoever shared the book can send bookmarks');
+  else if (now) toast(SYNC_SAYS[now]);
+});
 
 // ---------- bork.json: the book's details, and what has been worked out by listening ----------
 // Chapter names come from listening to the start of every chapter (chapter-names.js), and the
@@ -412,21 +434,41 @@ export function renderShare() {
   setAttr($('shareBtn'), 'aria-label', b.drive ? 'Sharing: this book is shared' : 'Share this book');
   const gone = !!b.drive && !!b.drive.gone;
   $('shareTitle').textContent = b.drive ? 'Shared book' : 'Share this book';
-  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone; $('sharePush').hidden = !b.drive || gone || !!b.drive.closed || !drive.canWrite;
+  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone;
   $('shareBeta').hidden = !drive.canWrite;
   $('shareFolder').hidden = !b.drive || gone;
   $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
   $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
   if (b.drive) $('shareFolder').href = 'https://drive.google.com/drive/folders/' + b.drive.folder;
-  for (const id of ['shareGo', 'sharePush']) $(id).disabled = !!working;
+  $('shareGo').disabled = !!working;
+  $('howFolder').textContent = (b.drive && b.drive.name) || b.title;
+  $('howOwnerOnly').hidden = !b.drive || !!b.drive.owner;
+  renderReaders(b, gone);
+  renderSync();
   if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
   if (working) { $('shareText').textContent = working; return; }
-  if (!b.drive) { $('shareText').textContent = 'Not shared yet.'; return; }
+  if (!b.drive) { $('shareText').textContent = 'Not shared yet. Sharing uploads it to your Google Drive.'; return; }
   if (gone) { $('shareText').textContent = 'The shared folder can’t be found: it was deleted, is in the bin, or is no longer shared by link. The book and your own bookmarks are safe on this device.'; return; }
-  const others = (cur.shared || []).filter((s) => s.marks.length), n = others.reduce((k, s) => k + s.marks.length, 0);
-  $('shareText').textContent = [b.drive.owner ? 'Shared from your Google Drive' : 'A shared book',
-    n ? n + (n === 1 ? ' bookmark' : ' bookmarks') + ' from ' + others.map((s) => s.who).join(', ') : 'no bookmarks from others yet',
-    b.drive.closed ? 'yours stay on this device: for now only whoever shared the book can send theirs' : b.drive.pushed ? 'yours published ' + new Date(b.drive.pushed).toLocaleDateString([], { day: 'numeric', month: 'short' }) + (marksSum(b) !== b.drive.sum ? ', changed since' : '') : drive.canWrite ? 'yours not published' : ''].filter(Boolean).join(' · ');
+  $('shareText').textContent = b.drive.closed ? 'Yours stay on this device: for now only whoever shared the book can send theirs.' : '';
+}
+// Who is reading, each with how many bookmarks: oneself first, then the others; a dashed place
+// for the others until there are some.
+function renderReaders(b, gone) {
+  const list = $('shareWho');
+  list.hidden = !b.drive || gone;
+  if (list.hidden) return;
+  const face = (who, n, cls) => {
+    const li = document.createElement('li'), f = document.createElement('span'), c = document.createElement('span');
+    if (cls) li.className = cls;
+    f.className = 'face'; f.textContent = cls === 'nobody' ? '+' : who.slice(0, 1).toUpperCase();
+    f.style.setProperty('--hue', [...who].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7));
+    c.className = 'n'; c.textContent = n;
+    li.append(f, who, c);
+    return li;
+  };
+  const others = (cur.shared || []).filter((s) => s.marks.length), mine = b.marks.length;
+  list.replaceChildren(face('You', mine), ...(others.length ? others.map((s) => face(s.who, s.marks.length)) : [face('Others show here', '', 'nobody')]));
+  setAttr(list, 'aria-label', 'Readers: you, ' + mine + (mine === 1 ? ' bookmark' : ' bookmarks') + (others.length ? '; ' + others.map((s) => s.who + ', ' + s.marks.length).join('; ') : '; no one else yet'));
 }
 $('shareBtn').addEventListener('click', () => { renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
 $('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
@@ -445,12 +487,6 @@ $('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) =
   if (!confirm('Upload “' + b.title + '” (' + mb(audio ? audio.size : 0) + ') to your Google Drive?\n\nAnyone with the link will be able to download it, so share only what you may share. Keep the app open until it is done.')) return;
   await shareBook(mine, say);
   toast('Shared. Copy the link to send it');
-}));
-$('sharePush').addEventListener('click', () => work('Publishing', async (mine) => {
-  renderShare();
-  await drive.signIn();
-  await send(mine.book);
-  toast('Your bookmarks are published');
 }));
 // Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
 // device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
