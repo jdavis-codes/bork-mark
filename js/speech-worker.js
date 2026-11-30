@@ -135,7 +135,12 @@ async function handle(e) {
     const out = /moonshine/.test(model) ? await moonshine(audio) : await asr(audio, {
       chunk_length_s: 30,
       stride_length_s: 5,
-      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
+      // Word timings cost more than the rest of the work together, so they are only for when
+      // they are asked for. Otherwise the timings are by phrase, which cost little and are not
+      // read: with none at all the model left out the first sentences of a clip that begins
+      // part-way through one (6 s of a 30 s clip, and its last sentence), so a long capture's
+      // quote began late and a clip cut at the bookmark lost the words just after it.
+      return_timestamps: words ? 'word' : true,
     });
     self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });
   } catch (err) {

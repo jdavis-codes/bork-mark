@@ -109,8 +109,8 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   await page.goto(BASE + 'buttons.html');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('borkmark.v1'));
-    s.settings.capture = { mode: 'time', before: 110, after: 15, parasBefore: 1, parasAfter: 1 };
-    s.books[0].marks = [{ id: 'long', t: 125, created: 1, status: 'pending' }];
+    s.settings.capture = { mode: 'time', before: 100, after: 15, parasBefore: 1, parasAfter: 1 };   // 0:15 to 2:10 of 2:12
+    s.books[0].marks = [{ id: 'long', t: 115, created: 1, status: 'pending' }];
     localStorage.setItem('borkmark.v1', JSON.stringify(s));
   });
   await page.goto(BASE); await page.click('.book');
