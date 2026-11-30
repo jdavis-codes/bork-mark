@@ -214,6 +214,7 @@
   #modelAgain { flex: none; border: none; padding: 2px 8px; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
   /* how much of this app's storage is used: a small pie and two numbers, under the title */
   #storage { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  #storageVer { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; }
   #storagePie { flex: none; width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(var(--accent) var(--used, 0%), var(--line) 0); }
   /* Add a book: a large plus in the middle of whatever room is left under the books. With a
      long list it follows the last book and scrolls with it. */
@@ -1126,7 +1127,7 @@
 <main id="library">
   <div class="libhead">
     <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
-    <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span></p>
+    <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
     <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>
   <div id="crashNote" class="note" hidden>
