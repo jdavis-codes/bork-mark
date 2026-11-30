@@ -58,7 +58,7 @@ export function welcome() {
   const dlg = document.createElement('dialog');
   dlg.className = 'welcome';
   const title = document.createElement('h1');
-  title.textContent = 'Welcome to Bork Mark';
+  title.textContent = 'Welcome to BorkMark';
   dlg.append(newBorky('pop', 'flat', 'go'), title);
   document.body.append(dlg);
   dlg.showModal();

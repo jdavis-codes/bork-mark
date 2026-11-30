@@ -47,7 +47,7 @@ Publishing is done by a GitHub Actions workflow, `.github/workflows/deploy.yml`.
 
 - Pages serves one site per repository, so every run publishes both copies together: the latest release at the top and the head of `develop` under `dev/`. A push to `develop` republishes the latest release unchanged.
 - Changes reach `main` through a pull request, which runs `tests/run.sh full` on GitHub.
-- The development copy keeps its own books and settings, separate from the released app, and installs as “Bork Mark (dev)”.
+- The development copy keeps its own books and settings, separate from the released app, and installs as “BorkMark (dev)”.
 
 ## Versions
 

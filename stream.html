@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bork Mark – streaming test</title>
+<title>BorkMark – streaming test</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bork Mark">
+<meta name="apple-mobile-web-app-title" content="BorkMark">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14532d">
 <style>
@@ -107,7 +107,7 @@ function result(list, ok, name, detail) {
 const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 const clock = (s) => (isFinite(s) ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(Math.floor(s) % 60).padStart(2, '0') : '?');
 
-log('Bork Mark ' + VERSION + ', ' + (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'Home Screen app' : 'in the browser'));
+log('BorkMark ' + VERSION + ', ' + (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'Home Screen app' : 'in the browser'));
 log(navigator.userAgent);
 
 // ---------- 1. the folder ----------
@@ -162,7 +162,7 @@ $('load').addEventListener('click', () => {
   audio.src = from.url; audio.preload = 'metadata'; audio.load();
   log('audio address set');
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: file.name, artist: 'Streaming test', album: 'Bork Mark' });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: file.name, artist: 'Streaming test', album: 'BorkMark' });
     for (const [action, run] of [['play', () => audio.play()], ['pause', () => audio.pause()],
       ['seekbackward', () => { audio.currentTime = Math.max(0, audio.currentTime - 30); }], ['seekforward', () => { audio.currentTime += 30; }],
       ['nexttrack', () => {}], ['previoustrack', () => {}]]) {
