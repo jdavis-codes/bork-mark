@@ -8,6 +8,7 @@ import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
 import { $, audio, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
 import { openFigure, showPdfPage } from './viewer.js';
 import { log } from './log.js';
@@ -62,6 +63,8 @@ const GLYPH = {
   trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
   share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
   note: 'M5 5h14v10h-8l-4 4v-4H5z',
+  audio: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z',
+  book: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
   table: 'M4 6h16v12H4zM4 10h16M4 14h16M10 6v12',
@@ -157,16 +160,16 @@ export function renderMarks() {
   $('marksBtn').setAttribute('aria-label', 'Bookmarks' + (n ? ', ' + n : '') + (waiting ? ', ' + waiting + ' still being processed' : ''));
   $('marksBtn').classList.toggle('on', waiting > 0);
   const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
-  $('markOrder').value = order;
-  $('markSort').classList.toggle('on', order !== 'book');
-  $('markSort').hidden = n < 2;   // nothing to put in order
+  const hide = hiddenWho(b), others = readers();
+  $('markSort').classList.toggle('on', order !== 'book' || hide.size > 0);
+  $('markSort').hidden = n < 2 && !others.length;   // nothing to put in order, and nobody to show or hide
   // The cards are only built while the sheet is open (opening it renders them),
   // so quotes arriving during playback just update the counts.
   if (!$('marksDlg').open) { list.textContent = ''; return; }
   // In a shared book the other readers' bookmarks are listed among one's own (shared.js keeps them, apart from these).
-  const all = b.marks.concat((cur.shared || []).flatMap((s) => s.marks));
+  const all = (hide.has('me') ? [] : b.marks).concat(others.filter((s) => !hide.has(s.id)).flatMap((s) => s.marks));
   if (!all.length) {
-    list.append(el('p', 'muted', 'None yet. Press Bookmark, or next / previous track on your headphones or watch.'));
+    list.append(el('p', 'muted', n || others.length ? 'Everyone’s bookmarks are hidden. The order button at the top shows them again.' : 'None yet. Press Bookmark, or next / previous track on your headphones or watch.'));
     return;
   }
   const shown = filter.trim() ? all.filter((m) => matches(b, m)) : all;
@@ -250,7 +253,52 @@ $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value)
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
 $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
-$('markOrder').addEventListener('change', (e) => { settings.markOrder = e.target.value; save(true); renderMarks(); });
+// The order button in the heading opens a menu: the orders, the one in use ticked, and in a shared
+// book a row of the readers under them, each a chip to show or hide that reader's bookmarks (one's
+// own among them). The row scrolls sideways when there are many. Who is hidden is kept with the book.
+const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
+const readers = () => (cur.shared || []).filter((s) => s.marks.length);
+const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
+// A reader's picture: their Google one when their bookmarks came with it, else their initial in a circle.
+const CROSS = 'M6 6l12 12M18 6L6 18';
+function avatar(person, label) {
+  const blank = () => { const a = el('span', 'avatar'); a.dataset.initial = (label || '?').slice(0, 1).toUpperCase(); a.setAttribute('aria-hidden', 'true'); return a; };
+  if (!person || !person.photo) return blank();
+  const img = el('img', 'avatar');
+  img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = person.photo;
+  img.addEventListener('error', () => img.replaceWith(blank()));
+  return img;
+}
+// The reader a bookmark of someone else's came from (cur.shared's entry): its id begins with theirs.
+const personOf = (m) => (cur.shared || []).find((s) => m.id.startsWith(s.id + ':')) || {};
+function peopleRow() {
+  const b = cur.book, others = readers();
+  if (!b.drive || !others.length) return null;
+  const row = el('div', 'menupeople');
+  row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Whose bookmarks are shown');
+  for (const [key, name, person] of [['me', 'Mine', settings.shareWho || {}], ...others.map((x) => [x.id, x.who, x])]) {
+    // Its picture, the name, then a tick or a cross: the same width either way, so nothing shifts at a tap.
+    const chip = el('button', '', name);
+    chip.type = 'button'; chip.prepend(avatar(person, name)); chip.append(icon(TICK, 'yes'), icon(CROSS, 'no'));
+    if (person.email || person.name) chip.title = person.email || person.name;   // on hover; a tap shows or hides
+    chip.setAttribute('aria-pressed', String(!hiddenWho(b).has(key)));
+    chip.addEventListener('click', () => {
+      const hide = hiddenWho(b);
+      if (!hide.delete(key)) hide.add(key);
+      b.drive.hide = [...hide];
+      save(true);
+      chip.setAttribute('aria-pressed', String(!hide.has(key)));
+      renderMarks();
+    });
+    row.append(chip);
+  }
+  return row;
+}
+$('markSort').addEventListener('click', () => {
+  const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
+  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; save(true); renderMarks(); } })),
+    { inside: $('marksDlg'), foot: peopleRow() });
+});
 
 // ---- motion in the list ----
 const cardFor = (id) => Array.from(document.querySelectorAll('#marks .mark')).find((n) => n.dataset.id === id);
@@ -305,6 +353,15 @@ function playPill(m) {
   pill.addEventListener('click', () => { seek(m.t - 30); play(); closeSheet($('marksDlg')); });
   return pill;
 }
+// Where a bookmark's words came from, as a small chip: a book when they were matched in the
+// book's text, headphones when they are only what was heard. A tap spells it out, and again folds it.
+function sourceChip(matched) {
+  const label = matched ? 'Text matched from ebook' : 'Text transcribed from audio', chip = el('button', 'chip source');
+  chip.type = 'button'; chip.setAttribute('aria-label', label); chip.setAttribute('aria-expanded', 'false');
+  chip.append(icon(GLYPH[matched ? 'book' : 'audio']), el('span', '', label));
+  chip.addEventListener('click', () => chip.setAttribute('aria-expanded', String(chip.classList.toggle('open'))));
+  return chip;
+}
 function copyButton(b, m) {
   const copy = iconButton('copy', 'Copy quote');
   copy.addEventListener('click', async () => {
@@ -354,7 +411,10 @@ function noteButton(m) {
 function theirCard(b, m, showChapter) {
   const card = el('div', 'mark theirs'), c = chapterAt(b, m.t), top = el('div', 'marktop'), where = el('span', 'where');
   card.dataset.id = m.id;
-  where.append(el('b', 'who', m.who), document.createTextNode(showChapter && c.count > 1 ? ' · ' + c.title : ''));
+  // Whose it is: their picture and name. Their email address shows on hover, and at a tap.
+  const person = personOf(m), who = el('b', 'who', m.who), hint = [person.name && person.name !== m.who ? person.name : '', person.email].filter(Boolean).join(' · ');
+  if (hint) { who.title = hint; who.setAttribute('role', 'button'); who.addEventListener('click', () => toast(hint)); }
+  where.append(avatar(person, m.who), who, document.createTextNode(showChapter && c.count > 1 ? ' · ' + c.title : ''));
   top.append(where, playPill(m));
   card.append(top);
   const said = m.status === 'done' ? (m.before + m.after).trim() : m.transcript;
@@ -365,6 +425,7 @@ function theirCard(b, m, showChapter) {
   }
   if (m.note) card.append(el('p', 'marknote', m.note));
   const foot = el('div', 'markfoot'), chips = el('div', 'chips'), acts = el('div', 'acts');
+  if (said) chips.append(sourceChip(m.status === 'done'));
   if (m.page) chips.append(el('span', 'chip', 'p. ' + m.page));
   if (said) acts.append(copyButton(b, m));
   foot.append(chips, acts);
@@ -413,7 +474,7 @@ function markCard(b, m, showChapter) {
   if (m.status !== 'done') {   // heard, but not matched to book text
     card.append(el('p', 'quote heard', '“' + (m.transcript || '') + '”'));
     if (note) card.append(note);
-    chips.append(el('span', 'muted small', b.hasText ? 'Shown as heard.' : 'Shown as heard. Add the book text for the exact wording.'));
+    chips.append(sourceChip(false));
     acts.append(noteButton(m));
     if (share) acts.append(share);
     acts.append(copy, remove); foot.append(chips, acts);
@@ -440,6 +501,7 @@ function markCard(b, m, showChapter) {
   card.append(quote);
   if (note) card.append(note);
 
+  chips.append(sourceChip(true));
   if (m.page) {
     const canShow = m.pdfPage != null && b.hasPagePdf;
     const page = el(canShow ? 'button' : 'span', 'chip', 'p. ' + m.page);

@@ -40,7 +40,7 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
-  bgQuotes: false,               // find quotes while the phone is locked
+  bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
   // The sound for each event: chime | soft | bell | click | none.
@@ -58,6 +58,9 @@ export const DEFAULTS = {
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
   iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue
+  markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js
+  speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
+  speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };
 export const settings = state.settings = {
@@ -66,6 +69,11 @@ export const settings = state.settings = {
   prev: { ...DEFAULTS.prev, ...((state.settings || {}).prev || {}) },
   capture: { ...DEFAULTS.capture, ...((state.settings || {}).capture || {}) },
 };
+// Finding quotes while locked began as off. It is now on for everyone, once: a copy that had it
+// off had never been asked, and may turn it off again in Settings.
+if (!settings.bgOn) { settings.bgOn = 1; settings.bgQuotes = true; }
+if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
+export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;
 // Told of every save: `fn` runs each time, so it should do next to nothing itself (shared.js sets a timer).

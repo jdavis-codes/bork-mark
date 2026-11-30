@@ -1,9 +1,11 @@
 {
-  "name": "Bork Mark",
-  "short_name": "Bork Mark",
+  "name": "BorkMark",
+  "short_name": "BorkMark",
   "description": "Bookmark audiobooks hands-free",
   "start_url": ".",
   "display": "standalone",
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
+  "handle_links": "preferred",
   "background_color": "#151614",
   "theme_color": "#5b8cff",
   "icons": [

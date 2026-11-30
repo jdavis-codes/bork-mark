@@ -23,7 +23,8 @@ export function folderOf(link) {
   const m = /[#&?]drive=([\w-]{10,})/.exec(s) || /\/folders\/([\w-]{10,})/.exec(s) || /[?&]id=([\w-]{10,})/.exec(s) || /^([\w-]{20,})$/.exec(s);
   return m ? m[1] : '';
 }
-export const linkTo = (folder) => location.origin + location.pathname + '#drive=' + folder;
+// The link to send: to shared.html, whose preview says a book is being shared, and which passes it on to the app.
+export const linkTo = (folder) => new URL('shared.html#drive=' + folder, location.href).href;
 
 // ---------- signing in ----------
 // Google's sign-in opens a window, which browsers allow only straight from a tap. So its script is
@@ -86,18 +87,32 @@ async function send(method, url, body, headers) {
 const json = (o) => [JSON.stringify(o), { 'Content-Type': 'application/json' }];
 
 // ---------- reading ----------
-// A folder's name and its files: [{ id, name, type, size, modified }].
+// A folder's name and its files: [{ id, name, type, size, modified, dir }], and its folders as
+// { name: id }. Files one folder down are listed too, `dir` naming the folder each is in ('' at the top).
 export async function folder(id) {
-  const info = await (await get('files/' + id, { fields: 'id,name,mimeType', supportsAllDrives: 'true' })).json();
+  const info = await (await get('files/' + id, { fields: 'id,name,mimeType,trashed', supportsAllDrives: 'true' })).json();
+  if (info.trashed) throw Object.assign(new Error('That folder has been deleted'), { status: 404 });   // in the bin: as good as gone
   if (info.mimeType !== FOLDER) throw new Error('That link is to a file, not a folder');
-  const files = [];
-  for (let page = ''; page != null;) {
-    const r = await (await get('files', { q: "'" + id + "' in parents and trashed = false", fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime)',
-      pageSize: '200', orderBy: 'name', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(page ? { pageToken: page } : {}) })).json();
-    for (const f of r.files || []) if (f.mimeType !== FOLDER) files.push({ id: f.id, name: f.name, type: f.mimeType || '', size: Number(f.size) || 0, modified: f.modifiedTime || '' });
-    page = r.nextPageToken || null;
-  }
-  return { id, name: info.name, files };
+  const list = async (where) => {
+    const all = [];
+    for (let page = ''; page != null;) {
+      const r = await (await get('files', { q: where + ' and trashed = false', fields: 'nextPageToken,files(id,name,mimeType,size,modifiedTime,parents)',
+        pageSize: '200', orderBy: 'name', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(page ? { pageToken: page } : {}) })).json();
+      all.push(...(r.files || []));
+      page = r.nextPageToken || null;
+    }
+    return all;
+  };
+  const files = [], dirs = {};
+  const keep = (f, dir) => files.push({ id: f.id, name: f.name, type: f.mimeType || '', size: Number(f.size) || 0, modified: f.modifiedTime || '', dir });
+  for (const f of await list("'" + id + "' in parents")) if (f.mimeType === FOLDER) dirs[f.name] = f.id; else keep(f, '');
+  // What is inside those folders: a request for each, side by side. (One request naming several
+  // folders, "a in parents or b in parents", is refused without a sign-in: 403, "The user does not
+  // have sufficient permissions for this file", though each folder alone is public.)
+  await Promise.all(Object.entries(dirs).slice(0, 8).map(async ([name, dir]) => {
+    for (const f of await list("'" + dir + "' in parents")) if (f.mimeType !== FOLDER) keep(f, name);
+  }));
+  return { id, name: info.name, files, dirs };
 }
 // A small file, in memory.
 export async function fetchFile(f) {
@@ -110,9 +125,10 @@ export function source(f) {
 }
 
 // ---------- writing ----------
+// The signed-in reader, as Google has them: { name, email, photo }.
 export async function me() {
-  const r = await (await send('GET', API + 'about?fields=user(displayName)')).json();
-  return (r.user && r.user.displayName) || '';
+  const u = (await (await send('GET', API + 'about?fields=user(displayName,emailAddress,photoLink)')).json()).user || {};
+  return { name: u.displayName || '', email: u.emailAddress || '', photo: u.photoLink || '' };
 }
 // A new folder, at the top of the reader's Drive or inside `parent`. `open` lets anyone with
 // the link read it; otherwise it is the reader's alone. Resolves to its ID.
@@ -127,6 +143,21 @@ export async function findFolder(name) {
   const q = "name = '" + name.replace(/['\\]/g, '\\$&') + "' and mimeType = '" + FOLDER + "' and 'root' in parents and trashed = false";
   const r = await (await send('GET', API + 'files?' + new URLSearchParams({ q, fields: 'files(id)', pageSize: '1' }))).json();
   return (r.files && r.files[0] && r.files[0].id) || '';
+}
+// Moves a file the app made from one folder to another.
+export async function move(id, to, from) {
+  await send('PATCH', API + 'files/' + id + '?' + new URLSearchParams({ addParents: to, removeParents: from, supportsAllDrives: 'true' }), ...json({}));
+}
+// Moves a file or folder the app made to the bin of whoever owns it, where it stays for 30 days.
+// One that is already gone counts as done.
+export async function trash(id) {
+  try { await send('PATCH', API + 'files/' + id + '?supportsAllDrives=true', ...json({ trashed: true })); } catch (err) { if (err.status !== 404) throw err; }
+}
+// What anyone with the link may do with a folder or file the app made: 'writer', 'reader', or '' when it isn't shared by link.
+export async function linkRole(id) {
+  const r = await (await send('GET', API + 'files/' + id + '/permissions?fields=permissions(type,role)&supportsAllDrives=true')).json();
+  const anyone = (r.permissions || []).filter((p) => p.type === 'anyone').map((p) => p.role);
+  return anyone.includes('writer') ? 'writer' : anyone.length ? 'reader' : '';
 }
 // Whether a folder or file the app made is still there, and not in the bin.
 export async function exists(id) {

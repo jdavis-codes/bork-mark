@@ -28,7 +28,11 @@ async function open({ model = false, touch = true, sw = false } = {}) {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) page.errors.push(m.text()); });
   // With the model blocked, WebKit reports the speech worker's library failing to import: expected.
-  if (!model) page.on('pageerror', () => { page.errors = page.errors.filter((e) => e !== 'Importing a module script failed.'); });
+  // So is its other way of saying that a download the test itself refused did not load ("Fetch API
+  // cannot load https://cdn.jsdelivr.net/…onnxruntime… due to access control checks"), which is
+  // what it says when the refusal lands as the page is being left.
+  const blocked = (e) => e === 'Importing a module script failed.' || (/cannot load https?:\/\/\S*(transformers|onnxruntime|huggingface)/i.test(e) && /access control checks/.test(e));
+  if (!model) { const drop = () => { page.errors = page.errors.filter((e) => !blocked(e)); }; page.on('pageerror', drop); page.on('console', drop); }
   if (!model) await page.route(/transformers|onnxruntime|huggingface/, (r) => r.abort());   // no speech model unless asked
   page.on('dialog', (d) => d.accept());
   return { browser, ctx, page };
