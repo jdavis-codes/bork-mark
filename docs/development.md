@@ -42,7 +42,7 @@ Setting it up, once:
    ```
 3. Put that address (no trailing slash) in `WORKER` at the top of `js/feedback.js`.
 
-`worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
+`worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. `LABELS` there names the repository's labels a message may be given; the app lists them, drawn as GitHub draws them, under the Label button. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
 
 Without a terminal, Cloudflare can build it from the repository instead: Workers & Pages, Create, import the repository, with the root directory `worker` and the deploy command `npx wrangler deploy`; then add `GITHUB_TOKEN` as a secret under the worker's Settings, Runtime variables and secrets (not under Build, and as a Secret, not a variable: a variable's value is printed in build logs), and deploy. That is how the running worker is set up, so a push to the production branch chosen there (Settings, Build) publishes it.
 
