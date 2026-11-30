@@ -1273,7 +1273,7 @@
       </div>
       </div>
       <div id="capParas" class="stack">
-        <p class="muted">The paragraph you bookmarked is always included. Needs the book text; existing quotes update too.</p>
+        <p class="muted">The paragraph you bookmarked is always included; existing quotes update too. Ignored when the book has no text: 45 s before and 15 s after are captured.</p>
         <div class="field">
         <div class="fieldhead"><label for="parasBefore">Extra paragraphs before</label><output id="parasBeforeOut" for="parasBefore"></output></div>
         <input id="parasBefore" type="range" min="0" max="5" step="1">
@@ -1404,8 +1404,8 @@
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
       </div>
       <div class="field beside">
-        <div class="fieldhead"><label for="speechRuntime">Its runtime</label><button type="button" class="tipbtn" popovertarget="tipSpeechRuntime" aria-label="About the runtime"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechRuntime" class="tip" popover>The program the speech model runs in comes in several builds. The smallest is all the app needs. The library’s own choice is larger, and in Safari it has used so much memory that the page was reloaded; it is here only for comparing.</div></div>
-        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+        <div class="fieldhead"><label for="speechRuntime">Its runtime</label><button type="button" class="tipbtn" popovertarget="tipSpeechRuntime" aria-label="About the runtime"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechRuntime" class="tip" popover>The program the speech model runs in comes in several builds. The smallest is all the app needs. The large build is the one the app used before, picked by the library it comes with; in Safari it has used so much memory that the page was reloaded, and it is here only for comparing.</div></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Large build</option></select></div>
       </div>
       <div class="field beside">
         <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipMarkPlace" class="tip" popover>How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).</div></div>

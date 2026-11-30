@@ -5633,3 +5633,49 @@ _**Agent (claude-fable-5-2 2026-11-30 04:30:46Z)**_
 <summary>Tool use: **Read**</summary>
  `/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/tips-open.png`
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:58Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Stop the local server, commit with the chat logs, push to develop and clean up
+
+```bash
+pkill -f "http.server 8793" ; cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && cp /Users/jasper/Documents/Projects/bork-mark/.ai-chats/*.md .ai-chats/ && git add -A && git commit -q -m "Settings → Diagnostics: each row's explanation is behind an ⓘ beside its name, shown over the sheet at a tap, in place of one long paragraph under the three. CLAUDE.md: long explanations of settings go behind an ⓘ
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -1; cd /Users/jasper/Documents/Projects/bork-mark && git worktree remove "$OLDPWD" && git branch -D tips | tail -1
+```
+
+```text
+   9b79c6b..88c7dbb  HEAD -> develop
+Deleted branch tips (was 88c7dbb).
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:31:05Z)**_
+
+The Diagnostics explanations are now behind ⓘ buttons, pushed to `develop` (`88c7dbb`, deploying). (The "failed" background task just now is the local preview server I stopped after the screenshots.)
+
+**The ⓘ popups**
+
+- Each of the three rows (Speech model, Its runtime, Bookmark's place) has an ⓘ beside its name. A tap shows that row's explanation in a card over the sheet; a tap anywhere else puts it away.
+- I checked it in headless Chrome at iPhone size: the rows line up and the popup opens. It has not been seen in Safari yet.
+- The card opens in the middle of the screen, not beside its ⓘ, so it covers the rows above. Say if you'd rather it sat next to the button.
+- I only converted the Diagnostics rows. Five older notes are also long: Snap to sentences, the citation preview, Notice pictures and tables, Find quotes while locked, and Accent color. I left them as they are; say if you want them moved behind an ⓘ too.
+- The rule is now in CLAUDE.md, so future settings follow it.
+
+**Paragraph bounds with no text**
+
+There aren't any. Paragraphs come only from the book's text, so without it "Measure by: Paragraphs" has nothing to measure:
+
+- The app hears a fixed 45 s before the tap and 15 s after it, whatever the paragraph sliders say.
+- The bookmark shows that transcript as heard, with the status "Heard, no book text yet".
+- If the text is added later, those bookmarks are matched against it and the quote is redrawn to whole paragraphs, since the heard words are kept until then.
+
+The settings note under Paragraphs does say "Needs the book text", but it doesn't say what happens without it, and the choice isn't disabled for a book that has none.
+
+---
+
+_**User (2026-11-30 04:32:19Z)**_
+
+lets add "ignored and defualt 45 before and 15 after are kpet if no text is uploaded" to the settings. page why did we remove old large runtime from the selector?
