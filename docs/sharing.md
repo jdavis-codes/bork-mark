@@ -13,7 +13,7 @@ Sharing is in beta. See [Current limits](#current-limits) before relying on it.
 
 ## Sharing a book of yours
 
-The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…** uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “Bork Mark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
+The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…**, then **Upload to Google Drive**, uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “Bork Mark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
 
 You can also make the folder by hand: put in the audio, and the EPUB and PDFs if you have them, and share it with “Anyone with the link”.
 
@@ -80,5 +80,6 @@ The preview is the same for every book. It cannot name the book or the person, b
 ## Current limits
 
 - **Sign-in is limited to beta testers** while the app's Google consent screen is unpublished.
-- **Whether Google accepts a reader's files** in a folder someone else shared, once edit access is given, is still being tried.
+- **One account on two devices is two readers.** Each copy of the app writes its own bookmark files, so bookmarks made on one device can be seen on the other but not changed there.
+- **A share that is cut short** leaves a part-filled folder in your Drive. Sharing again makes a new one; delete the old one in Google Drive.
 - **A copy of the app needs its own Google keys** for any of this to appear. See [Development](development.md#google-keys).
