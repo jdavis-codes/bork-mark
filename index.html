@@ -862,7 +862,7 @@
   .filerow a { color: var(--accent); }
   .textfield { width: 100%; font: inherit; font-size: 16px; color: inherit; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
   /* intro guide: one step at a time */
-  #introDlg { text-align: center; }
+  #introDlg { text-align: center; max-height: 94dvh; }   /* its tallest steps (what a book is made of, the Home Screen) fit without scrolling */
   #introArt { width: 96px; height: 96px; margin: 18px auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--tint); color: var(--accent); }
   #introArt svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   /* the Home Screen step: the icon as it will look, and the colours it can have */
@@ -892,7 +892,8 @@
   #introNote { margin: 12px auto 0; max-width: 34ch; }
   #introHow li { counter-increment: how; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 8px; align-items: start; }
   #introHow li::before { content: counter(how); width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
-  #introHow .dots, #introArrow .dots { letter-spacing: 1px; font-size: 0.8em; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+  /* the dots sit in the middle of their pill: the spacing after the last one is made up on the left, and the pill is as tall as it says */
+  #introHow .dots, #introArrow .dots { display: inline-flex; align-items: center; justify-content: center; height: 1.5em; line-height: 1; vertical-align: -0.28em; letter-spacing: 1px; font-size: 0.8em; padding: 0 6px 0 7px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
   /* drawn to look like the row in the iOS share sheet */
   .sheetrow { grid-column: 2; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); font-weight: 500; }
   .sheetrow svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -1480,9 +1481,9 @@
     </ol>
     <ul id="introKinds" hidden>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z"/></svg><span><b>Audiobook</b> M4B, M4A or MP3. It plays, and bookmarks listen to it.</span></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6"/></svg><span><b>Book text</b> An EPUB, Markdown or plain text. Quotes come out in the book’s exact words.</span></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6"/></svg><span><b>Page scan</b> A PDF of the print edition. Quotes get its page numbers.</span></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12H8zM16 4v4h4M8 8H4v12h12M11 16v-3M14 16v-5M17 16v-2"/></svg><span><b>Extras</b> The PDF that came with the audiobook: figures, tables, notes.</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6"/></svg><span><b>Book text</b> An EPUB, Markdown or plain text. If added, quotes come out in the book’s exact words.</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6"/></svg><span><b>Page scan</b> A PDF of the print edition. If added, quotes get its page numbers.</span></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12H8zM16 4v4h4M8 8H4v12h12M11 16v-3M14 16v-5M17 16v-2"/></svg><span><b>Extras</b> The PDF that came with the audiobook. If added, its figures, tables and notes are a tap away.</span></li>
     </ul>
     <p id="introNote" class="muted" hidden>Look for Install or Add to Home Screen in your browser’s menu.</p>
     <button id="introInstall" class="primary" hidden>Install Bork Mark</button>
