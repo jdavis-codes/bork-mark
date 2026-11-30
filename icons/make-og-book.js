@@ -1,6 +1,8 @@
 // Draws the link previews in use (Open Graph images, 1200 × 630): og-book.png for the app and
-// og-book-shared.png for a link to a shared book (shared.html). The older pictures, og.png and
-// og-shared.png, are drawn by make-og.js and kept. Run after changing the wording or Borky:
+// og-book-shared.png for a link to a shared book (shared.html); and the repository's banner
+// (docs/img/banner.png, 1280 × 640: the README's top, and GitHub's social preview, which is
+// uploaded by hand in the repository's settings). The older pictures, og.png and og-shared.png,
+// are drawn by make-og.js and kept. Run after changing the wording or Borky:
 //   node icons/make-og-book.js
 // Borky (js/borky.js, borky.css, stopped BARK_AT ms into his bark) on the left, barking at the open
 // book from his sketch-in, seen close: the left page's bottom corner, the spine, and the bookmark.
@@ -12,14 +14,15 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
-const W = 1200, H = 630;
 const BARK_AT = 650;
 const INK = '#1c1b19', PINK = '#ff96dd', HIGHLIGHT = '#ffc8ec';
 const COVER = '#e6dfcc';   // the cover: a light cream, a little darker than the background
 // A <mark> in a line is highlighted
+// file: relative to icons/; w × h: the picture's size (1200 × 630 when not given); balance: even out the subtext's lines
 const CARDS = [
   { file: 'og-book.png', title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
   { file: 'og-book-shared.png', title: 'Listen and take notes together on BorkMark', line: 'Someone shared an audiobook with you. Read each other’s <mark>bookmarks and notes</mark>, saved in Google Drive.' },
+  { file: '../docs/img/banner.png', w: 1280, h: 640, balance: true, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
 ];
 
 const SLOPE = 0.5 * (283.932 - 281.53247) / (243.048 - 226.49595);   // half the lean of the page's bottom edge in js/borky.js
@@ -28,8 +31,12 @@ const LW = 16;                  // the lines' width
 const GAP = 22;                 // between the page's left edge and the cover's
 const SH = 14;                  // drop shadows, as in Borky's drawing: the shape in grey, this far down and right
 const E = 48;                   // the cover from the bottom edge and from Borky; Borky from the left edge
-const CX = 520;                 // the left page's left edge
-const G = 1110;                 // the spine
+const shadow = (d, k = 1, o = 0.3) => `<path transform="translate(${SH * k} ${SH * k})" d="${d}" style="fill:#2d2d2d;opacity:${o}"/>`;
+
+const page = (c) => {
+const W = c.w || 1200, H = c.h || 630;
+const CX = Math.round(520 * W / 1200);   // the left page's left edge
+const G = W - 90;                        // the spine
 const FLOOR = H - E - LW / 2;   // the cover's bottom (its line's centre); the pages rest on it at the spine
 const CY = FLOOR - (G - CX) * SLOPE;                     // the left page's bottom-left corner
 const yAt = (x) => CY + (x - CX) * SLOPE;                // the left page's bottom edge
@@ -40,7 +47,6 @@ const TX = CX + 56, NUM = CX + 52;                       // the words' left edge
 const coverD = `M ${CX - GAP - LW} -20 V ${FLOOR} H ${W + 20} V -20 Z`;
 const pageD = `M ${CX} -20 V ${CY.toFixed(1)} L ${G} ${FLOOR} L ${W + 20} ${(FLOOR - (W + 20 - G) * SLOPE).toFixed(1)} V -20 Z`;
 const ribbonD = `M ${RIB.x} -20 V ${RIB.end} l ${RIB.w / 2} -24 l ${RIB.w / 2} 24 V -20 Z`;
-const shadow = (d, k = 1, o = 0.3) => `<path transform="translate(${SH * k} ${SH * k})" d="${d}" style="fill:#2d2d2d;opacity:${o}"/>`;
 const book = `<svg class="book" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
   ${shadow(coverD)}
   <path d="${coverD}" style="fill:${COVER};stroke:${INK};stroke-width:${LW};stroke-linejoin:round"/>
@@ -51,7 +57,7 @@ const book = `<svg class="book" viewBox="0 0 ${W} ${H}" width="${W}" height="${H
   <path d="${ribbonD}" style="fill:${PINK}"/>
 </svg>`;
 
-const page = (c) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/borky.css"><style>
+return `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/borky.css"><style>
   html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; position: relative; background: #f1efe8;
     color: ${INK}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   .book { position: absolute; inset: 0; }
@@ -61,7 +67,7 @@ const page = (c) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet"
   .words { left: ${TX}px; width: ${RIB.x - TX - 44}px; bottom: ${(H - CY + 70).toFixed(1)}px; }
   .num { left: ${NUM}px; top: ${(yAt(NUM) - 52).toFixed(1)}px; font-size: 22px; color: #9a968c; }
   h1 { margin: 0 0 16px; font-size: ${c.title.length > 20 ? 55 : 100}px; line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; }
-  p { margin: 0; font-size: 33px; line-height: 1.36; color: #4f4c45; text-wrap: pretty; }
+  p { margin: 0; font-size: 33px; line-height: 1.36; color: #4f4c45; text-wrap: ${c.balance ? 'balance' : 'pretty'}; }
   sup { font-size: 0.55em; line-height: 0; vertical-align: 0.75em; margin-left: 0.06em; color: #8a867c; font-weight: 600; }
   p sup { margin: 0 0.18em 0 0; }
   /* a highlighter's stroke: the lower part of the line, a little uneven */
@@ -99,10 +105,11 @@ const page = (c) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet"
     requestAnimationFrame(() => { window.posed = true; });
   });
 </script>`;
+};
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
 (async () => {
-  const browser = await chromium.launch(), tab = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  const browser = await chromium.launch(), tab = await browser.newPage({ deviceScaleFactor: 1 });
   let html = '';
   // The page and the app's files are handed to the browser from here: no server needed.
   await tab.route('http://og.local/**', (r) => {
@@ -112,11 +119,12 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
     return f.startsWith(ROOT) && fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' }) : r.fulfill({ status: 404 });
   });
   for (const card of CARDS) {
+    await tab.setViewportSize({ width: card.w || 1200, height: card.h || 630 });
     html = page(card);
     await tab.goto('http://og.local/');
     await tab.waitForFunction(() => window.posed);
     await tab.screenshot({ path: path.join(__dirname, card.file) });   // drawn at the picture's own size: nothing is resized
-    console.log('wrote icons/' + card.file);
+    console.log('wrote ' + path.relative(ROOT, path.join(__dirname, card.file)));
   }
   await browser.close();
 })();
