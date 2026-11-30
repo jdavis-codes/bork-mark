@@ -9,7 +9,7 @@ import { renderMarks } from './marks.js';
 import { cur, renderTime } from './player.js';
 import { queueBusy, runQueue } from './queue.js';
 import { modelState, transcribe, warmModel } from './speech.js';
-import { canWork, save } from './state.js';
+import { byWords, canWork, save } from './state.js';
 import { entryAt, findInBook } from './text/book.js';
 import { audio } from './ui/dom.js';
 
@@ -87,7 +87,7 @@ async function namingPass(auto) {
           let r;
           naming = true;
           try {
-            r = await transcribeAround(mine.source, ch.start + LISTEN + later, LISTEN, 0, transcribe, (stage) => crumb(stage && 'naming chapters: ' + stage));
+            r = await transcribeAround(mine.source, ch.start + LISTEN + later, LISTEN, 0, transcribe, (stage) => crumb(stage && 'naming chapters: ' + stage), byWords());
           } finally { naming = false; crumb(null); }
           if (cur !== mine) break;
           const loc = findInBook(mine.text, r.words, 0);

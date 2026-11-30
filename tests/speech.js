@@ -118,7 +118,7 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   m = (await saved(page)).books[0].marks[0];
   const quote = (m.before || '') + (m.after || '');
   check('long capture: quote found', m.status === 'done', m.status + ' ' + (m.error || ''));
-  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 30 s/)).length === 2,
+  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed (29|30|31) s/)).length === 1 && (await logLines(page, /transcribed 1[4-6] s/)).length === 2,   // the start whole; the piece around the bookmark cut at it
     (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
   check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
   check('…starting and ending where the capture does', /^.{0,160}(chicken leg|Rice is often|juice of lemons)/.test(quote) && /(dirty face|Mend the coat|badly strained|birth to kittens)[^.]*\.?.{0,120}$/.test(quote), quote.slice(0, 50) + ' … ' + quote.slice(-50));

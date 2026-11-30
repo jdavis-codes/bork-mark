@@ -1393,7 +1393,11 @@
         <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
         <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
       </div>
-      <p class="muted">For testing: which build of the model that hears quotes is loaded. The library’s choice is larger and has made Safari reload the page for memory; the log records which one was used.</p>
+      <div class="field beside">
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
+        <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
+      </div>
+      <p class="muted">For testing. Speech model: which build of the model that hears quotes is loaded; the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word. The log records both.</p>
     </section>
 
     <section>

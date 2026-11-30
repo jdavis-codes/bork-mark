@@ -4340,3 +4340,460 @@ export async function transcribe(pcm) {
 0
 ```
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:16:26Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Fix the unused import, lint, commit with the chat logs, push to develop and clean up
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='js/speech.js'; s=open(p).read()
+old="import { CHANNEL } from './version.js';\n"; assert old in s; open(p,'w').write(s.replace(old,""))
+EOF
+npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; cp /Users/jasper/Documents/Projects/bork-mark/.ai-chats/*.md .ai-chats/; git diff --numstat | cat; git add -A && git commit -q -m "The first transcription after the speech model loads no longer waits 30 s: the wait was there for crashes that came within seconds of a load, and the runtime build that looks to have caused them is no longer used. Each transcription still logs how long after the load it began; CLAUDE.md says where to put the wait back
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -1; cd /Users/jasper/Documents/Projects/bork-mark && git worktree remove "$OLDPWD" && git branch -D no-settle | tail -1
+```
+
+```text
+451	0	.ai-chats/2026-11-30_03-07-07Z-safari-mac-struggles-to.md
+1	1	CLAUDE.md
+13	27	js/speech.js
+0	1	tests/speech.js
+   dc531ec..ae5ec1b  HEAD -> develop
+Deleted branch no-settle (was ae5ec1b).
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:16:34Z)**_
+
+The 30 s wait is gone on `develop` (`ae5ec1b`, deploying); lint is clean, nothing else was run. A bookmark now starts transcribing as soon as the model is ready. Each transcription still logs how long after the load it began, so if iPhone crashes come back the log will show whether they cluster right after a load.
+
+**Why word timings exist**
+
+You're right that we don't need a time for every word. The one thing they are used for is finding which heard word was being spoken at the moment you tapped. We already know when the clip starts; what we don't know is how far the narrator had got by the bookmark. That word's position is then mapped into the book's text and becomes the point that splits the quote into before and after. In paragraph mode it decides which paragraph is "the" one, and the figure anchors use it too.
+
+The first word's time alone doesn't give that. Three cheaper ways to get the same answer:
+
+- **Phrase-level timestamps.** Whisper can mark the start and end of each phrase (a few seconds each) as part of normal decoding, without the extra work that per-word timing needs. We'd find the phrase containing the bookmark and estimate the word inside it by proportion. I'd expect it to land within a word or two.
+- **Pure proportion.** Assume an even reading pace across the clip. This is the cheapest, but a pause or a fast passage could put the point several words off.
+- **Cut the clip at the bookmark.** Transcribe the part before and the part after separately, so the split is simply where one ends. It is exact, but it risks a word chopped at the cut.
+
+I'd go with phrase-level timestamps, but I don't know how much time per-word timing actually costs. If it's 5%, it isn't worth touching; if it's 30%, it is. That is one of the things the timing page would tell us, and since you say the iPhone is already fast enough on the dev copy, it may not be worth building at all. Your call.
+
+---
+
+_**User (2026-11-30 04:19:40Z)**_
+
+<ide_opened_file>The user opened the file /Users/jasper/Documents/Projects/bork-mark/js/speech.js in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+I still don't get why need each word timing? if we have the first word time, then we clip the audio clip there, then run the text model, then search the text, and we can match from first word up right? we only need one anchor in time. or am i missing something
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:19:54Z)**_
+
+You're not missing anything about the start: the clip's start time is known, so matching the transcript to the text from its first word places where the quote begins, and where the transcript ends places where it ends. No word timings are needed for either.
+
+The one thing that doesn't give is the bookmark itself. The tap is not at the start of the clip; with the default capture it sits 45 s in, with 15 s after it. The app marks that point inside the quote: the text is stored as "before" and "after" the tap, paragraph mode picks the paragraph the tap fell in, and figure anchors tie an audio time to a place in the text. To know which word was being spoken 45 s into a 60 s clip, something has to say how far the narrator had got by then, and today that something is the per-word timings.
+
+Your idea does remove the need, if the cut is at the tap rather than only at the start:
+
+- transcribe the 45 s before the tap and the 15 s after it as two separate clips;
+- match each to the text;
+- the bookmark point is where the first one ends and the second begins.
+
+That is one anchor in time, as you say, and no word timings. The costs:
+
+- **A chopped word at the cut.** The tap usually lands mid-word, so each side may mishear its edge word. With the book's text that hardly matters, since the matcher tolerates a wrong word; without the text the transcript would show the seam.
+- **No saving in passes by itself.** 45 s is still two model windows and 15 s is one, so it's three passes, as now. The gain would come only from dropping the per-word timing work, and I don't know how large that is.
+
+So the trade is a simpler, exact split against a seam in the no-text case, for a speed gain I can't size without measuring. Given the iPhone is already fast enough for you, I'd leave it as it is unless speed becomes a complaint again.
+
+---
+
+_**User (2026-11-30 04:23:20Z)**_
+
+let's go for the change, i don't see how these downisdes could negatively effect anything. if a tap lands mid word, it doesn't matter becasue we always scan before and after with buffer. add this as a switchover in settings, and we can delete the old method if nothing goes wrong.
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:23:40Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read how clips are cut, who calls the listening function, and the worker's transcription call
+
+`git fetch -q origin develop && grep -n "clip\b\|clip(\|startTime" js/audio/container.js | cut -c1-170 | head -30; grep -rn "transcribeAround(" js | cut -c1-220; grep -n "bgQuotes" index.html js/settings-sheet.js | cut -c1-200; git show origin/develop:js/speech-worker.js | sed -n 95,125p`
+
+```text
+2:// boxes (duration, chapters, tags, cover; AAC or Opus audio), and cutting out a short clip at any time.
+134:  return { start: bytes[a], end: b < bytes.length ? bytes[b] : fileSize, startTime: times[a] };
+348:// Only a clip from the very start keeps the encoder's pre-skip; later clips start on their first sample.
+370:  const startTime = a === 0 ? 0 : Math.max(0, audio.timeOf(a) - opus.preSkip / 48000);
+371:  return { buffer: out.buffer, startTime };
+416:    async clip(t0, t1) {
+439:      return { buffer: out.buffer, startTime: audio.timeOf(a) };
+444:// Opens an audio file for clipping: {kind, duration, chapters, tags, clip(t0, t1)}.
+445:// clip() resolves to {buffer, startTime}: a small decodable piece of the file.
+447:// stop being readable ("The object can not be found here"), so a clip that fails
+468:    async clip(t0, t1) {
+470:      return { buffer: await bytes(r.start, r.end), startTime: r.startTime };
+js/queue.js:35:    const r = await transcribeAround(mine.source, T, back, fwd, transcribe, crumb);
+js/queue.js:74:          const r = await transcribeAround(mine.source, m.t, before, after, transcribe, crumb);
+js/chapter-names.js:90:            r = await transcribeAround(mine.source, ch.start + LISTEN + later, LISTEN, 0, transcribe, (stage) => crumb(stage && 'naming chapters: ' + stage));
+js/figures.js:81:    const r = await transcribeAround(mine.source, t + 8, 8, 8, transcribe, crumb);
+js/figures.js:240:    const r = await transcribeAround(mine.source, t, 12, 3, transcribe, crumb);
+js/audio/listen.js:39:export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}) {
+js/settings-sheet.js:58:  $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
+js/settings-sheet.js:90:  settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
+index.html:1349:        <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
+  return { vectors: out.data, size: out.dims[out.dims.length - 1], loadMs, runMs: performance.now() - t0 - loadMs };
+}
+
+// One request at a time, in the order they came.
+let turn = Promise.resolve();
+self.onmessage = (e) => { turn = turn.then(() => handle(e)); };
+async function handle(e) {
+  if (e.data.type === 'embed') {
+    const { id, texts } = e.data;
+    try {
+      await load(e.data.rt);
+      const r = await embed(texts);
+      self.postMessage({ type: 'done', id, ...r }, [r.vectors.buffer]);
+    } catch (err) {
+      self.postMessage({ type: 'error', id, message: String((err && err.message) || err) });
+    }
+    return;
+  }
+  const { id, audio, model, device, alt } = e.data;
+  try {
+    await load(e.data.rt);
+    const loaded = await ensure(model, device, alt), loadMs = loaded ? loaded.loadMs : 0;
+    if (!audio) {   // warm-up request: load the model and report back
+      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved, using });
+      return;
+    }
+    self.postMessage({ type: 'stage', stage: 'transcribing' });
+    const t1 = performance.now();
+    const out = await asr(audio, {
+      chunk_length_s: 30,
+      stride_length_s: 5,
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:23:54Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Install the speech library for Node in the scratchpad and check the sample recordings
+
+`S="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/nodebench"; mkdir -p "$S" && cd "$S" && npm init -y >/dev/null && npm i @huggingface/transformers@4.3.2 2>&1 | tail -2; cd /Users/jasper/Documents/Projects/bork-mark/tests/fixtures && for f in osr.wav osr10.wav osr11.wav; do ffprobe -v error -show_entries format=duration:stream=sample_rate,channels -of csv=p=0 $f; done; which ffmpeg`
+
+```text
+found 0 vulnerabilities
+8000,1
+33.623125
+8000,1
+33.623125
+8000,1
+32.784750
+/opt/homebrew/bin/ffmpeg
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:24:24Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Compare the current method with cutting at the tap, in Node: output shape, text and time
+
+```bash
+S="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/nodebench"; F=/Users/jasper/Documents/Projects/bork-mark/tests/fixtures; ffmpeg -v error -y -i $F/osr10.wav -i $F/osr11.wav -filter_complex "[0][1]concat=n=2:v=0:a=1,aresample=16000" -t 60 -ac 1 -f f32le "$S/clip.f32" && cat > "$S/bench.mjs" <<'EOF'
+import { pipeline } from '@huggingface/transformers';
+import fs from 'node:fs';
+const buf = fs.readFileSync(new URL('./clip.f32', import.meta.url));
+const pcm = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
+const asr = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-tiny.en_timestamped', { dtype: 'q8' });
+const run = async (label, audio, opts) => {
+  const t = performance.now();
+  const out = await asr(audio.slice(), { chunk_length_s: 30, stride_length_s: 5, ...opts });
+  console.log(label, ((performance.now() - t) / 1000).toFixed(1) + ' s', 'keys', Object.keys(out).join(','), 'chunks', out.chunks ? out.chunks.length : '-');
+  return out;
+};
+await run('warm', pcm.subarray(0, 16000 * 5), { return_timestamps: false });
+const k = 45 * 16000;
+for (let i = 0; i < 2; i++) {
+  const w = await run('whole, word timings', pcm, { return_timestamps: 'word' });
+  const a = await run('before, no timings ', pcm.subarray(0, k), { return_timestamps: false });
+  const b = await run('after, no timings  ', pcm.subarray(k), { return_timestamps: false });
+  const n = await run('whole, no timings  ', pcm, { return_timestamps: false });
+  if (i) {
+    const split = w.chunks.findIndex((c) => c.timestamp[0] >= 45);
+    console.log('OLD around the tap:', w.chunks.slice(split - 6, split).map((c) => c.text).join('') + ' |' + w.chunks.slice(split, split + 6).map((c) => c.text).join(''));
+    console.log('NEW around the tap:', a.text.slice(-45) + ' |' + b.text.slice(0, 45));
+    console.log('whole no timings == words text:', n.text.trim() === w.text.trim());
+    console.log('NEW full:', a.text + ' |' + b.text);
+    console.log('OLD full:', w.text);
+  }
+}
+EOF
+cd "$S" && node bench.mjs 2>&1 | grep -v "^$" | tail -30
+```
+
+```text
+warm 0.4 s keys text chunks -
+whole, word timings 3.8 s keys text,chunks chunks 146
+before, no timings  1.2 s keys text chunks -
+after, no timings   0.4 s keys text chunks -
+whole, no timings   1.7 s keys text chunks -
+whole, word timings 3.5 s keys text,chunks chunks 146
+before, no timings  1.2 s keys text chunks -
+after, no timings   0.4 s keys text chunks -
+whole, no timings   1.7 s keys text chunks -
+OLD around the tap:  River is a clear spring. Kick | the ball straight and follow through.
+NEW around the tap:  huge river is a clear spring kick the bottom | straight and follow through. Help the woman 
+whole no timings == words text: false
+NEW full:  The birch canoes slid on the smooth planks. Glue the sheet to the dark blue background. It is easy to tell the depth of a well. These days the chicken leg is a rare dish. Rice is often served in round bowls. The juice of lemon makes fine punch. The box was thrown beside the punk truck. The hogs are fed chopped corn and garbage Four hours of study work faced us A large size and stockings is hard to sell The boy was there when the sun rose a rod is used to catch paint salmon The source of the huge river is a clear spring kick the bottom | straight and follow through. Help the woman get back to her feet. The pot of tea helps to pass the evening. Smokey fires lacks laminar heat. The soft cushion broke the man's fall.
+OLD full:  The birch canoes slid on the smooth planks. Glue the sheet to the dark blue background. It is easy to tell the depth of a well. These days the chicken leg is a rare dish. Rice is often served in round bowls. The juice of lemon makes fine punch. The box was thrown beside the punk truck. The hogs are fed chopped corn and garbage. Four hours of study worked face to us. A large size and stockings is hard to sell. The boy was there when the sun rose. A rod is used to catch paint salmon. The source of the Hootz River is a clear spring. Kick the ball straight and follow through. Help the woman get back to her feet. The pot of tea helps to pass the evening. Smokey fires lacks flame and heat. The soft cushion broke the man's fall. this
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:24:40Z)**_
+
+<think><details><summary>Thought Process</summary>
+Timing a 60 s clip in Node, cutting at the tap took 1.6 s against 3.5–3.8 s with word timings, and the seam misheard only one word. I'm building the switch now.
+
+</details></think>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:02Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Add cutting the clip at the tap as the default way to place a bookmark, with a Diagnostics switch back to word timings, and lint
+
+```bash
+git fetch -q origin develop && W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b cut-at-tap "$W" origin/develop && cd "$W" && python3 - <<'EOF'
+p='js/audio/listen.js'; s=open(p).read()
+old="import { tokenize } from '../text/book.js';\n"
+assert old in s; s=s.replace(old,"import { detail } from '../log.js';\nimport { settings } from '../state.js';\nimport { tokenize } from '../text/book.js';\n")
+a=s.index("// ---------- one bookmark, end to end ----------")
+new='''// ---------- one bookmark, end to end ----------
+// Cuts the audio around time T, transcribes it with the supplied function and
+// returns the spoken words plus the index of the word at T.
+//
+// Which word was being spoken at T is found by cutting the clip there: what
+// comes before T and what comes after are heard separately, and T is where
+// the first ends. A word the cut falls in may be misheard on either side,
+// which the matching against the book's text allows for. The earlier way
+// (Settings → Diagnostics, "Word timings") hears the clip whole and asks the
+// model when each word was said, which took over twice as long (3.5 s against
+// 1.6 s for a minute of audio, measured in Node).
+const SLIVER = 8000;   // samples: half a second or less on one side of T is not worth hearing by itself
+export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}) {
+  onStage('cutting the audio clip');
+  const c = await source.clip(T - before, T + after);
+  onStage('decoding the audio clip');
+  const pcm = to16kMono(await decode(c.buffer, 16000));   // already 16 kHz: this only mixes to mono
+  onStage('transcribing');
+  if (settings.markPlace === 'words') {
+    const out = await transcribe(pcm, true);
+    const words = [], times = [];
+    for (const ch of out.chunks) {
+      const start = ch.timestamp && ch.timestamp[0] != null ? ch.timestamp[0] : 0;
+      for (const w of tokenize(ch.text).words) { words.push(w); times.push(start); }
+    }
+    let split = times.findIndex((t) => t >= T - c.startTime);
+    if (split < 0) split = words.length;
+    return { words, split, transcript: out.text.trim() };
+  }
+  let cut = Math.round((T - c.startTime) * 16000);
+  if (cut < SLIVER) cut = 0; else if (pcm.length - cut < SLIVER) cut = pcm.length;
+  // Each side is a copy: sending audio to the speech worker hands its memory over.
+  const hear = async (from, to) => (to > from ? (await transcribe(pcm.slice(from, to), false)).text.trim() : '');
+  const lead = await hear(0, cut), rest = await hear(cut, pcm.length);
+  const words = tokenize(lead).words, split = words.length;
+  words.push(...tokenize(rest).words);
+  detail('heard ' + split + ' words before the bookmark and ' + (words.length - split) + ' after');
+  return { words, split, transcript: (lead + ' ' + rest).trim() };
+}
+'''
+s=s[:a]+new; open(p,'w').write(s)
+
+p='js/speech.js'; s=open(p).read()
+for old,newt in [
+ ("function asrRequest(pcm) {\n  return ask({ audio: pcm || null, model: MODEL,","function asrRequest(pcm, words) {\n  return ask({ audio: pcm || null, words, model: MODEL,"),
+ ("export async function transcribe(pcm) {","// `words`: also ask when each word was said (the earlier way of placing a bookmark, see listen.js).\nexport async function transcribe(pcm, words = false) {"),
+ ("  const r = await asrRequest(pcm);\n","  const r = await asrRequest(pcm, words);\n"),
+]:
+    assert old in s, old; s=s.replace(old,newt)
+open(p,'w').write(s)
+
+p='js/speech-worker.js'; s=open(p).read()
+old="  const { id, audio, model, device, alt } = e.data;"
+assert old in s; s=s.replace(old,"  const { id, audio, words, model, device, alt } = e.data;")
+old="      return_timestamps: 'word',"
+assert old in s; s=s.replace(old,"      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together")
+open(p,'w').write(s)
+
+p='js/state.js'; s=open(p).read()
+old="  speechRuntime: 'auto',"
+assert old in s; s=s.replace(old,"  markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js\n  speechRuntime: 'auto',",1)
+open(p,'w').write(s)
+
+p='js/settings-sheet.js'; s=open(p).read()
+old="  $('speechRuntime').value = settings.speechRuntime;"
+assert old in s; s=s.replace(old,old+"\n  $('markPlace').value = settings.markPlace === 'words' ? 'words' : 'cut';")
+old="  settings.speechRuntime = $('speechRuntime').value || 'auto';"
+assert old in s; s=s.replace(old,old+"\n  settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';")
+open(p,'w').write(s)
+
+p='index.html'; s=open(p).read()
+a=s.index('<p class="muted">For testing: which build of the model'); b=s.index('</section>',a)
+new='''<div class="field beside">
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
+        <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
+      </div>
+      <p class="muted">For testing. Speech model: which build of the model that hears quotes is loaded; the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word. The log records both.</p>
+    '''
+s=s[:a]+new+s[b:]; open(p,'w').write(s)
+EOF
+grep -n "out.chunks\|chunks:" js/speech-worker.js | cut -c1-160; grep -rn "transcribe(" js | grep -v "^js/audio/listen.js\|^js/speech.js" | cut -c1-140; grep -n "transcribed\|words heard\|chunks" tests/speech.js | cut -c1-170 | head; node --check js/audio/listen.js && npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5
+```
+
+```text
+128:    self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });
+27:  console.log('  info ' + (await logLines(page, /ready in|transcribed/)).map((l) => l.slice(13)).join(' | '));
+121:  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 3
+122:    (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:08Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check the long-capture test's expectation and who else imports the listening module
+
+`cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && sed -n 112,123p tests/speech.js | cut -c1-330; grep -ln "listen.js" *.html tests/*.js js/*.js js/*/*.js 2>/dev/null; sed -n 1,12p js/ui/dom.js | cut -c1-120`
+
+```text
+    s.settings.capture = { mode: 'time', before: 110, after: 15, parasBefore: 1, parasAfter: 1 };
+    s.books[0].marks = [{ id: 'long', t: 125, created: 1, status: 'pending' }];
+    localStorage.setItem('borkmark.v1', JSON.stringify(s));
+  });
+  await page.goto(BASE); await page.click('.book');
+  await settled(page);
+  m = (await saved(page)).books[0].marks[0];
+  const quote = (m.before || '') + (m.after || '');
+  check('long capture: quote found', m.status === 'done', m.status + ' ' + (m.error || ''));
+  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 30 s/)).length === 2,
+    (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
+  check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
+tests.html
+js/chapter-names.js
+js/figures.js
+js/queue.js
+js/state.js
+js/speech.js
+// Small helpers every screen uses: finding and making elements, writes that skip unchanged
+// values, icons, toasts and time formatting.
+
+export const $ = (id) => document.getElementById(id);
+export const audio = $('audio');
+
+// ---------- small helpers ----------
+export const fmt = (s) => {
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+};
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:31Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Pass the choice into the listening function so that module stays free of app state, fix the test's expectation, lint
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+import re
+p='js/audio/listen.js'; s=open(p).read()
+s=s.replace("import { detail } from '../log.js';\nimport { settings } from '../state.js';\n","")
+old="export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}) {"
+assert old in s; s=s.replace(old,"export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}, byWords = false) {")
+old="  if (settings.markPlace === 'words') {"; assert old in s; s=s.replace(old,"  if (byWords) {")
+old="  detail('heard ' + split + ' words before the bookmark and ' + (words.length - split) + ' after');\n"; assert old in s; s=s.replace(old,"")
+s=s.replace("// (Settings → Diagnostics, \"Word timings\") hears","// (`byWords`; Settings → Diagnostics, \"Word timings\") hears")
+open(p,'w').write(s)
+p='js/state.js'; s=open(p).read()
+old="export const canWork ="; assert old in s
+s=s.replace(old,"export const byWords = () => settings.markPlace === 'words';   // the earlier way of placing a bookmark (listen.js)\n"+old); open(p,'w').write(s)
+for p,pairs in {'js/queue.js':[("transcribe, crumb);","transcribe, crumb, byWords());")],
+  'js/figures.js':[("transcribe, crumb);","transcribe, crumb, byWords());")],
+  'js/chapter-names.js':[("crumb(stage && 'naming chapters: ' + stage));","crumb(stage && 'naming chapters: ' + stage), byWords());")]}.items():
+    s=open(p).read()
+    for o,n in pairs:
+        assert o in s,(p,o); s=s.replace(o,n)
+    m=re.search(r"import \{([^}]*)\} from './state.js';",s); assert m,p
+    names=sorted(set([x.strip() for x in m.group(1).split(',')]+['byWords']), key=str.lower)
+    s=s.replace(m.group(0),"import { "+", ".join(names)+" } from './state.js';"); open(p,'w').write(s)
+p='tests/speech.js'; s=open(p).read()
+old="(await logLines(page, /transcribed 30 s/)).length === 2,"
+assert old in s
+s=s.replace(old,"(await logLines(page, /transcribed 30 s/)).length === 1 && (await logLines(page, /transcribed 15 s/)).length === 2,   // the start whole; the piece around the bookmark cut at it")
+open(p,'w').write(s)
+EOF
+grep -n "import.*state.js" js/queue.js js/figures.js js/chapter-names.js | cut -c1-150; grep -n "transcribeAround(" tests.html | cut -c1-160; npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; sed -n 35,70p js/audio/listen.js
+```
+
+```text
+js/chapter-names.js:12:import { byWords, canWork, save } from './state.js';
+js/queue.js:11:import { byWords, canWork, save, settings } from './state.js';
+js/figures.js:12:import { byWords, canWork, save, settings } from './state.js';
+
+// ---------- one bookmark, end to end ----------
+// Cuts the audio around time T, transcribes it with the supplied function and
+// returns the spoken words plus the index of the word at T.
+//
+// Which word was being spoken at T is found by cutting the clip there: what
+// comes before T and what comes after are heard separately, and T is where
+// the first ends. A word the cut falls in may be misheard on either side,
+// which the matching against the book's text allows for. The earlier way
+// (`byWords`; Settings → Diagnostics, "Word timings") hears the clip whole and asks the
+// model when each word was said, which took over twice as long (3.5 s against
+// 1.6 s for a minute of audio, measured in Node).
+const SLIVER = 8000;   // samples: half a second or less on one side of T is not worth hearing by itself
+export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}, byWords = false) {
+  onStage('cutting the audio clip');
+  const c = await source.clip(T - before, T + after);
+  onStage('decoding the audio clip');
+  const pcm = to16kMono(await decode(c.buffer, 16000));   // already 16 kHz: this only mixes to mono
+  onStage('transcribing');
+  if (byWords) {
+    const out = await transcribe(pcm, true);
+    const words = [], times = [];
+    for (const ch of out.chunks) {
+      const start = ch.timestamp && ch.timestamp[0] != null ? ch.timestamp[0] : 0;
+      for (const w of tokenize(ch.text).words) { words.push(w); times.push(start); }
+    }
+    let split = times.findIndex((t) => t >= T - c.startTime);
+    if (split < 0) split = words.length;
+    return { words, split, transcript: out.text.trim() };
+  }
+  let cut = Math.round((T - c.startTime) * 16000);
+  if (cut < SLIVER) cut = 0; else if (pcm.length - cut < SLIVER) cut = pcm.length;
+  // Each side is a copy: sending audio to the speech worker hands its memory over.
+  const hear = async (from, to) => (to > from ? (await transcribe(pcm.slice(from, to), false)).text.trim() : '');
+  const lead = await hear(0, cut), rest = await hear(cut, pcm.length);
+  const words = tokenize(lead).words, split = words.length;
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>

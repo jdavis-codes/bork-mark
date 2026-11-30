@@ -110,7 +110,7 @@ async function handle(e) {
     }
     return;
   }
-  const { id, audio, model, device, alt } = e.data;
+  const { id, audio, words, model, device, alt } = e.data;
   try {
     await load(e.data.rt);
     const loaded = await ensure(model, device, alt), loadMs = loaded ? loaded.loadMs : 0;
@@ -123,7 +123,7 @@ async function handle(e) {
     const out = await asr(audio, {
       chunk_length_s: 30,
       stride_length_s: 5,
-      return_timestamps: 'word',
+      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
     });
     self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });
   } catch (err) {
