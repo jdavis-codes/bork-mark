@@ -116,10 +116,25 @@ $('introCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(link); } catch (e) { done = false; }
   $('introCopy').textContent = done ? 'Copied' : 'Couldn’t copy';
 });
+// The short steps (a picture, a title, a paragraph) are all as tall as the one with the most
+// text, so the sheet keeps its height and the title its place from one to the next. Measured
+// once the sheet is open, since it depends on the width and the type.
+function sizeBody() {
+  const body = $('introBody'), was = [...body.childNodes];
+  body.style.minHeight = '0';
+  let most = 0;
+  for (const s of steps()) {
+    if (s.kinds || s.home || !s.body) continue;
+    body.textContent = (!onIOS && s.other ? s.other : s.body).replace(/\{\w+\}/g, '▢').replace(/\*/g, '');
+    most = Math.max(most, body.offsetHeight);
+  }
+  body.replaceChildren(...was); body.style.minHeight = '';
+  if (most) $('introStep').style.setProperty('--tallest', most + 'px');
+}
 // The Home Screen step by itself, over the sheet of a shared book whose link is `shared`.
-export function showHome(shared) { after = null; only = true; link = shared || ''; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); }
+export function showHome(shared) { after = null; only = true; link = shared || ''; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); sizeBody(); }
 // `shared`: the link of the shared book the guide leads to, if any.
-export function showIntro(then, shared) { only = false; link = shared || ''; after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
+export function showIntro(then, shared) { only = false; link = shared || ''; after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); sizeBody(); welcome(); }
 $('introNext').addEventListener('click', () => {
   if (introAt < steps().length - 1) { turn(1); return; }
   const toAdd = !state.books.length && !after && !only;
