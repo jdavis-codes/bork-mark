@@ -130,6 +130,16 @@ function drive() {
   const cards = await page.evaluate(() => ({ theirs: [...document.querySelectorAll('#marks .mark.theirs')].map((n) => n.innerText.replace(/\s+/g, ' ')), mine: document.querySelectorAll('#marks .mark:not(.theirs)').length, count: document.getElementById('marksLabel').textContent }));
   check('another reader’s bookmark shows with their name, quote and note', cards.theirs.length === 1 && /Ana/.test(cards.theirs[0]) && /quick brown fox jumps/.test(cards.theirs[0]) && /Ana liked this/.test(cards.theirs[0]) && cards.mine === 1 && cards.count === '1', JSON.stringify(cards));
   check('their bookmark can’t be trimmed or deleted', await page.$$eval('#marks .mark.theirs .acts button', (l) => l.map((x) => x.getAttribute('aria-label')).join(',')) === 'Copy quote');
+  // The order menu has a row of readers in a shared book: each can be hidden and shown again.
+  await page.click('#markSort'); await page.waitForSelector('#menu .menupeople');
+  check('the Bookmarks menu lists the readers, all shown', (await page.$$eval('#menu .menupeople button', (l) => l.map((n) => n.textContent + ':' + n.getAttribute('aria-pressed')).join(' '))) === 'Mine:true Ana:true');
+  await page.waitForTimeout(350); await page.screenshot({ path: OUT + '/shared-filter.png' });
+  await page.click('#menu .menupeople button:has-text("Ana")'); await page.waitForTimeout(200);
+  check('unticking a reader hides their bookmarks, and the menu stays open', (await page.$$('#marks .mark.theirs')).length === 0 && (await page.$$('#marks .mark')).length === 1 && !!(await page.$('#menu')) && await page.$eval('#markSort', (n) => n.classList.contains('on')));
+  await page.click('#menu .menupeople button:has-text("Mine")'); await page.waitForTimeout(200);
+  check('with everyone hidden the list says so', /hidden/.test(await page.textContent('#marks')) && (await saved(page)).books[0].drive.hide.length === 2);
+  await page.click('#menu .menupeople button:has-text("Ana")'); await page.click('#menu .menupeople button:has-text("Mine")'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  check('ticking them again brings the bookmarks back', (await page.$$('#marks .mark')).length === 2 && !(await page.$('#menu')) && await page.$eval('#marksDlg', (n) => n.open));
   // A note of one's own.
   await page.click('#marks .mark:not(.theirs) button[aria-label="Add a note"]'); await page.waitForSelector('#marks .noteedit textarea');
   await page.fill('#marks .noteedit textarea', 'My own thought'); await page.click('#marks .noteedit button.primary'); await page.waitForTimeout(400);

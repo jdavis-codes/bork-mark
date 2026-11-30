@@ -8,6 +8,7 @@ import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
 import { $, audio, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
 import { openFigure, showPdfPage } from './viewer.js';
 import { log } from './log.js';
@@ -159,16 +160,16 @@ export function renderMarks() {
   $('marksBtn').setAttribute('aria-label', 'Bookmarks' + (n ? ', ' + n : '') + (waiting ? ', ' + waiting + ' still being processed' : ''));
   $('marksBtn').classList.toggle('on', waiting > 0);
   const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
-  $('markOrder').value = order;
-  $('markSort').classList.toggle('on', order !== 'book');
-  $('markSort').hidden = n < 2;   // nothing to put in order
+  const hide = hiddenWho(b), others = readers();
+  $('markSort').classList.toggle('on', order !== 'book' || hide.size > 0);
+  $('markSort').hidden = n < 2 && !others.length;   // nothing to put in order, and nobody to show or hide
   // The cards are only built while the sheet is open (opening it renders them),
   // so quotes arriving during playback just update the counts.
   if (!$('marksDlg').open) { list.textContent = ''; return; }
   // In a shared book the other readers' bookmarks are listed among one's own (shared.js keeps them, apart from these).
-  const all = b.marks.concat((cur.shared || []).flatMap((s) => s.marks));
+  const all = (hide.has('me') ? [] : b.marks).concat(others.filter((s) => !hide.has(s.id)).flatMap((s) => s.marks));
   if (!all.length) {
-    list.append(el('p', 'muted', 'None yet. Press Bookmark, or next / previous track on your headphones or watch.'));
+    list.append(el('p', 'muted', n || others.length ? 'Everyone’s bookmarks are hidden. The order button at the top shows them again.' : 'None yet. Press Bookmark, or next / previous track on your headphones or watch.'));
     return;
   }
   const shown = filter.trim() ? all.filter((m) => matches(b, m)) : all;
@@ -252,7 +253,38 @@ $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value)
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
 $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
-$('markOrder').addEventListener('change', (e) => { settings.markOrder = e.target.value; save(true); renderMarks(); });
+// The order button in the heading opens a menu: the orders, the one in use ticked, and in a shared
+// book a row of the readers under them, each a chip to show or hide that reader's bookmarks (one's
+// own among them). The row scrolls sideways when there are many. Who is hidden is kept with the book.
+const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
+const readers = () => (cur.shared || []).filter((s) => s.marks.length);
+const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
+function peopleRow() {
+  const b = cur.book, others = readers();
+  if (!b.drive || !others.length) return null;
+  const row = el('div', 'menupeople');
+  row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Whose bookmarks are shown');
+  for (const [key, name] of [['me', 'Mine'], ...others.map((x) => [x.id, x.who])]) {
+    const chip = el('button', '', name);
+    chip.type = 'button'; chip.prepend(icon(TICK));
+    chip.setAttribute('aria-pressed', String(!hiddenWho(b).has(key)));
+    chip.addEventListener('click', () => {
+      const hide = hiddenWho(b);
+      if (!hide.delete(key)) hide.add(key);
+      b.drive.hide = [...hide];
+      save(true);
+      chip.setAttribute('aria-pressed', String(!hide.has(key)));
+      renderMarks();
+    });
+    row.append(chip);
+  }
+  return row;
+}
+$('markSort').addEventListener('click', () => {
+  const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
+  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; save(true); renderMarks(); } })),
+    { inside: $('marksDlg'), foot: peopleRow() });
+});
 
 // ---- motion in the list ----
 const cardFor = (id) => Array.from(document.querySelectorAll('#marks .mark')).find((n) => n.dataset.id === id);
