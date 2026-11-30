@@ -59,4 +59,5 @@ When to run what:
 
 - Playwright's `devices['iPhone 13']` page is 390 × 664: Safari with its bars. The Home Screen app, which is how the app is used, is 390 × 844. Screenshots come out at the page's size times the scale factor (780 × 1328, or 780 × 1688), not at one fixed size.
 - Never resize a screenshot to a width and height written into the script. That is what stretched every contact sheet and the README pictures: 390 × 664 shots were forced into 390 × 844. Scale by one factor for both sides (`im.resize((round(w * k), round(h * k)))`, or `Image.thumbnail`), and lay a contact sheet out from each picture's own size.
+- The README's banner (`docs/img/banner.png`, 1280 × 460) and GitHub's social preview (`docs/img/social.png`, 1280 × 640, uploaded by hand in the repository's settings) are drawn by `icons/make-og-book.js` with the link previews.
 - README pictures (`docs/img/`): viewport 390 × 844 at `deviceScaleFactor: 2`, saved at 0.75 of that (585 × 1266). Keep them to the few that explain the app; the README shows four in one row, each with a caption. Use public-domain sample material, not a user's own files.

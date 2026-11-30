@@ -1,3 +1,5 @@
+<img src="docs/img/banner.png" alt="Borky, Bork Mark’s dog, barking at an open book whose page reads: Bork Mark, a browser-based audiobook player that transcribes bookmarks into quotes, on the go" width="100%">
+
 # Bork Mark
 
 Bookmark audiobooks from your headphones or watch, and get the passage back as text.
