@@ -7,14 +7,18 @@ import { runQueue } from './queue.js';
 import { settings, state } from './state.js';
 import { $ } from './ui/dom.js';
 
-const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
+// The models that can hear quotes; Settings → Diagnostics chooses (`speechModel`).
+// Moonshine gives no word timings, so with it a bookmark is always placed by
+// cutting the clip at the tap (`byWords` in state.js).
+const MODELS = { whisper: 'onnx-community/whisper-tiny.en_timestamped', moonshine: 'onnx-community/moonshine-tiny-ONNX' };
+const modelName = () => MODELS[settings.speechModel] || MODELS.whisper;
 
 // ---------- speech-to-text worker ----------
 let altRuntime = false;   // fetch the model's runtime from the second host
 export let asrWorker = null, asrSeq = 0, modelState = 'idle';   // idle | loading | ready | failed
 const asrJobs = new Map();
 function asrRequest(pcm, words) {
-  return ask({ audio: pcm || null, words, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
+  return ask({ audio: pcm || null, words, model: modelName(), device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
 }
 // Sends one request to the worker; the reply resolves it.
 function ask(message, transfer = []) {
@@ -95,7 +99,7 @@ async function loadModel() {
     try {
       const r = await asrRequest(null);
       log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (r.saved ? ', from the copy on this device' : ', downloaded') + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
-      if (r.using) log('speech model: ' + r.using);
+      if (r.using) log('speech model: ' + modelName().split('/').pop() + ', ' + r.using);
       return;
     } catch (err) {
       log('speech model failed, try ' + (attempt + 1) + ': ' + err.message + ' | online ' + navigator.onLine
