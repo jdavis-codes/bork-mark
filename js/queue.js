@@ -8,7 +8,7 @@ import { renderMarks } from './marks.js';
 import { cur } from './player.js';
 import { applyPlace, applyQuote } from './quotes.js';
 import { modelState, setQueueStatus, transcribe, warmModel } from './speech.js';
-import { canWork, save, settings } from './state.js';
+import { byWords, canWork, save, settings } from './state.js';
 import { findInBook } from './text/book.js';
 
 const LOCATE_BEFORE = 45, LOCATE_AFTER = 15;   // seconds of audio used to find the place when capturing by paragraph
@@ -32,7 +32,7 @@ async function placeFromEnds(mine, m, before, after) {
   const tailToo = z - m.t > PIECE - 10;   // the end is too far past the bookmark for one piece to hold both
   if (z - a < PIECE * (tailToo ? 3 : 2) + WORTH) return null;
   const hear = async (T, back, fwd) => {
-    const r = await transcribeAround(mine.source, T, back, fwd, transcribe, crumb);
+    const r = await transcribeAround(mine.source, T, back, fwd, transcribe, crumb, byWords());
     return findInBook(mine.text, r.words, r.split);
   };
   const head = await hear(a, 0, PIECE);
@@ -71,7 +71,7 @@ export async function runQueue() {
           applyPlace(m, place, mine.text);
           detail('quote: ' + m.status + ', confidence ' + m.confidence.toFixed(2));
         } else {
-          const r = await transcribeAround(mine.source, m.t, before, after, transcribe, crumb);
+          const r = await transcribeAround(mine.source, m.t, before, after, transcribe, crumb, byWords());
           m.words = r.words; m.split = r.split; m.transcript = r.transcript;
           if (mine.text) applyQuote(m, mine.text); else m.status = 'transcribed';
           detail('quote: ' + m.status + (m.confidence != null ? ', confidence ' + m.confidence.toFixed(2) : '') + ', ' + r.words.length + ' words heard');

@@ -1,23 +1,25 @@
 // The Add a book sheet: copies the audio, and the book text, page scan and extras if given, onto the device.
-// The files are picked here, or fetched from a shared folder whose link is pasted in (shared.js).
+// The files are picked here, or fetched from a shared folder (shared.js) whose link was opened or copied.
 
 import { openAudio } from './audio/container.js';
 import { storeText } from './book-files.js';
-import { canRead, folderOf } from './drive.js';
+import { canRead, folderOf, linkTo } from './drive.js';
 import { storeExtras } from './extras.js';
 import { freeHue } from './library.js';
 import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
 import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
-import { fetchBook, lookUp, reconnect } from './shared.js';
+import { coverOf, fetchBook, lookUp, reconnect } from './shared.js';
 import { store } from './storage.js';
-import { $, fmt, setFill, toast } from './ui/dom.js';
+import { $, el, fmt, icon, setFill, toast } from './ui/dom.js';
 
 // On iOS the file picker greys out M4B audiobooks whatever the input says it accepts (audio/*, .m4b):
 // the system does not count them as audio. So there the audio input accepts anything, and a file that
 // is not audio is turned away when it is read, as on any device.
-if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) $('addAudio').removeAttribute('accept');
+const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+if (onIOS) $('addAudio').removeAttribute('accept');
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 import { closeSheet } from './ui/sheets.js';
 import { detail, log, mb } from './log.js';
 
@@ -33,52 +35,99 @@ function renderPick({ key, hint }) {
   $('add' + key + 'Name').textContent = f ? f.name + ' · ' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(0) + ' MB') : hint;
   $('pick' + key).classList.toggle('chosen', !!f);
 }
+// A book is added from one of two sheets: Add a book, or the one for a book that arrived by link
+// (see openGot). `at` is the one in use, so progress and problems are said where the reader is looking.
+const ADD = { dlg: 'addDlg', status: 'addStatus', progress: 'addProgress', fill: 'addFill' };
+const GOT = { dlg: 'gotDlg', status: 'gotStatus', progress: 'gotProgress', fill: 'gotFill' };
+let at = ADD;
 // Progress while a book is being added: a message, and how far along (0 to 1).
 function addSay(msg, frac) {
-  $('addStatus').textContent = msg; $('addStatus').className = 'muted';
-  $('addProgress').style.visibility = frac == null ? 'hidden' : 'visible';   // keeps its space, so the sheet doesn't jump
-  if (frac != null) setFill($('addFill'), frac);
+  $(at.status).textContent = msg; $(at.status).className = 'muted';
+  $(at.progress).style.visibility = frac == null ? 'hidden' : 'visible';   // keeps its space, so the sheet doesn't jump
+  if (frac != null) setFill($(at.fill), frac);
 }
 function addBusy(on) {
-  $('addGo').disabled = on || !($('addAudio').files[0] || folderOf($('addLink').value));
-  $('addCancel').disabled = on; $('addLink').disabled = on;
+  $(at.dlg).classList.toggle('busy', on);
+  if (at === GOT) { $('gotGo').disabled = on || !got; $('gotClose').disabled = on; return; }
+  $('addGo').disabled = on || !$('addAudio').files[0];
+  $('addCancel').disabled = on; $('addPaste').disabled = on;
   for (const { key } of PICKS) $('add' + key).disabled = on;
-  $('addDlg').classList.toggle('busy', on);
 }
-function openAdd(link) {
+const warn = (msg) => { addSay(msg); $(at.status).className = 'warn'; };
+function openAdd() {
+  at = ADD;
   for (const pick of PICKS) { $('add' + pick.key).value = ''; renderPick(pick); }
-  $('addLink').value = link || ''; $('addLinkRow').hidden = !canRead; looked = null;
+  $('addPaste').hidden = !canRead;
   addSay(''); addBusy(false);
   if (!$('addDlg').open) $('addDlg').showModal();
-  if (link) lookAt();
 }
 $('addBtn').addEventListener('click', () => openAdd());
 
-// A link to a shared book, pasted in place of picking files. What the folder holds is looked
-// up a moment after typing stops, and said under the field before anything is downloaded.
-let looked = null, lookTimer = null;   // looked: { folder, result } once the folder has answered
-async function lookAt() {
-  const folder = folderOf($('addLink').value);
-  if (!folder || $('addAudio').files[0] || (looked && looked.folder === folder)) return;
-  looked = null;
-  addSay('Looking at the shared folder…');
-  try {
-    const result = await lookUp(folder);
-    if (folderOf($('addLink').value) !== folder || $('addDlg').classList.contains('busy')) return;
-    looked = { folder, result };
-    addSay(result.summary);
-  } catch (err) {
-    if (folderOf($('addLink').value) !== folder || $('addDlg').classList.contains('busy')) return;
-    addSay((err && err.message) || String(err)); $('addStatus').className = 'warn';
-  }
-}
-$('addLink').addEventListener('input', () => {
-  addBusy(false); clearTimeout(lookTimer);
-  if (!$('addLink').value.trim()) { looked = null; addSay(''); }
-  else if (!folderOf($('addLink').value)) { addSay('That isn’t a link to a shared folder'); $('addStatus').className = 'warn'; }
-  else lookTimer = setTimeout(lookAt, 500);
+// A book someone shared arrives by its link, which opens the sheet further down. The Home Screen
+// app has no address bar to put a link in, and a link tapped in Messages opens in Safari, which
+// keeps its own books. So Add a book has one button for it: copy the link, then tap. The
+// clipboard is read at that tap (iOS shows its Paste bubble); there is no field to type in.
+$('addPaste').addEventListener('click', async () => {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) { /* not allowed, or nothing there */ }
+  const folder = /drive=|\/folders\/|[?&]id=/.test(text) ? folderOf(text) : '';   // a link, not any long word that happens to be copied
+  if (!folder) { warn('No link to a shared book on the clipboard: copy the one you were sent first.'); return; }
+  const had = state.books.find((x) => x.drive && x.drive.folder === folder);
+  closeSheet($('addDlg'));
+  if (had) { await openBook(had.id); toast('Already in your library'); return; }
+  setTimeout(() => openGot(folder), 240);   // once Add a book has slid away
 });
-// Opened from a link (…#drive=ID): the book if it is already here, else the sheet with the link filled in.
+
+// ---------- a book that arrives by link ----------
+// It gets a sheet of its own in place of Add a book: the book's cover, title and what the folder
+// holds, the link to the folder, and one button. The folder is looked up as the sheet opens.
+let got = null;   // the folder as looked up, once it has answered
+// The pieces a folder can hold, as chips: the same pictures and names as the rows of Add a book.
+const KINDS = {
+  audio: ['Audiobook', 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z'],
+  text: ['Book text', 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6'],
+  pages: ['Page scan', 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6'],
+  extras: ['Extras', 'M8 4h8l4 4v12H8zM16 4v4h4M8 8H4v12h12M11 16v-3M14 16v-5M17 16v-2'],
+};
+const hours = (s) => (s >= 3600 ? Math.floor(s / 3600) + 'h ' : '') + Math.round((s % 3600) / 60) + 'm';
+async function openGot(folder) {
+  at = GOT; got = null;
+  $('gotTitle').textContent = 'A shared book'; $('gotAuthor').textContent = ''; $('gotHolds').textContent = ''; $('gotKinds').textContent = '';
+  $('gotCover').removeAttribute('src'); $('gotCover').style.setProperty('--hue', freeHue(state.books));
+  $('gotLink').href = 'https://drive.google.com/drive/folders/' + folder;
+  // On an iPhone a link always opens in Safari, never in the Home Screen app, and the two keep
+  // their own books. Safari can't tell whether the app is there, so anyone here in Safari is told,
+  // with one tap to take the link along. (Tapping a link does not copy it, and a page may only
+  // copy at a tap.) In the app, Add a book's chip takes it from there.
+  $('gotHome').hidden = !onIOS || installed(); $('gotCopy').dataset.link = linkTo(folder); $('gotCopyText').textContent = 'Copy link';
+  addSay('Looking at the shared folder…'); addBusy(false);
+  if (!$('gotDlg').open) $('gotDlg').showModal();
+  try {
+    const look = await lookUp(folder);
+    if (at !== GOT || !$('gotDlg').open) return;
+    got = look;
+    $('gotTitle').textContent = look.name; $('gotAuthor').textContent = look.author;
+    // How long it is (when the folder says), how much there is to download, and whose bookmarks come with it.
+    $('gotHolds').textContent = [look.duration ? hours(look.duration) : '', mb(look.size), look.readers ? 'bookmarks from ' + look.readers + (look.readers === 1 ? ' reader' : ' readers') : ''].filter(Boolean).join(' · ');
+    $('gotKinds').replaceChildren(...look.kinds.map((k) => { const chip = el('span', 'chip'); chip.append(icon(KINDS[k][1]), KINDS[k][0]); return chip; }));
+    addSay(''); addBusy(false);
+    coverOf(look).then((blob) => { if (blob && got === look && $('gotDlg').open) $('gotCover').src = URL.createObjectURL(blob); });
+  } catch (err) { if (at === GOT) warn((err && err.message) || String(err)); }
+}
+$('gotClose').addEventListener('click', () => closeSheet($('gotDlg')));
+$('gotCopy').addEventListener('click', async () => {
+  let done = true;
+  try { await navigator.clipboard.writeText($('gotCopy').dataset.link); } catch (e) { done = false; }
+  $('gotCopyText').textContent = done ? 'Copied' : 'Couldn’t copy';
+});
+$('gotDlg').addEventListener('close', () => { if ($('gotCover').src) URL.revokeObjectURL($('gotCover').src); got = null; at = ADD; });
+$('gotGo').addEventListener('click', async () => {
+  if (!got || $('gotDlg').classList.contains('busy')) return;
+  addBusy(true);
+  await addShared(got.id, got);
+});
+
+// Opened from a link (…#drive=ID): the book if it is already here, else the sheet for a book that arrives by link.
 // Someone new is shown the guide first: `guide`, when given, is called with what to do after it.
 // Resolves to whether there was a link.
 export async function openLink(guide) {
@@ -86,39 +135,38 @@ export async function openLink(guide) {
   if (!folder || !canRead) return false;
   history.replaceState(null, '', location.pathname + location.search);   // so reloading doesn't ask again
   const had = state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) await openBook(had.id); else if (guide) guide(() => openAdd(folder)); else openAdd(folder);
+  if (had) await openBook(had.id); else if (guide) guide(() => openGot(folder)); else openGot(folder);
   return true;
 }
 $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
 for (const pick of PICKS) $('add' + pick.key).addEventListener('change', () => { renderPick(pick); addBusy(false); });
 $('addGo').addEventListener('click', async () => {
   const af = $('addAudio').files[0], tf = $('addText').files[0], pf = $('addPdf').files[0], xf = $('addExtras').files[0];
-  const folder = af ? '' : folderOf($('addLink').value);
-  if ((!af && !folder) || $('addDlg').classList.contains('busy')) return;
-  const had = folder && state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) { closeSheet($('addDlg')); await openBook(had.id); toast('Already in your library'); return; }
+  if (!af || $('addDlg').classList.contains('busy')) return;
   addBusy(true);
   const id = crypto.randomUUID();
-  try {
-    if (af) await addFiles(id, { af, tf, pf, xf });
-    else {
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      addSay('Looking at the shared folder…', 0);
-      const look = looked && looked.folder === folder ? looked.result : await lookUp(folder);
-      // A book that is here already, no longer connected to its folder, is connected again.
-      const mine = await reconnect(look);
-      if (mine) { addBusy(false); closeSheet($('addDlg')); await openBook(mine.id); toast('Connected to the shared book again'); return; }
-      const got = await fetchBook(look, id, addSay);
-      await addFiles(id, got.files, got);
-    }
-  } catch (err) {
-    log('adding failed: ' + ((err && err.message) || err));
-    await store('remove', id).catch(() => {});
-    addBusy(false);
-    addSay('Could not add this book: ' + ((err && err.message) || err));
-    $('addStatus').className = 'warn';
-  }
+  try { await addFiles(id, { af, tf, pf, xf }); } catch (err) { await failed(id, err); }
 });
+async function failed(id, err) {
+  log('adding failed: ' + ((err && err.message) || err));
+  await store('remove', id).catch(() => {});
+  addBusy(false);
+  warn('Could not add this book: ' + ((err && err.message) || err));
+}
+// Adds the book in a shared folder, from whichever sheet is open: `look` is the folder as already
+// looked up, if it has been.
+async function addShared(folder, look) {
+  const id = crypto.randomUUID();
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (!look) { addSay('Looking at the shared folder…', 0); look = await lookUp(folder); }
+    // A book that is here already, no longer connected to its folder, is connected again.
+    const mine = await reconnect(look);
+    if (mine) { addBusy(false); closeSheet($(at.dlg)); await openBook(mine.id); toast('Connected to the shared book again'); return; }
+    const fetched = await fetchBook(look, id, addSay);
+    await addFiles(id, fetched.files, fetched);
+  } catch (err) { await failed(id, err); }
+}
 
 // Makes a book of these files under the ID given and opens it: af the audio, tf the text (or doc,
 // a text already read), pf the page scan, xf the extras, cf a cover to use in place of the files'
@@ -180,7 +228,7 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
   state.books.unshift(book);
   save(true);
   addBusy(false);
-  closeSheet($('addDlg'));
+  closeSheet($(at.dlg));
   // The speech model is not loaded here: it loads once the book's text is
   // ready and something needs it, so the two heavy steps don't overlap.
   await openBook(id);

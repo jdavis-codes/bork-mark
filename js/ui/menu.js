@@ -4,23 +4,29 @@
 import { el, icon } from './dom.js';
 
 let open = null;   // { shade, menu, onClose }
+export const TICK = 'M5 12.5l4.5 4.5L19 7';
 
-// box: the rectangle to sit under (or over, near the bottom). items: [{ label, icon, danger, run }].
+// box: the rectangle to sit under (or over, near the bottom). items: [{ label, icon, danger, run, on }];
+// an item with `on` (true or false) is one of a set of choices, the chosen one ticked.
+// foot: something to put under the items, which taps don't close the menu from (the Bookmarks menu's row of readers).
 // inside: an open sheet to put it in (outside one, Safari won't let it be tapped).
 // live: taps on the shade close it from the start; otherwise call the returned
 // live() once the finger that opened it has let go.
-export function showMenu(box, items, { inside = null, live = true, onClose = null } = {}) {
+export function showMenu(box, items, { inside = null, live = true, onClose = null, foot = null } = {}) {
   closeMenu(true);
   const shade = el('div'), menu = el('div');
   shade.id = 'menuShade'; menu.id = 'menu';
   menu.setAttribute('role', 'menu');
   for (const it of items) {
     const b = el('button', it.danger ? 'danger' : '', it.label);
-    b.setAttribute('role', 'menuitem');
+    b.setAttribute('role', it.on == null ? 'menuitem' : 'menuitemradio');
+    if (it.on != null) b.setAttribute('aria-checked', String(!!it.on));
     if (it.icon) b.prepend(icon(it.icon));
+    if (it.on) b.append(icon(TICK, 'tick'));
     b.addEventListener('click', () => { closeMenu(); it.run(); });
     menu.append(b);
   }
+  if (foot) menu.append(foot);
   shade.addEventListener('click', () => closeMenu());
   (inside || document.body).append(shade, menu);
   // In a sheet both are placed within it, which scrolls; otherwise within the screen.

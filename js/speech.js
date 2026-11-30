@@ -6,16 +6,19 @@ import { crumb, detail, log } from './log.js';
 import { runQueue } from './queue.js';
 import { settings, state } from './state.js';
 import { $ } from './ui/dom.js';
-import { CHANNEL } from './version.js';
 
-const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
+// The models that can hear quotes; Settings → Diagnostics chooses (`speechModel`).
+// Moonshine gives no word timings, so with it a bookmark is always placed by
+// cutting the clip at the tap (`byWords` in state.js).
+const MODELS = { whisper: 'onnx-community/whisper-tiny.en_timestamped', moonshine: 'onnx-community/moonshine-tiny-ONNX' };
+const modelName = () => MODELS[settings.speechModel] || MODELS.whisper;
 
 // ---------- speech-to-text worker ----------
 let altRuntime = false;   // fetch the model's runtime from the second host
 export let asrWorker = null, asrSeq = 0, modelState = 'idle';   // idle | loading | ready | failed
 const asrJobs = new Map();
-function asrRequest(pcm) {
-  return ask({ audio: pcm || null, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
+function asrRequest(pcm, words) {
+  return ask({ audio: pcm || null, words, model: modelName(), device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
 }
 // Sends one request to the worker; the reply resolves it.
 function ask(message, transfer = []) {
@@ -43,7 +46,7 @@ function ask(message, transfer = []) {
   return new Promise((resolve, reject) => {
     const id = ++asrSeq;
     asrJobs.set(id, { resolve, reject });
-    asrWorker.postMessage({ id, ...message }, transfer);
+    asrWorker.postMessage({ id, rt: settings.speechRuntime, ...message }, transfer);
   });
 }
 // Embeddings for some texts: one Float32Array of `size` numbers per text,
@@ -59,33 +62,21 @@ export async function embed(texts) {
   detail('meaning of ' + texts.length + (texts.length === 1 ? ' text' : ' texts') + ' in ' + Math.round(r.runMs) + ' ms' + (r.loadMs > 50 ? ', model loaded in ' + Math.round(r.loadMs) + ' ms' : ''));
   return texts.map((_, i) => r.vectors.subarray(i * r.size, (i + 1) * r.size));
 }
-// Every crash on an iPhone so far (four) came while transcribing soon after
-// the model loaded: the transcription began 1 to 10 s after the load, 5 to 12 s
-// after the app opened. None of those that began 26 s or more after a load
-// crashed, however long the clip. What it is about those first seconds isn't
-// known (what loading leaves behind to be cleared away, or iOS still making
-// room after starting the app), and waiting 10 s was not enough. So the first
-// transcription after a load waits until the model has been ready for SETTLE.
-// Each transcription logs how long after the load and the launch it began, so
-// a crash log shows whether this holds. The local copy, which the tests use,
-// waits only briefly.
-const SETTLE = CHANNEL === 'local' ? 3000 : 30000;
+// Each transcription logs how long after the model's load and the launch it
+// began, so a crash log shows whether that matters. It once did: with the
+// library's large build of the runtime, every crash on an iPhone (four) came
+// in a transcription begun within 10 s of a load, and the first one after a
+// load was made to wait 30 s. That build is no longer used (speech-worker.js)
+// and the wait is gone; if such crashes return, it was `SETTLE` here.
 const launchedAt = Date.now();
-let readyAt = 0, settling = 0;
-export async function transcribe(pcm) {
-  settling++;
-  try {
-    if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
-    const wait = readyAt + SETTLE - Date.now();
-    if (wait > 0) {
-      detail('waiting ' + (wait / 1000).toFixed(1) + ' s after the model loaded before transcribing');
-      await new Promise((r) => setTimeout(r, wait));
-    }
-  } finally { settling--; }
+let readyAt = 0;
+// `words`: also ask when each word was said (the earlier way of placing a bookmark, see listen.js).
+export async function transcribe(pcm, words = false) {
+  if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
   const ago = (t) => Math.round((Date.now() - t) / 1000) + ' s';
   detail('transcribing ' + Math.round(pcm.length / 16000) + ' s of audio, ' + ago(readyAt) + ' after the model loaded, ' + ago(launchedAt) + ' after the app opened');
   const secs = Math.round(pcm.length / 16000);   // read now: sending the audio to the worker empties it here
-  const r = await asrRequest(pcm);
+  const r = await asrRequest(pcm, words);
   log('transcribed ' + secs + ' s of audio in ' + (r.runMs / 1000).toFixed(1) + ' s');
   return r;
 }
@@ -108,6 +99,7 @@ async function loadModel() {
     try {
       const r = await asrRequest(null);
       log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (r.saved ? ', from the copy on this device' : ', downloaded') + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
+      if (r.using) log('speech model: ' + modelName().split('/').pop() + ', ' + r.using);
       return;
     } catch (err) {
       log('speech model failed, try ' + (attempt + 1) + ': ' + err.message + ' | online ' + navigator.onLine
@@ -160,16 +152,16 @@ export function warmModel() {
 // hold the most first: with it loaded, the app was gone within seconds of
 // leaving the screen, and every return was a fresh start. So when the app is
 // hidden and the worker has nothing to do, the worker is ended, which gives
-// the memory back. The model is read again from the copy on the device (a few
-// seconds) shortly after the app is back on screen, so that it has settled by
-// the time a bookmark is made (see SETTLE).
+// the memory back. The model is read again from the copy on the device (about
+// a second) shortly after the app is back on screen, so that it is there by
+// the time a bookmark is made.
 //
 // With "Find quotes while locked" on, work can carry on while hidden, so the
 // worker is given a moment after each job in case another follows.
 const LET_GO_AFTER = 4000, BACK_AFTER = 1500;   // BACK_AFTER: a glance at the app doesn't load it
 let letGoTimer = null, letGone = false;
 function letGo() {
-  if (document.visibilityState !== 'hidden' || !asrWorker || asrJobs.size || warming || settling) return;
+  if (document.visibilityState !== 'hidden' || !asrWorker || asrJobs.size || warming) return;
   asrWorker.terminate(); asrWorker = null; letGone = modelState === 'ready'; modelState = 'idle';
   detail('speech model let go while in the background');
 }
@@ -185,6 +177,17 @@ document.addEventListener('visibilitychange', () => {
   }
   if (settings.bgQuotes) letGoLater(LET_GO_AFTER); else letGo();
 });
+
+// A different runtime was chosen in Settings: the worker is ended and the model
+// loaded again with it. False when the worker is busy, and the choice then
+// applies the next time the app opens.
+export function restartModel() {
+  if (asrJobs.size || warming) return false;
+  if (asrWorker) { asrWorker.terminate(); asrWorker = null; }
+  modelState = 'idle'; letGone = false;
+  if (state.books.length) warmModel().catch(() => {});
+  return true;
+}
 
 export function setQueueStatus(msg) {
   $('queueStatus').textContent = msg;
