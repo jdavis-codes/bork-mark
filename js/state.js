@@ -59,6 +59,7 @@ export const DEFAULTS = {
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
   iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue
   markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js
+  speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };
@@ -69,7 +70,7 @@ export const settings = state.settings = {
   capture: { ...DEFAULTS.capture, ...((state.settings || {}).capture || {}) },
 };
 if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
-export const byWords = () => settings.markPlace === 'words';   // the earlier way of placing a bookmark (listen.js)
+export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;
 // Told of every save: `fn` runs each time, so it should do next to nothing itself (shared.js sets a timer).

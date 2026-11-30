@@ -1390,14 +1390,18 @@
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <button id="logCopy">Copy log</button>
       <div class="field beside">
-        <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
+        <div class="fieldhead"><label for="speechModel">Speech model</label></div>
+        <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Its runtime</label></div>
         <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
       </div>
       <div class="field beside">
         <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
         <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
       </div>
-      <p class="muted">For testing. Speech model: which build of the model that hears quotes is loaded; the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word. The log records both.</p>
+      <p class="muted">For testing; the log records each. Speech model: what hears the quotes. Moonshine is a second, smaller model being tried for speed (a 28 MB download the first time). Its runtime: the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word (Whisper only).</p>
     </section>
 
     <section>

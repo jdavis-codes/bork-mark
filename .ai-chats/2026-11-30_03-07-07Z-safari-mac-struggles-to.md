@@ -4797,3 +4797,389 @@ export async function transcribeAround(source, T, before, after, transcribe, onS
 Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
 ```
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:47Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Loosen the test's expectation, commit with the chat logs, push to develop and clean up
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && grep -n "speech-worker\|return_timestamps\|chunks" tests.html | cut -c1-150 | head -5; sed -i '' 's#/transcribed 30 s/)).length === 1 \&\& (await logLines(page, /transcribed 15 s/)).length === 2#/transcribed (29|30|31) s/)).length === 1 \&\& (await logLines(page, /transcribed 1[4-6] s/)).length === 2#' tests/speech.js && grep -c "1\[4-6\]" tests/speech.js && node --check tests/speech.js && cp /Users/jasper/Documents/Projects/bork-mark/.ai-chats/*.md .ai-chats/ && git add -A && git commit -q -m "The word at a bookmark is found by cutting the clip there: the audio before the tap and after it are heard separately, and the tap is where the first ends. The model no longer times every word, which took over twice as long (3.5 s against 1.6 s for a minute, in Node). Settings → Diagnostics has Bookmark's place to go back to word timings while this is tried
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -1; cd /Users/jasper/Documents/Projects/bork-mark && git worktree remove "$OLDPWD" && git branch -D cut-at-tap | tail -1
+```
+
+```text
+320:    worker = new Worker('./js/speech-worker.js', { type: 'module' });
+374:    for (const c of out.chunks) {
+1
+   ae5ec1b..60dcb31  HEAD -> develop
+Deleted branch cut-at-tap (was 60dcb31).
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:50Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+See how the alignment test page asks the worker for a transcription
+
+`git show origin/develop:tests.html | grep -n "postMessage" | cut -c1-200`
+
+```text
+339:    worker.postMessage({ id: pending.id, audio: pcm, model, device }, [pcm.buffer]);
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:25:57Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Make the alignment test page ask for word timings explicitly, and push
+
+```bash
+W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b tests-page-words "$W" origin/develop && cd "$W" && sed -i '' 's#worker.postMessage({ id: pending.id, audio: pcm, model, device }, \[pcm.buffer\]);#worker.postMessage({ id: pending.id, audio: pcm, words: true, model, device }, [pcm.buffer]);   // this page reads each word’s time#' tests.html && git diff --stat | tail -1 && git commit -qam "The alignment test page asks the speech worker for word timings, which it reads and the worker no longer gives unasked
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git push origin HEAD:develop 2>&1 | tail -1; cd /Users/jasper/Documents/Projects/bork-mark && git worktree remove "$W" && git branch -D tests-page-words | tail -1
+```
+
+```text
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+   60dcb31..828ef8d  HEAD -> develop
+Deleted branch tests-page-words (was 828ef8d).
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:26:04Z)**_
+
+Cutting at the tap is now the default on `develop` (`60dcb31`, plus a small follow-up `828ef8d`), with a switch back in Settings → Diagnostics → **Bookmark's place** (Cut at the tap / Word timings). It lints clean, but I couldn't run the browser tests here, so the dev copy is its first real run.
+
+- **How it works now:** the clip is decoded once, cut at the exact moment of the tap, and the two sides are heard one after the other. The bookmark point is where the first side's words end. The model is no longer asked to time each word.
+- **What I measured:** in Node, with the same library and a 60 s test clip, the old way took 3.5–3.8 s and the new way 1.6 s (1.2 s before the tap plus 0.4 s after). Browser numbers will differ, but word timing was more than half the work.
+- **The seam:** in that clip "kick the ball | straight" came out as "kick the bottom | straight". The tap was still placed at the same spot as the old method put it.
+- **Everything that listens uses it:** chapter naming, figure anchors and long captures placed from their ends all go through the same function, so the switch covers them too.
+- **Test updated, not run:** the long-capture check in `tests/speech.js` now expects one 30 s piece and two of about 15 s. The `speech` suite needs a run on a machine with Playwright before this goes to `main`.
+- **Follow-up fix:** the alignment test page (`tests.html`) reads word timings from the worker, so it now asks for them explicitly.
+
+What to watch for on the dev copy: quotes that start or end a word or two off around the tap, and bookmarks in books without text, where the transcript may show a wrong word at the seam. The log's `transcribed N s of audio in X s` lines will now come in pairs per bookmark, so you can compare speed against your earlier 27–35 s.
+
+---
+
+_**User (2026-11-30 04:26:25Z)**_
+
+let's add a small model to the dorp down (and add the whipser models name to the other option).
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:26:38Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read how the library runs Moonshine and list that model's files and sizes
+
+```bash
+curl -s https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/src/pipelines/automatic-speech-recognition.js | grep -n "moonshine" -i | head; curl -s https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/src/pipelines/automatic-speech-recognition.js | awk '/async _call_moonshine/,/^    }$/' | head -50; curl -s "https://huggingface.co/api/models/onnx-community/moonshine-tiny-ONNX/tree/main/onnx" | python3 -c "
+import json,sys
+for f in json.load(sys.stdin): print(f['path'], round(f['size']/1e6,1))"
+```
+
+```text
+157:            case 'moonshine':
+158:                return this._call_moonshine(audio, kwargs);
+317:    async _call_moonshine(audio, kwargs) {
+    async _call_moonshine(audio, kwargs) {
+        const single = !Array.isArray(audio);
+        const batchedAudio = single ? [audio] : audio;
+        const sampling_rate = this.processor.feature_extractor.config.sampling_rate;
+        const preparedAudios = await prepareAudios(batchedAudio, sampling_rate);
+        const toReturn = [];
+        for (const aud of preparedAudios) {
+            const inputs = await this.processor(aud);
+
+            // According to the [paper](https://huggingface.co/papers/2410.15608):
+            // "We use greedy decoding, with a heuristic limit of 6 output tokens
+            // per second of audio to avoid repeated output sequences."
+            const max_new_tokens = Math.floor(aud.length / sampling_rate) * 6;
+            const outputs = await this.model.generate({ max_new_tokens, ...kwargs, ...inputs });
+
+            const text = this.tokenizer.batch_decode(/** @type {Tensor} */ (outputs), { skip_special_tokens: true })[0];
+            toReturn.push({ text });
+        }
+        return single ? toReturn[0] : toReturn;
+    }
+onnx/decoder_model.onnx 77.9
+onnx/decoder_model_bnb4.onnx 43.7
+onnx/decoder_model_fp16.onnx 39.1
+onnx/decoder_model_int8.onnx 19.8
+onnx/decoder_model_merged.onnx 78.2
+onnx/decoder_model_merged_bnb4.onnx 44.0
+onnx/decoder_model_merged_fp16.onnx 76.3
+onnx/decoder_model_merged_int8.onnx 20.2
+onnx/decoder_model_merged_q4.onnx 44.7
+onnx/decoder_model_merged_q4f16.onnx 49.1
+onnx/decoder_model_merged_quantized.onnx 20.2
+onnx/decoder_model_merged_uint8.onnx 20.2
+onnx/decoder_model_q4.onnx 44.3
+onnx/decoder_model_q4f16.onnx 24.8
+onnx/decoder_model_quantized.onnx 19.8
+onnx/decoder_model_uint8.onnx 19.8
+onnx/decoder_with_past_model.onnx 73.9
+onnx/decoder_with_past_model_bnb4.onnx 43.1
+onnx/decoder_with_past_model_fp16.onnx 37.0
+onnx/decoder_with_past_model_int8.onnx 18.7
+onnx/decoder_with_past_model_q4.onnx 43.6
+onnx/decoder_with_past_model_q4f16.onnx 24.2
+onnx/decoder_with_past_model_quantized.onnx 18.7
+onnx/decoder_with_past_model_uint8.onnx 18.7
+onnx/encoder_model.onnx 30.9
+onnx/encoder_model_bnb4.onnx 10.4
+onnx/encoder_model_fp16.onnx 15.5
+onnx/encoder_model_int8.onnx 7.9
+onnx/encoder_model_q4.onnx 10.7
+onnx/encoder_model_q4f16.onnx 6.9
+onnx/encoder_model_quantized.onnx 7.9
+onnx/encoder_model_uint8.onnx 7.9
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:26:54Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Try Moonshine tiny in Node on the same clip: speed and text
+
+```bash
+S="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/nodebench"; cat > "$S/moon.mjs" <<'EOF'
+import { pipeline } from '@huggingface/transformers';
+import fs from 'node:fs';
+const buf = fs.readFileSync(new URL('./clip.f32', import.meta.url));
+const pcm = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
+const pieces = (a, max = 30 * 16000) => { const n = Math.ceil(a.length / max), size = Math.ceil(a.length / n); return Array.from({ length: n }, (_, i) => a.slice(i * size, (i + 1) * size)); };
+for (const dtype of ['q8', 'fp32']) {
+  const t0 = performance.now();
+  const asr = await pipeline('automatic-speech-recognition', 'onnx-community/moonshine-tiny-ONNX', { dtype });
+  console.log(dtype, 'loaded in', ((performance.now() - t0) / 1000).toFixed(1), 's');
+  await asr(pcm.slice(0, 16000 * 5));
+  for (const [label, a] of [['before 45 s', pcm.subarray(0, 45 * 16000)], ['after 15 s', pcm.subarray(45 * 16000)]]) {
+    const t = performance.now(); let text = '';
+    for (const p of pieces(a)) text += ' ' + (await asr(p)).text.trim();
+    console.log(dtype, label, ((performance.now() - t) / 1000).toFixed(2) + ' s:', text.trim());
+  }
+}
+EOF
+cd "$S" && node moon.mjs 2>&1 | grep -v "^$" | cut -c1-900 | tail -12
+```
+
+```text
+q8 loaded in 2.0 s
+q8 before 45 s 0.82 s: The birds can use lid on the smooth planks. Glue the sheet to the dark-blue background. It is easy to tell the depth of the well. These day the chicken leg is a rare dish. Rice is often served in round bowls. The juice of lemon makes fine punch. The box was thrown beside the pork truck. The hogs are fed chop corn and garbage. Four hours of study work faced us. A large size and stockings is hard to sell. The boy was there when the sun rose. A rod is used to catch pink salmon. The source of the huge river is the clear spring.
+q8 after 15 s 0.29 s: While shitting followed through, help the woman get back to her feet. The pot of tea helps to pass the evening. The smoky fires relaxed lame and heat. The soft cushion broke the man's fault.
+fp32 loaded in 3.2 s
+fp32 before 45 s 0.69 s: The birch canoes slid on the smooth planks. Glue the sheet to the dark blue background. It is easy to tell the depths of a well. These days the chicken leg is a rare dish. Rice is often served in round bowls. The juice of lemons makes fine punch. The box was thrown beside the pork truck. The hogs are fed chop corn and garbage. Four hours of study work faced us. A large size and stockings is hard to sell. The boy was there when the sun rose. A rod is used to catch pink salmon. The source of the huge river is the clear spring.
+fp32 after 15 s 0.22 s: Let's get in follow through. Help the woman get back to her feet. The pot of tea helps to pass the evening. The smoky fires relax laminate. The soft cushion broke the man's fault.
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:27:07Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Open a fresh copy of develop and read the parts that name the model
+
+`git fetch -q origin develop && W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b moonshine "$W" origin/develop && cd "$W" && sed -n 50,84p js/speech-worker.js && sed -n 112,135p js/speech-worker.js && sed -n 10,20p js/speech.js && grep -n "MODEL\b" js/*.js | cut -c1-150 && sed -n 1390,1402p index.html | cut -c1-260`
+
+```text
+}
+
+// Whether the model's files are already saved on this device (by the library,
+// in the browser's cache storage), so loading needs no network.
+async function isSaved(model) {
+  try {
+    const keys = await (await caches.open(env.cacheKey || 'transformers-cache')).keys();
+    return keys.some((k) => k.url.includes(model + '/') && k.url.includes('.onnx'));
+  } catch (e) { return false; }
+}
+
+// Loads Whisper if it isn't loaded. Returns how long that took and whether it
+// came from the saved copy, or null when it was already loaded.
+async function ensure(model, device, alt) {
+  const key = model + '|' + device;
+  if (key === loadedKey) return null;
+  if (alt) useAltRuntime();
+  const saved = await isSaved(model);
+  const t0 = performance.now();
+  asr = null; loadedKey = '';
+  asr = await pipeline('automatic-speech-recognition', model, {
+    device,
+    dtype: device === 'webgpu'
+      ? { encoder_model: 'fp32', decoder_model_merged: 'q4' }
+      : 'q8',
+    progress_callback: (p) => {
+      if (p.status === 'progress') {
+        self.postMessage({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total });
+      } else if (p.file && p.status === 'done' && !saved) {   // the library reports saved files the same way
+        self.postMessage({ type: 'file', file: p.file });
+      }
+    },
+  });
+  loadedKey = key;
+  return { loadMs: performance.now() - t0, saved };
+  }
+  const { id, audio, words, model, device, alt } = e.data;
+  try {
+    await load(e.data.rt);
+    const loaded = await ensure(model, device, alt), loadMs = loaded ? loaded.loadMs : 0;
+    if (!audio) {   // warm-up request: load the model and report back
+      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved, using });
+      return;
+    }
+    self.postMessage({ type: 'stage', stage: 'transcribing' });
+    const t1 = performance.now();
+    const out = await asr(audio, {
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
+    });
+    self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });
+  } catch (err) {
+    self.postMessage({ type: 'error', id, message: String((err && err.message) || err) });
+  }
+}
+const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
+
+// ---------- speech-to-text worker ----------
+let altRuntime = false;   // fetch the model's runtime from the second host
+export let asrWorker = null, asrSeq = 0, modelState = 'idle';   // idle | loading | ready | failed
+const asrJobs = new Map();
+function asrRequest(pcm, words) {
+  return ask({ audio: pcm || null, words, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
+}
+// Sends one request to the worker; the reply resolves it.
+function ask(message, transfer = []) {
+js/meaning.js:15:const MODEL = 'minilm-l6-v2';   // part of each fingerprint: a different model redoes them all
+js/meaning.js:27:  return MODEL + ':' + (h >>> 0).toString(36) + ':' + text.length;
+js/speech-worker.js:88:const EMBED_MODEL = 'Xenova/all-MiniLM-L6-v2';
+js/speech-worker.js:92:  if (!embedder) embedder = await pipeline('feature-extraction', EMBED_MODEL, { dtype: 'q8' });
+js/speech.js:10:const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
+js/speech.js:17:  return ask({ audio: pcm || null, words, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
+      <p class="muted">A record of recent button presses and player events, kept on this device.</p>
+      <button id="logCopy">Copy log</button>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
+        <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
+      </div>
+      <p class="muted">For testing. Speech model: which build of the model that hears quotes is loaded; the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the aud
+    </section>
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:27:31Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Add Moonshine tiny as a second speech model in the Diagnostics dropdown, name Whisper tiny, and lint
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='js/speech-worker.js'; s=open(p).read()
+old="// Loads Whisper if it isn't loaded."
+assert old in s; s=s.replace(old,"// Loads the speech model if it isn't loaded.")
+old='''    const out = await asr(audio, {
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
+    });
+    self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });'''
+assert old in s
+s=s.replace(old,'''    const out = /moonshine/.test(model) ? await moonshine(audio) : await asr(audio, {
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
+    });
+    self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });''')
+old="// One request at a time, in the order they came."
+assert old in s
+s=s.replace(old,'''// Moonshine takes audio of any length up to 30 s as it is (Whisper pads every
+// piece to 30 s, which is why it is slower on short ones), and the library
+// gives it no way to take more. Longer audio is heard in equal pieces of 30 s
+// or less, and their words joined; a word at a join may be misheard.
+const MOST = 30 * 16000;
+async function moonshine(audio) {
+  const n = Math.ceil(audio.length / MOST), size = Math.ceil(audio.length / n), heard = [];
+  for (let i = 0; i < n; i++) heard.push((await asr(audio.subarray(i * size, (i + 1) * size))).text.trim());
+  return { text: heard.join(' ') };
+}
+
+'''+old)
+open(p,'w').write(s)
+
+p='js/speech.js'; s=open(p).read()
+old="const MODEL = 'onnx-community/whisper-tiny.en_timestamped';"
+assert old in s
+s=s.replace(old,'''// The models that can hear quotes; Settings → Diagnostics chooses (`speechModel`).
+// Moonshine gives no word timings, so with it a bookmark is always placed by
+// cutting the clip at the tap (`byWords` in state.js).
+const MODELS = { whisper: 'onnx-community/whisper-tiny.en_timestamped', moonshine: 'onnx-community/moonshine-tiny-ONNX' };
+const modelName = () => MODELS[settings.speechModel] || MODELS.whisper;''')
+old="model: MODEL, device: 'wasm'"; assert old in s; s=s.replace(old,"model: modelName(), device: 'wasm'")
+old="      if (r.using) log('speech model: ' + r.using);"
+assert old in s; s=s.replace(old,"      if (r.using) log('speech model: ' + modelName().split('/').pop() + ', ' + r.using);")
+open(p,'w').write(s)
+
+p='js/state.js'; s=open(p).read()
+old="  speechRuntime: 'auto',"; assert old in s
+s=s.replace(old,"  speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js\n"+old,1)
+old="export const byWords = () => settings.markPlace === 'words';"
+assert old in s; s=s.replace(old,"export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';")
+open(p,'w').write(s)
+
+p='js/settings-sheet.js'; s=open(p).read()
+old="  $('speechRuntime').value = settings.speechRuntime;"
+assert old in s; s=s.replace(old,old+"\n  $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';\n  $('markPlace').disabled = settings.speechModel === 'moonshine';   // it has no word timings")
+old="  $('markPlace').value = settings.markPlace === 'words' ? 'words' : 'cut';"
+assert old in s; s=s.replace(old,"  $('markPlace').value = settings.markPlace === 'words' && settings.speechModel !== 'moonshine' ? 'words' : 'cut';")
+old="runtime = settings.speechRuntime, heard"
+assert old in s; s=s.replace(old,"runtime = settings.speechRuntime + settings.speechModel, heard")
+old="  settings.speechRuntime = $('speechRuntime').value || 'auto';"
+assert old in s; s=s.replace(old,old+"\n  settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';")
+old="  settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';"
+assert old in s; s=s.replace(old,"  if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';")
+old="  if (settings.speechRuntime !== runtime) toast("
+assert old in s; s=s.replace(old,"  if (settings.speechRuntime + settings.speechModel !== runtime) toast(")
+open(p,'w').write(s)
+
+p='index.html'; s=open(p).read()
+a=s.index('<div class="field beside">\n        <div class="fieldhead"><label for="speechRuntime">'); b=s.index('</section>',a)
+new='''<div class="field beside">
+        <div class="fieldhead"><label for="speechModel">Speech model</label></div>
+        <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Its runtime</label></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
+        <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
+      </div>
+      <p class="muted">For testing; the log records each. Speech model: what hears the quotes. Moonshine is a second, smaller model being tried for speed (a 28 MB download the first time). Its runtime: the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word (Whisper only).</p>
+    '''
+s=s[:a]+new+s[b:]; open(p,'w').write(s)
+EOF
+npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; grep -n "runtime\b" js/settings-sheet.js | cut -c1-170; grep -n "Whisper\|whisper" README.md sw.js | cut -c1-120 | head -5
+```
+
+```text
+88:  const was = JSON.stringify(settings.capture), runtime = settings.speechRuntime + settings.speechModel, heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVo
+107:  if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
+README.md:38:| **Exact quotes** | A small speech model (Whisper, running on the phone) listens to the seconds around a b
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
