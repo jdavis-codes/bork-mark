@@ -16,6 +16,7 @@ import { autoUpdate } from './js/updates.js';
 import './js/book-files.js';
 import './js/exchange.js';
 import './js/extras.js';
+import './js/feedback.js';
 import './js/figures.js';
 import './js/info.js';
 import './js/marks.js';

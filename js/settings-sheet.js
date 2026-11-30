@@ -11,7 +11,6 @@ import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
 import { $, fillRange, fmt, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
-import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
 // Each slider: element id, where its value lives, and how to show it.
 const secs = (v) => v + ' s';
@@ -28,18 +27,8 @@ const isSkip = (a) => a === 'fwd' || a === 'back';
 // The sound chosen for each event. Older settings had one style for all and a switch for each.
 const EVENT_SOUNDS = ['soundMark', 'soundSkip', 'soundFigure'];
 const soundChoice = (id) => (settings[id] === false ? 'none' : typeof settings[id] === 'string' ? settings[id] : settings.soundStyle || 'chime');
-// Feedback is a new issue on GitHub, opened with what a report needs already
-// written under the space for the message: which copy this is and the browser.
-// The log is left out, because issues are public and it names the books.
-function feedbackUrl() {
-  const home = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const copy = CHANNEL === 'local' ? 'local copy' : VERSION + (COMMIT ? ' (' + COMMIT.slice(0, 7) + ')' : '');
-  const body = '\n\n\n---\nBork Mark ' + copy + ', ' + (home ? 'Home Screen app' : 'in the browser') + '\n' + navigator.userAgent;
-  return SOURCE + '/issues/new?body=' + encodeURIComponent(body);
-}
 export function renderSettings() {
   renderTrash();
-  $('feedbackLink').href = feedbackUrl();
   for (const [id, obj, key, show] of SLIDERS) {
     const input = $(id);
     input.value = Math.max(Number(input.min), Math.min(Number(input.max), obj[key]));
