@@ -79,6 +79,11 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('.swatch[data-i="1"]'); say('accent', await page.textContent('#accentOut'), await page.$eval('html', (n) => n.style.cssText));
   say('feedback', decodeURIComponent(await page.getAttribute('#feedbackLink', 'href')).split('\n').slice(0, 5).join('|'));
   say('version', (await page.textContent('#appVersion')).replace(/published.*/, ''), 'switch hidden', await page.$eval('#channelRow', (n) => n.hidden));
+  // The lock screen's bar: the whole book, or the chapter being played.
+  await page.evaluate(() => { const ms = navigator.mediaSession; window.barSaid = null; if (ms && ms.setPositionState) ms.setPositionState = (s) => { window.barSaid = Math.round(s.duration) + ' at ' + Math.round(s.position); }; });
+  await page.selectOption('#lockBar', 'chapter'); await page.waitForTimeout(100); const byChapter = await page.evaluate(() => window.barSaid);
+  await page.selectOption('#lockBar', 'book'); await page.waitForTimeout(100);
+  say('lock screen bar', 'chapter', byChapter, 'book', await page.evaluate(() => window.barSaid));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
   say('saved settings', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('borkmark.v1')).settings; return [s.skipBack, s.citeStyle, s.capture.mode, s.accent].join(','); }));
 

@@ -5,7 +5,7 @@ import { logLines } from './log.js';
 import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
-import { retuneSounds } from './sounds.js';
+import { applyAudio, retuneSounds } from './sounds.js';
 import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings } from './state.js';
 import { renderSwatches } from './theme.js';
@@ -44,8 +44,11 @@ export function renderSettings() {
   $('capTime').hidden = settings.capture.mode !== 'time';
   $('capParas').hidden = settings.capture.mode !== 'paras';
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
+  $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
+  $('keepLoop').value = settings.keepLoop === false ? 'off' : ['short', 'off'].includes(settings.keepLoop) ? settings.keepLoop : 'long';
+  $('audioPlayback').checked = settings.audioPlayback && !!navigator.audioSession; $('audioPlayback').disabled = !navigator.audioSession;
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
   $('markPlace').disabled = settings.speechModel === 'moonshine';   // it has no word timings
@@ -79,9 +82,12 @@ function readSettings() {
   settings.next.action = $('nextAction').value; settings.prev.action = $('prevAction').value;
   settings.capture.mode = $('capMode').value;
   settings.lockSeek = $('lockSeek').value === 'skip';
+  settings.lockBar = $('lockBar').value === 'chapter' ? 'chapter' : 'book';
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
+  settings.keepLoop = $('keepLoop').value;
+  if (!$('audioPlayback').disabled) settings.audioPlayback = $('audioPlayback').checked;
   settings.speechRuntime = $('speechRuntime').value || 'auto';
   settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
   if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
@@ -94,7 +100,7 @@ function readSettings() {
   if (settings.sounds && (changed >= 0 || settings.soundVolume !== loud)) retuneSounds(['mark', 'fwd', 'figure'][Math.max(0, changed)]);
   save(true);
   if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
-  renderSettings(); setMediaSession(); runQueue();
+  renderSettings(); setMediaSession(); applyAudio(); runQueue();
   if (JSON.stringify(settings.capture) !== was) requoteAll();
 }
 $('settingsDlg').addEventListener('change', readSettings);
