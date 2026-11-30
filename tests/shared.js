@@ -10,6 +10,7 @@ const BYTES = ENGINE !== 'webkit';
 
 // A stand-in for Drive: folders of files in memory, answering the calls js/drive.js makes.
 function drive() {
+  const worker = { keeps: false, takenBack: false, asked: [] };
   const files = new Map(), sessions = new Map(), seen = { range: 0 }, refuses = new Set();   // refuses: folders that take no new files, as Google does for a folder the app didn't make   // files: id -> { id, name, mimeType, parent, body, modifiedTime }
   let seq = 0;
   const id = () => 'file' + String(++seq).padStart(4, '0') + 'abcdefghijklmnop';
@@ -20,8 +21,16 @@ function drive() {
   async function answer(route) {
     const req = route.request(), url = new URL(req.url()), method = req.method(), q = url.searchParams;
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (url.hostname === 'accounts.google.com') {   // Google's sign-in: hands over a token at once
-      return route.fulfill({ contentType: 'text/javascript', body: 'window.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "tok", expires_in: window.signInLasts || 3600 }), 20) }) } } };' });
+    if (url.hostname === 'accounts.google.com') {   // Google's sign-in: hands over a token at once, or a code for the worker
+      return route.fulfill({ contentType: 'text/javascript', body: 'window.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: "tok", expires_in: window.signInLasts || 3600 }), 20) }), initCodeClient: (o) => ({ requestCode: () => setTimeout(() => o.callback({ code: "code-1" }), 20) }) } } };' });
+    }
+    if (url.hostname === 'worker.test') {   // the app's worker, for the sign-ins it keeps (worker.keeps: whether it is set up to)
+      worker.asked.push(url.pathname);
+      const sent = method === 'POST' ? JSON.parse(req.postData()) : {};
+      if (url.pathname === '/google') return json(route, { keeps: worker.keeps });
+      if (url.pathname === '/google/code') return sent.code === 'code-1' ? json(route, { token: 'tok', lasts: 3600, keep: 'sealed-1' }) : json(route, { error: 'Sign-in was not finished' }, 400);
+      if (url.pathname === '/google/token') return sent.keep === 'sealed-1' && !worker.takenBack ? json(route, { token: 'tok', lasts: 3600 }) : json(route, { error: 'Signed out' }, 401);
+      if (url.pathname === '/google/out') return json(route, { ok: true });
     }
     const signedIn = req.headers().authorization === 'Bearer tok';
     let m;
@@ -73,9 +82,9 @@ function drive() {
     }
     return json(route, { error: { message: 'not answered by the test: ' + method + ' ' + url.pathname } }, 500);
   }
-  return { files, seen, refuses, put, inFolder: (parent) => { const out = [], walk = (p) => { for (const f of files.values()) if (f.parent === p) { if (/folder$/.test(f.mimeType)) walk(f.id); else out.push(f); } }; walk(parent); return out; },   // its files, and those in folders inside it
+  return { files, seen, refuses, worker, put, inFolder: (parent) => { const out = [], walk = (p) => { for (const f of files.values()) if (f.parent === p) { if (/folder$/.test(f.mimeType)) walk(f.id); else out.push(f); } }; walk(parent); return out; },   // its files, and those in folders inside it
     layout: (parent) => { const at = {}, walk = (p) => { for (const f of files.values()) if (f.parent === p && !binned(f)) { if (/folder$/.test(f.mimeType)) walk(f.id); else at[f.name.replace(/^Jo-[0-9a-f]{4}/, 'Jo').replace(/^(figure-\d+)\.\w+$/, '$1')] = files.get(p).name; } }; walk(parent); return at; },   // which folder each file is in
-    attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com|googleusercontent\.com/, answer) };
+    attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com|googleusercontent\.com|worker\.test/, answer) };
 }
 
 (async () => {
@@ -464,4 +473,32 @@ function drive() {
   check('stopping moves the book’s folder to the bin, not the “BorkMark” folder, and keeps the book and its bookmarks', d.files.get(made.folder).trashed === true && !home.trashed && !stopped.drive && stopped.marks.length === 1 && stopped.hasText,
     JSON.stringify({ folder: d.files.get(made.folder).trashed, home: home.trashed, drive: stopped.drive }));
   done(one.page); await one.browser.close();
+
+  // A sign-in the worker keeps: Google's window gives a code, the worker gives back the sign-in
+  // and, sealed, what renews it; from then on the app signs in by itself.
+  {
+  const stays = await open();
+  await d.attach(stays.ctx);
+  d.worker.keeps = true; d.worker.asked.length = 0;
+  await stays.page.addInitScript(() => { window.workerAnswers = true; });
+  await stays.page.goto(BASE); await stays.page.waitForTimeout(600);
+  const signed = () => stays.page.evaluate(async () => { const drive = await import('./js/drive.js'); return { in: drive.signedIn(), kept: localStorage.getItem('borkmark.google'), window: !!window.google }; });
+  await stays.page.evaluate(async () => { await (await import('./js/drive.js')).signIn(); });
+  const first = await signed();
+  check('with the worker set up for it, a sign-in goes through the worker and is kept on the device, sealed', first.in && first.kept === 'sealed-1' && d.worker.asked.join() === '/google,/google/code', JSON.stringify(first) + ' ' + d.worker.asked);
+  d.worker.asked.length = 0;
+  await stays.page.reload(); await stays.page.waitForTimeout(800);
+  const second = await signed();
+  check('opened again, the app is signed in by itself, without Google’s window', second.in && !second.window && d.worker.asked.join() === '/google/token', JSON.stringify(second) + ' ' + d.worker.asked);
+  d.worker.takenBack = true;
+  await stays.page.reload(); await stays.page.waitForTimeout(800);
+  const third = await signed();
+  check('a sign-in taken back at Google is forgotten', !third.in && third.kept === null, JSON.stringify(third));
+  d.worker.takenBack = false; d.worker.asked.length = 0;
+  await stays.page.evaluate(async () => { const drive = await import('./js/drive.js'); await drive.signIn(); drive.signOut(); });
+  await stays.page.waitForTimeout(300);
+  const fourth = await signed();
+  check('signing out forgets it here and tells the worker', !fourth.in && fourth.kept === null && d.worker.asked.includes('/google/out'), JSON.stringify(fourth) + ' ' + d.worker.asked);
+  done(stays.page); await stays.browser.close();
+  }
 })();
