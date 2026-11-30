@@ -1,16 +1,11 @@
 // Feedback, in Settings: a message sent as an issue on GitHub, through the app's worker or by hand.
 
+import { ask, WORKER } from './helper.js';
 import { log } from './log.js';
 import { $, el, icon, toast } from './ui/dom.js';
 import { showMenu, TICK } from './ui/menu.js';
 import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
-// The worker's address (worker/, and "The worker" in docs/development.md). It holds the GitHub
-// token and writes the issue, so no GitHub account is needed. The development copy sends to the
-// worker built from develop, and the copy run from the source files to a stand-in its tests
-// answer. Empty would leave only the link to GitHub.
-const WORKER = CHANNEL === 'local' ? 'https://worker.test'
-  : 'https://' + (CHANNEL === 'dev' ? 'develop-' : '') + 'bork-mark.jdavis-codes.workers.dev';
 const MAX = 4000;   // the worker's limit too
 
 // What a report needs besides the message: which copy this is, and where it runs. The log is
@@ -47,8 +42,7 @@ labelBtn.addEventListener('click', async () => {
   if (!labels) {
     labelBtn.disabled = true;
     try {
-      const res = await fetch(WORKER + '/labels');
-      const got = await res.json().catch(() => ({}));
+      const { res, got } = await ask('/labels');
       if (!res.ok || !Array.isArray(got.labels)) throw new Error(got.error || 'Could not read the labels');
       labels = got.labels;
     } catch (e) {
@@ -96,9 +90,7 @@ send.addEventListener('click', async () => {
   if (!message) return;
   send.disabled = true; quiet('Sending…');
   try {
-    const res = await fetch(WORKER + '/feedback', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message, label: label ? label.name : undefined, app: about(), agent: navigator.userAgent }) });
-    const got = await res.json().catch(() => ({}));
+    const { res, got } = await ask('/feedback', { message, label: label ? label.name : undefined, app: about(), agent: navigator.userAgent });
     if (!res.ok || !got.ok) throw new Error(got.error || 'Could not send');
     log('feedback sent' + (got.number ? ': issue ' + got.number : ''));
     text.value = ''; label = null; showLabel();

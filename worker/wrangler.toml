@@ -13,6 +13,9 @@ REPO = "jdavis-codes/bork-mark"
 ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
 # The repository's labels a message may be given, in the order the app lists them.
 LABELS = "bug,enhancement,question,accessibility"
+# The Google client the app signs in with (the same as in js/drive.js). Its secret,
+# GOOGLE_CLIENT_SECRET, is kept in Cloudflare like the GitHub token; without it sign-ins last an hour.
+GOOGLE_CLIENT_ID = "164474161103-g9og9dvss8cjc7m4v8gllm6pqeojcf42.apps.googleusercontent.com"
 
 # Each address may send 5 a minute. Needs wrangler 4.36 or later.
 [[ratelimits]]
@@ -48,6 +51,7 @@ persist = true
 REPO = "jdavis-codes/bork-mark"
 ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
 LABELS = "bug,enhancement,question,accessibility"
+GOOGLE_CLIENT_ID = "164474161103-g9og9dvss8cjc7m4v8gllm6pqeojcf42.apps.googleusercontent.com"
 
 [[previews.ratelimits]]
 name = "LIMITER"
