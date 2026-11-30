@@ -4,31 +4,31 @@
 // "embedding"), for finding bookmarks related by meaning. They share one copy
 // of the model runtime, and take turns: each request finishes before the next.
 
-// The library is imported when the first request names the runtime to use
-// (Settings → Diagnostics), since Safari has ended the page for memory soon
-// after the default one loads:
-//   auto    what the library picks for this browser
-//   plain   the smallest build of the runtime, whatever the library would pick
-//   single  the runtime on one thread
-//   older   the library's previous major version, with its older runtime
-const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@', NOW = '4.3.2', OLDER = '3.8.1';
+// The model runtime comes in several builds, and the library picks a large one
+// (27 MB, able to use the GPU) where it thinks the browser can take it. The app
+// only ever runs the models on the processor, and in Safari 18 on a Mac that
+// large build cost 8 to 23 GB of memory soon after loading (Safari ends a page
+// at 8 GB), against 0.6 GB for the plain build. So the plain build is used
+// everywhere. The first request says which to use: Settings → Diagnostics can
+// ask for the library's own choice ('library'), for comparing.
+const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@', ALT = 'https://unpkg.com/onnxruntime-web@';
+const PLAIN = 'ort-wasm-simd-threaded';
 let library = null, pipeline = null, env = null, using = '';
 const file = (url) => String(url).split('/').pop();
 function load(rt) {
   if (!library) {
-    library = import(LIBRARY + (rt === 'older' ? OLDER : NOW)).then((m) => {
+    library = import(LIBRARY).then((m) => {
       ({ pipeline, env } = m);
       const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
-      if (rt === 'plain' && version) {
+      if (rt !== 'library' && version) {
         const base = CDN + version + '/dist/';
-        wasm.wasmPaths = { mjs: base + 'ort-wasm-simd-threaded.mjs', wasm: base + 'ort-wasm-simd-threaded.wasm' };
+        wasm.wasmPaths = { mjs: base + PLAIN + '.mjs', wasm: base + PLAIN + '.wasm' };
       }
-      if (rt === 'single') wasm.numThreads = 1;
       const paths = wasm.wasmPaths;
-      using = 'library ' + (env.version || (rt === 'older' ? OLDER : NOW)) + ', runtime ' + (version || '?')
+      using = 'library ' + (env.version || '?') + ', runtime ' + (version || '?')
         + (paths && typeof paths === 'object' && paths.wasm ? ' ' + file(paths.wasm) : '')
-        + (rt === 'single' ? ', one thread' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
+        + (rt === 'library' ? ' (the library’s choice, from Settings)' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
     });
   }
   return library;
