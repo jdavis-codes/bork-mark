@@ -1,0 +1,60 @@
+# The worker's settings. From this folder: `npx wrangler deploy` (see docs/development.md, "The worker").
+# The GitHub token is not here: it is a secret, set once with `npx wrangler secret put GITHUB_TOKEN`.
+name = "bork-mark"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+# Each version also gets an address of its own, and a branch built by Cloudflare one named after
+# it (develop-bork-mark.…), so a change can be tried before it reaches the main address.
+preview_urls = true
+
+[vars]
+# Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
+REPO = "jdavis-codes/bork-mark"
+ORIGINS = "https://jdavis-codes.github.io"
+
+# Each address may send 5 a minute. Needs wrangler 4.36 or later.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# Keep the worker's log lines in Cloudflare (Observability). They say what GitHub answered when
+# a message could not be passed on; the messages themselves are never logged. These are the
+# dashboard's settings written out, so a deploy from here does not undo them.
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+# The same for previews (a build of any branch but the production one).
+[previews.observability]
+enabled = true
+head_sampling_rate = 1
+
+[previews.observability.issues]
+enabled = false
+
+[previews.observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[previews.observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
