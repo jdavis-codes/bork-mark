@@ -24,14 +24,14 @@ import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
 import { crumb, detail, log, mb } from './log.js';
 import { renderMarks } from './marks.js';
-import { cur } from './player.js';
+import { chapterAt, cur } from './player.js';
 import { runQueue } from './queue.js';
 import { rematch } from './quotes.js';
 import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
 import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
-import { $, el, setAttr, setText, toast } from './ui/dom.js';
+import { $, el, fmt, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
@@ -152,6 +152,8 @@ function theirMarks(file, source) {
   else ({ meta, marks } = readBookmarks(source));
   const who = String(meta.by || file.name.replace(MARKS, '').replace(DATA, '').replace(/-[0-9a-f]{4}$/, '') || 'A reader').slice(0, 40);
   const person = { by: who, name: String(meta.name || who).slice(0, 80), email: String(meta.email || '').slice(0, 120), photo: /^https:\/\//.test(meta.photo || '') ? String(meta.photo).slice(0, 400) : '' };
+  // Where they are in the book, when the folder shows that (renderProgress).
+  if (Number(meta.at) >= 0 && meta.at !== '' && meta.at != null) Object.assign(person, { at: Number(meta.at), atWhen: Number(meta.atWhen) || 0 });
   return { person, raw: whole ? marks : null, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
     id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
     status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',
@@ -181,6 +183,7 @@ export async function refreshShared(mine, again) {
       if (cur !== mine) return;
       b.drive.infoSeen = manifest.modified;
       if (applyInfo(b, info)) { detail('chapter names taken from the shared folder'); chaptersChanged(); } else save(true);
+      renderShare();
     }
     const own = [], me = myEmail();
     for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine)) {
@@ -375,7 +378,7 @@ export async function publishMarks(b) {
       throw Object.assign(new Error('The shared folder could not be read, so your bookmarks were not sent: ' + said(err)), { status: err.status });
     }
   }
-  const sum = marksSum(b);
+  const sum = marksSum(b), at = Math.round(b.position || 0), marksToo = sum !== b.drive.sum || !b.drive.mine;
   if (!b.drive.stem) b.drive.stem = fileSafe(by) + '-' + crypto.randomUUID().slice(0, 4);
   // A file that has since been deleted from the folder is made again.
   const put = (key, ext, text, type) => {
@@ -383,8 +386,8 @@ export async function publishMarks(b) {
     return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
   };
   try {
-    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by, settings.shareWho), 'application/json');
-    b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');
+    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by, settings.shareWho, progressOn(b) ? { at, atWhen: Date.now() } : null), 'application/json');
+    if (marksToo) b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');   // the one for reading says nothing of the place
   } catch (err) {
     // Google lets this app write only where it made the folder itself, so in a folder someone
     // else shared a reader's bookmarks are refused (403). Remembered, so it isn't tried and
@@ -396,13 +399,13 @@ export async function publishMarks(b) {
     if (cur && cur.book === b) { renderShare(); renderSync(); }
     throw new Error('Sharing permissions are disabled: request edit permission from the user at the Google Drive link (in Sharing). Your bookmarks stay on this device.');
   }
-  b.drive.sum = sum; b.drive.pushed = Date.now();
+  b.drive.sum = sum; b.drive.pushed = Date.now(); b.drive.at = at;
   b.drive.known = Object.fromEntries(b.marks.map((m) => [keyOf(m), sig(m)]));
   // The files this account's other devices wrote before: everything in them is in this one now.
   for (const id of b.drive.spare || []) await drive.trash(id).catch(() => {});
   delete b.drive.spare;
   save(true);
-  log('published ' + b.marks.length + ' bookmarks to the shared folder');
+  if (marksToo) log('published ' + b.marks.length + ' bookmarks to the shared folder'); else detail('place in the book sent to the shared folder: ' + fmt(at));
   if (cur && cur.book === b) renderShare();
 }
 
@@ -415,6 +418,11 @@ const SOON = 2500;
 let syncTimer = null, syncing = false, refused = '';   // refused: the bookmarks as they were when sending them last failed
 const marksStale = (b) => (b.marks.length > 0 || !!b.drive.mine) && (marksSum(b) !== b.drive.sum || !b.drive.data);
 const infoStale = (b) => !!b.drive.owner && (infoSum(b) !== b.drive.infoSum || b.drive.layout !== 2);   // the sharer's copy keeps bork.json up to date too, and the folder in order
+// One's place in the book goes up with one's bookmarks, and by itself after every few minutes of
+// listening while signed in. It never asks for a sign-in: only bookmarks show “Not synced”.
+const FAR = 300;
+const progressOn = (b) => !!b.drive && b.drive.progress !== false;
+const placeStale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && progressOn(b) && !!b.drive.data && Math.abs((b.position || 0) - (b.drive.at == null ? -FAR : b.drive.at)) >= FAR;
 const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b));
 const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) + '|' + (b.drive.layout || 1) : '');
 // After Drive says something is missing: is it the folder itself?
@@ -424,7 +432,7 @@ async function stillThere(b) {
 // Sends whichever of the two has changed.
 async function send(b) {
   if (b.drive.owner && b.drive.layout !== 2) await tidy(b);
-  if (marksStale(b) || !b.drive.data) await publishMarks(b);
+  if (marksStale(b) || !b.drive.data || placeStale(b)) await publishMarks(b);
   if (b.drive.owner && infoSum(b) !== b.drive.infoSum) await publishInfo(b);
   if (b.drive.owner) await checkAccess(b);
 }
@@ -491,7 +499,7 @@ function renderSync() {
 async function sync() {
   clearTimeout(syncTimer); syncTimer = null;
   const b = cur && cur.book;
-  if (b && stale(b) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
+  if (b && (stale(b) || placeStale(b)) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
     const sum = stamp(b);
     syncing = true; renderSync();
     try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); if (err.status === 404) await stillThere(b); }
@@ -527,11 +535,12 @@ $('shareSync').addEventListener('click', () => {
 function infoOf(b, files) {
   return { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
     chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [],
-    sharer: settings.shareWho && settings.shareWho.name ? { name: settings.shareWho.name, email: settings.shareWho.email || '' } : undefined, files };
+    sharer: settings.shareWho && settings.shareWho.name ? { name: settings.shareWho.name, email: settings.shareWho.email || '' } : undefined,
+    progress: b.drive && b.drive.progress === false ? false : undefined, files };
 }
 function infoSum(b) {
   let h = 5381;
-  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length, (settings.shareWho && settings.shareWho.name) || ''])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length, (settings.shareWho && settings.shareWho.name) || '', ...(b.drive && b.drive.progress === false ? ['no map'] : [])])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
   return String(h);
 }
 // Takes into a book what the sharer's copy worked out. Chapters this reader named by hand stay
@@ -539,6 +548,7 @@ function infoSum(b) {
 function applyInfo(b, info) {
   if (!info) return false;
   if (b.drive && info.sharer && info.sharer.name) b.drive.sharer = { name: String(info.sharer.name).slice(0, 80), email: String(info.sharer.email || '').slice(0, 120) };
+  if (b.drive && !b.drive.owner) { if (info.progress === false) b.drive.progress = false; else delete b.drive.progress; }   // the sharer's choice
   let changed = false;
   const theirs = Array.isArray(info.chapters) && info.chapters.length === b.chapters.length ? info.chapters : [];
   theirs.forEach((t, i) => {
@@ -623,6 +633,96 @@ async function shareBook(mine, say) {
   log('shared ' + b.title + ' as a Drive folder');
 }
 
+// ---------- where everyone is in the book ----------
+// A small map in the Sharing sheet: the book as a line, its chapters as numbered marks (as many
+// numbers as fit; a finger slid along it names the chapter under it), and each reader as a dot where they
+// last were. A reader's place rides in their bookmarks file (`at`, `atWhen`), so it is known only
+// for readers who send bookmarks. The sharer can turn the map off for everyone (`drive.progress`,
+// carried in bork.json): then no place is sent and none is shown.
+const ago = (when) => {
+  const m = Math.round((Date.now() - when) / 60000);
+  return !when || m < 0 ? '' : m < 2 ? 'just now' : m < 90 ? m + ' min ago' : m < 36 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+};
+const chapterSays = (b, i) => (b.chapters.length > 1 ? (i + 1) + ' · ' : '') + ((b.chapters[i] && b.chapters[i].title) || b.title);
+function renderProgress(b, gone) {
+  const on = !!b.drive && !gone && progressOn(b) && b.duration > 0;
+  // Its heading, for everyone who sees the map; the box beside it is the sharer's alone.
+  $('shareMapOn').hidden = !b.drive || gone || !(on || b.drive.owner);
+  $('shareMapCheck').hidden = !b.drive || !b.drive.owner;
+  $('shareMapCheck').checked = progressOn(b);
+  $('shareMap').hidden = !on;
+  if (!on) return;
+  const left = (t) => Math.max(0, Math.min(100, (t / b.duration) * 100)).toFixed(2) + '%', kids = [];
+  // The chapters: a mark for each, numbered where the number before it leaves room.
+  let numbered = -100;
+  b.chapters.forEach((c, i) => {
+    const x = (c.start / b.duration) * 100, show = b.chapters.length > 1 && x - numbered >= 6.5;
+    if (show) numbered = x;
+    const n = el('button', 'ch' + (show ? '' : ' bare'), show ? String(i + 1) : '');
+    n.type = 'button'; n.style.left = left(c.start); n.dataset.ch = i; n.title = chapterSays(b, i);
+    n.setAttribute('aria-label', 'Chapter ' + (i + 1) + ': ' + c.title);
+    if (!show) n.tabIndex = -1;
+    kids.push(n);
+  });
+  // The readers: the others where they last sent from, oneself where one is now.
+  const people = [...(cur.shared || []).filter((s) => typeof s.at === 'number').map((s) => ({ who: s.who, at: s.at, when: s.atWhen })), { who: 'You', at: b.position || 0, me: true }];
+  for (const p of people) {
+    const n = el('button', 'who' + (p.me ? ' me' : ''), p.who.slice(0, 1).toUpperCase()), i = chapterAt(b, p.at).i;
+    const where = fmt(p.at) + ' · ' + chapterSays(b, i) + (p.when && ago(p.when) ? ' · ' + ago(p.when) : '');
+    n.type = 'button'; n.style.left = left(p.at); n.dataset.who = p.who; n.dataset.where = where; n.setAttribute('aria-label', p.who + ': ' + where);
+    n.style.setProperty('--hue', [...p.who].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7));
+    kids.push(n);
+  }
+  $('shareMapTrack').replaceChildren(...kids);
+  $('shareMapTip').hidden = true;
+}
+// A finger slid along the map (or a pointer over it) names what is under it in a bubble above:
+// a reader, when it is on or beside their dot, and otherwise the chapter there. The marks and
+// dots take no taps of their own, so the whole line answers as one.
+let tipTimer = null;
+function mapTip(x) {
+  const b = cur && cur.book, track = $('shareMapTrack'), tip = $('shareMapTip'), box = track.getBoundingClientRect();
+  if (!b || !box.width) return;
+  let dot = null, near = 11;
+  for (const n of track.querySelectorAll('.who')) {
+    const r = n.getBoundingClientRect(), dx = Math.abs(x - (r.left + r.width / 2));
+    if (dx < near || (dx === near && n.classList.contains('me'))) { near = dx; dot = n; }
+  }
+  const i = dot ? -1 : chapterAt(b, Math.max(0, Math.min(1, (x - box.left) / box.width)) * b.duration).i;
+  for (const n of track.querySelectorAll('.ch')) n.classList.toggle('on', Number(n.dataset.ch) === i);
+  for (const n of track.querySelectorAll('.who')) n.classList.toggle('on', n === dot);
+  tip.replaceChildren(el('b', '', dot ? dot.dataset.who : chapterSays(b, i)), ...(dot ? [el('span', '', dot.dataset.where)] : []));
+  tip.hidden = false;
+  clearTimeout(tipTimer);
+  // Over the finger, kept inside the sheet.
+  const wrap = $('shareMap').getBoundingClientRect(), half = tip.offsetWidth / 2;
+  tip.style.left = Math.max(half, Math.min(wrap.width - half, x - wrap.left)) + 'px';
+}
+function mapTipOff(after) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    $('shareMapTip').hidden = true;
+    for (const n of $('shareMapTrack').querySelectorAll('.on')) n.classList.remove('on');
+  }, after);
+}
+{
+  const track = $('shareMapTrack');
+  let down = false;
+  track.addEventListener('pointerdown', (e) => { down = true; try { track.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } mapTip(e.clientX); });
+  track.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') mapTip(e.clientX); });
+  track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') mapTip(e.clientX); });   // Safari says a pointer has arrived before it says it moved
+  const up = (e) => { down = false; mapTipOff(e.pointerType === 'mouse' ? 0 : 1800); };
+  track.addEventListener('pointerup', up);
+  track.addEventListener('pointercancel', up);
+  track.addEventListener('pointerleave', (e) => { if (!down) mapTipOff(e.pointerType === 'mouse' ? 0 : 1800); });
+}
+$('shareMapCheck').addEventListener('change', () => {
+  const b = cur && cur.book;
+  if (!b || !b.drive || !b.drive.owner) return;
+  if ($('shareMapCheck').checked) delete b.drive.progress; else b.drive.progress = false;
+  save(true); renderShare();
+});
+
 // ---------- the Sharing sheet ----------
 // Opened from the button beside About this book in the player: how sharing works, how this book
 // stands, and the buttons. The button is there for a shared book, and wherever a book can be shared.
@@ -650,6 +750,7 @@ export function renderShare() {
   $('howFolder').textContent = (b.drive && b.drive.name) || b.title;
   $('howOwnerOnly').hidden = !b.drive || !!b.drive.owner;
   renderReaders(b, gone);
+  renderProgress(b, gone);
   renderAccess(b, gone);
   renderSync();
   if (b.drive && b.drive.owner && !gone) checkAccess(b);
