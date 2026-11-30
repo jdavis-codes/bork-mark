@@ -3,7 +3,7 @@
 
 import { openAudio } from './audio/container.js';
 import { storeText } from './book-files.js';
-import { canRead, folderOf } from './drive.js';
+import { canRead, folderOf, linkTo } from './drive.js';
 import { storeExtras } from './extras.js';
 import { freeHue } from './library.js';
 import { openBook } from './player.js';
@@ -17,7 +17,9 @@ import { $, el, fmt, icon, setFill, toast } from './ui/dom.js';
 // On iOS the file picker greys out M4B audiobooks whatever the input says it accepts (audio/*, .m4b):
 // the system does not count them as audio. So there the audio input accepts anything, and a file that
 // is not audio is turned away when it is read, as on any device.
-if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) $('addAudio').removeAttribute('accept');
+const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+if (onIOS) $('addAudio').removeAttribute('accept');
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 import { closeSheet } from './ui/sheets.js';
 import { detail, log, mb } from './log.js';
 
@@ -93,6 +95,11 @@ async function openGot(folder) {
   $('gotTitle').textContent = 'A shared book'; $('gotAuthor').textContent = ''; $('gotHolds').textContent = ''; $('gotKinds').textContent = '';
   $('gotCover').removeAttribute('src'); $('gotCover').style.setProperty('--hue', freeHue(state.books));
   $('gotLink').href = 'https://drive.google.com/drive/folders/' + folder;
+  // On an iPhone a link always opens in Safari, never in the Home Screen app, and the two keep
+  // their own books. Safari can't tell whether the app is there, so anyone here in Safari is told,
+  // with one tap to take the link along. (Tapping a link does not copy it, and a page may only
+  // copy at a tap.) In the app, Add a book's chip takes it from there.
+  $('gotHome').hidden = !onIOS || installed(); $('gotCopy').dataset.link = linkTo(folder); $('gotCopyText').textContent = 'Copy link';
   addSay('Looking at the shared folder…'); addBusy(false);
   if (!$('gotDlg').open) $('gotDlg').showModal();
   try {
@@ -108,6 +115,11 @@ async function openGot(folder) {
   } catch (err) { if (at === GOT) warn((err && err.message) || String(err)); }
 }
 $('gotClose').addEventListener('click', () => closeSheet($('gotDlg')));
+$('gotCopy').addEventListener('click', async () => {
+  let done = true;
+  try { await navigator.clipboard.writeText($('gotCopy').dataset.link); } catch (e) { done = false; }
+  $('gotCopyText').textContent = done ? 'Copied' : 'Couldn’t copy';
+});
 $('gotDlg').addEventListener('close', () => { if ($('gotCover').src) URL.revokeObjectURL($('gotCover').src); got = null; at = ADD; });
 $('gotGo').addEventListener('click', async () => {
   if (!got || $('gotDlg').classList.contains('busy')) return;
