@@ -316,6 +316,7 @@ function drive() {
   await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared, renderShare } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); renderShare(); document.getElementById('shareMap').scrollIntoView({ block: 'center' }); });
   const spot = (sel) => one.page.$eval(sel, (n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 6 }; });
   const tipAt = async (p) => { await one.page.mouse.move(p.x, p.y); return one.page.$eval('#shareMapTip', (n) => (n.hidden ? '' : n.innerText.replace(/\n+/g, ' | '))); };
+  await one.page.waitForTimeout(400);   // the sheet has come to rest
   const beaAt = await spot('#shareMapTrack .who:not(.me)'), who = await tipAt(beaAt);
   await one.page.screenshot({ path: OUT + '/shared-map.png' });
   const end = await one.page.$eval('#shareMapTrack', (n) => { const r = n.getBoundingClientRect(); return { x: r.right - 2, y: r.top + 20 }; }), last = await tipAt(end);

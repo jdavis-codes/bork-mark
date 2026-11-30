@@ -710,6 +710,7 @@ function mapTipOff(after) {
   let down = false;
   track.addEventListener('pointerdown', (e) => { down = true; try { track.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } mapTip(e.clientX); });
   track.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') mapTip(e.clientX); });
+  track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') mapTip(e.clientX); });   // Safari says a pointer has arrived before it says it moved
   const up = (e) => { down = false; mapTipOff(e.pointerType === 'mouse' ? 0 : 1800); };
   track.addEventListener('pointerup', up);
   track.addEventListener('pointercancel', up);
