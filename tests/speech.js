@@ -122,6 +122,6 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
     (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
   check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
   check('…starting and ending where the capture does', /^.{0,160}(chicken leg|Rice is often|juice of lemons)/.test(quote) && /(dirty face|Mend the coat|badly strained|birth to kittens)[^.]*\.?.{0,120}$/.test(quote), quote.slice(0, 50) + ' … ' + quote.slice(-50));
-  check('…split at the bookmark', /(birth to kittens|no clear response|meal was cooked)/.test(m.before.slice(-60) + m.after.slice(0, 60)), m.before.slice(-40) + ' | ' + m.after.slice(0, 40));
+  check('…split at the bookmark', /(dirty face|Mend the coat|badly strained)/.test(m.before.slice(-60) + m.after.slice(0, 60)), m.before.slice(-40) + ' | ' + m.after.slice(0, 40));
   done(page); await browser.close();
 })();
