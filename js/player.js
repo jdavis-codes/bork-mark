@@ -343,6 +343,8 @@ export function setMediaSession() {
   // or headset still sends next / previous.
   on('seekbackward', settings.lockSeek ? () => { log('button: skip back'); seek(audio.currentTime - settings.skipBack); sound('back'); } : null);
   on('seekforward', settings.lockSeek ? () => { log('button: skip forward'); seek(audio.currentTime + settings.skipFwd); sound('fwd'); } : null);
+  // Dragging the lock screen's progress bar.
+  on('seekto', (d) => { if (d.seekTime == null) return; log('button: seek to ' + fmt(d.seekTime)); seek(d.seekTime); });
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
 }

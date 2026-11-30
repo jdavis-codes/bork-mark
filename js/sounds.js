@@ -31,7 +31,7 @@ function silentWav(seconds) {
 }
 export function keepAlive(on) {
   clearTimeout(keepTimer);
-  if (!standalone) return;
+  if (!standalone || (on && !settings.keepLoop)) return;
   if (on) {
     if (!keep) { keep = new Audio(URL.createObjectURL(silentWav(10))); keep.loop = true; }
     if (keepOn && !keep.paused) return;
@@ -47,6 +47,16 @@ export function keepAlive(on) {
 export function keepAliveLater() {
   if (keepOn) keepTimer = setTimeout(() => keepAlive(false), KEEP_ALIVE_MS);
 }
+// The two ways of holding on to the audio session, as set in Settings → Diagnostics: the loop
+// above, and telling Safari outright that the app plays audio (being tried: it may do the
+// loop's job). Called at launch and when either setting changes.
+export function applyAudio() {
+  if (!settings.keepLoop) keepAlive(false);
+  const session = navigator.audioSession, type = settings.audioPlayback ? 'playback' : 'auto';
+  if (!session || session.type === type) return;
+  try { session.type = type; log('audio session: ' + type); } catch (e) { log('audio session refused: ' + e.name); }
+}
+applyAudio();
 
 // ---------- sounds ----------
 // Short tones that confirm an action when the phone is out of sight: two
