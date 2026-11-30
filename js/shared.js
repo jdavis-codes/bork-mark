@@ -22,7 +22,7 @@ import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
 import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, readBookmarks, sameBook } from './exchange.js';
-import { detail, log, mb } from './log.js';
+import { crumb, detail, log, mb } from './log.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
 import { META, onSave, save, settings, state } from './state.js';
@@ -461,7 +461,15 @@ async function shareBook(mine, say) {
   const put = async (key, name, label, type) => {
     const blob = await stored(id, key);
     if (!blob) return '';
-    await drive.upload({ name, blob, parent: await placeFor(made, name, empty), type }, (p) => say(label + (blob.size > 4 << 20 ? ' ' + Math.round(p * 100) + '%' : '')));
+    // Noted as a heavy step, and how far it got: a 300 MB upload is where an iPhone has ended the app.
+    crumb('uploading to Google Drive: ' + name + ' (' + mb(blob.size) + ')');
+    let told = 0;
+    try {
+      await drive.upload({ name, blob, parent: await placeFor(made, name, empty), type }, (p) => {
+        say(label + (blob.size > 4 << 20 ? ' ' + Math.round(p * 100) + '%' : ''));
+        if (p < 1 && p >= told + 0.1) { told = p; detail('uploaded ' + Math.round(p * 100) + '% of ' + name); }
+      });
+    } finally { crumb(null); }
     return name;
   };
   const audioName = b.audioName || 'audiobook.m4b';
@@ -491,6 +499,7 @@ async function shareBook(mine, say) {
 // Opened from the button beside About this book in the player: how sharing works, how this book
 // stands, and the buttons. The button is there for a shared book, and wherever a book can be shared.
 let working = '';   // what is going on, while a share or a publish is
+let asking = '', askSize = 0;   // 'go' or 'stop' while the sheet is asking before sharing or stopping (see shareGo's tap)
 export function renderShare() {
   const b = cur && cur.book;
   $('shareBtn').hidden = !b || (!b.drive && !drive.canWrite);
@@ -506,6 +515,10 @@ export function renderShare() {
   $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
   if (b.drive) $('shareFolder').href = 'https://drive.google.com/drive/folders/' + b.drive.folder;
   $('shareGo').disabled = !!working;
+  if (b.drive ? asking === 'go' : asking === 'stop') asking = '';
+  $('shareGo').textContent = asking === 'go' ? 'Upload to Google Drive' : 'Share this book…';
+  $('shareStopAsk').hidden = asking !== 'stop';
+  if (asking === 'stop') $('shareStop').textContent = b.drive.owner ? 'Yes, stop sharing' : 'Yes, leave';
   $('howFolder').textContent = (b.drive && b.drive.name) || b.title;
   $('howOwnerOnly').hidden = !b.drive || !!b.drive.owner;
   renderReaders(b, gone);
@@ -514,6 +527,7 @@ export function renderShare() {
   if (b.drive && b.drive.owner && !gone) checkAccess(b);
   if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
   if (working) { $('shareText').textContent = working; return; }
+  if (asking === 'go') { $('shareText').textContent = 'Upload “' + b.title + '”' + (askSize ? ' (' + mb(askSize) + ')' : '') + ' to your Google Drive? Anyone with the link will be able to download it, so share only what you may share. Keep the app open and on screen until it is done.'; return; }
   if (!b.drive) { $('shareText').textContent = 'Not shared yet. Sharing uploads it to your Google Drive.'; return; }
   if (gone) { $('shareText').textContent = 'The shared folder can’t be found: it was deleted, is in the bin, or is no longer shared by link. The book and your own bookmarks are safe on this device.'; return; }
   $('shareText').textContent = '';
@@ -538,7 +552,7 @@ function renderReaders(b, gone) {
   setAttr(list, 'aria-label', 'Readers: you, ' + mine + (mine === 1 ? ' bookmark' : ' bookmarks') + (others.length ? '; ' + others.map((s) => s.who + ', ' + s.marks.length).join('; ') : '; no one else yet'));
 }
 $('howBorky').append(newBorky());   // the link preview's Borky, as the app draws him
-$('shareBtn').addEventListener('click', () => { renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
+$('shareBtn').addEventListener('click', () => { asking = ''; renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
 $('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
 // One step at a time, with the notice and the sheet both saying which.
 async function work(label, run) {
@@ -547,21 +561,45 @@ async function work(label, run) {
   working = label + '…';
   try { await run(mine, say); } catch (err) { log(label.toLowerCase() + ' failed: ' + said(err)); toast(said(err), 'warn'); } finally { working = ''; done(); if (cur === mine) renderShare(); renderSync(); }
 }
-$('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) => {
-  const b = mine.book;
-  renderShare();
-  await drive.signIn();   // first, while the tap still allows Google's window to open
-  const audio = await stored(b.id, 'audio');
-  if (!confirm('Upload “' + b.title + '” (' + mb(audio ? audio.size : 0) + ') to your Google Drive?\n\nAnyone with the link will be able to download it, so share only what you may share. Keep the app open until it is done.')) return;
-  await shareBook(mine, say);
-  toast('Shared. To let readers add bookmarks too, see the note in Sharing');
-}));
+// Both buttons ask first, in the sheet: one tap puts the question, the next goes ahead (opening
+// the sheet again takes the question away). Not with confirm() after the sign-in: on an iPhone the
+// page is still hidden behind Google's window then, and the Home Screen app, asked there with the
+// audio playing, never ran again (2026-11-30). Nor before it, which would use up the tap.
+$('shareGo').addEventListener('click', async () => {
+  if (working || !cur) return;
+  if (asking !== 'go') {
+    const mine = cur, audio = await stored(mine.book.id, 'audio');
+    if (cur !== mine) return;
+    asking = 'go'; askSize = audio ? audio.size : 0;
+    renderShare();
+    return;
+  }
+  asking = '';
+  work('Sharing', async (mine, say) => {
+    renderShare();
+    await drive.signIn();   // first, while the tap still allows Google's window to open
+    await shareBook(mine, say);
+    toast('Shared. To let readers add bookmarks too, see the note in Sharing');
+  });
+});
 // Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
 // device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
 // the book's folder to the bin, and a reader's copy moves that reader's two bookmark files there,
 // so the others stop seeing them. A folder that is already gone needs nothing done in Drive.
-$('shareStop').addEventListener('click', () => work('Leaving', async (mine) => {
-  const b = mine.book, d = b.drive, own = [d.data, d.mine].filter(Boolean), inDrive = !d.gone && (d.owner || own.length > 0);
+const ownFiles = (d) => [d.data, d.mine].filter(Boolean);
+$('shareStop').addEventListener('click', () => {
+  if (working || !cur || !cur.book.drive) return;
+  if (asking === 'stop') { asking = ''; leave(); return; }
+  const b = cur.book, d = b.drive;
+  $('shareStopAsk').textContent = d.gone ? 'Stop sharing “' + b.title + '” on this device? The book and your own bookmarks stay. Other readers’ bookmarks are removed from it.'
+    : d.owner ? 'Stop sharing “' + b.title + '”? Its folder moves to the bin in your Google Drive, so the link stops working for everyone. The book and your own bookmarks stay on this device, and on theirs.'
+    : 'Leave “' + b.title + '”? The book and your own bookmarks stay on this device. Other readers’ bookmarks are removed from it' + (ownFiles(d).length ? ', and yours are taken out of the shared folder.' : '.');
+  asking = 'stop';
+  renderShare();
+  $('shareStop').scrollIntoView({ block: 'nearest' });
+});
+const leave = () => work('Leaving', async (mine) => {
+  const b = mine.book, d = b.drive, own = ownFiles(d), inDrive = !d.gone && (d.owner || own.length > 0);
   renderShare();
   let left = '';   // what could not be taken out of Drive
   if (inDrive) {
@@ -569,9 +607,6 @@ $('shareStop').addEventListener('click', () => work('Leaving', async (mine) => {
     // a reader leaves anyway, and is told their files are still there.
     try { await drive.signIn(); } catch (err) { if (d.owner) throw err; left = said(err); }
   }
-  if (!confirm(d.gone ? 'Stop sharing “' + b.title + '” on this device?\n\nThe book and your own bookmarks stay. Other readers’ bookmarks are removed from it.'
-    : d.owner ? 'Stop sharing “' + b.title + '”?\n\nIts folder moves to the bin in your Google Drive, so the link stops working for everyone. The book and your own bookmarks stay on this device, and on theirs.'
-    : 'Leave “' + b.title + '”?\n\nThe book and your own bookmarks stay on this device. Other readers’ bookmarks are removed from it' + (own.length && !left ? ', and yours are taken out of the shared folder.' : '.'))) return;
   if (inDrive && !left) {
     try { if (d.owner) await drive.trash(d.folder); else for (const id of own) await drive.trash(id); } catch (err) { if (d.owner) throw err; left = said(err); }
   }
@@ -581,7 +616,7 @@ $('shareStop').addEventListener('click', () => work('Leaving', async (mine) => {
   if (cur === mine) { mine.shared = undefined; mine.sharedAt = 0; renderMarks(); }
   log((d.owner ? 'stopped sharing ' : 'left the shared book ') + b.title + (left ? ' (bookmark files left in the folder: ' + left + ')' : ''));
   toast(left ? 'Left. Your bookmark files are still in the folder (' + d.stem + '.bork…): delete them in Google Drive' : d.owner ? 'No longer shared' : 'You’ve left the shared book', left ? 'warn' : undefined);
-}));
+});
 // A link to a book that is already here, unshared (left earlier, or added from the same files):
 // that book is connected to the folder again instead of being downloaded a second time. Resolves
 // to the book, or null when none of the books here is this one.

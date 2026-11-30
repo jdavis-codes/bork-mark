@@ -206,7 +206,7 @@ function drive() {
   // Leaving: one's files come out of the folder, the others' bookmarks go from the book, one's own stay.
   await page.click('#shareBtn'); await page.waitForTimeout(400);
   check('a reader is offered to leave', await page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Leave this shared book');
-  await page.click('#shareStop'); await page.waitForFunction(() => !document.getElementById('shareGo').hidden);
+  await page.click('#shareStop'); await page.click('#shareStop'); await page.waitForFunction(() => !document.getElementById('shareGo').hidden);
   b = (await saved(page)).books[0];
   const after = d.inFolder(folder.id).map((f) => f.name + (f.trashed ? ' (bin)' : '')).sort().join(', ');
   check('leaving takes one’s two files out of the folder and nobody else’s', /Ana-1a2b\.bork\.md,/.test(after) && /Jo-[0-9a-f]{4}\.bork\.json \(bin\), Jo-[0-9a-f]{4}\.bork\.md \(bin\)/.test(after) && !/book\.m4b \(bin\)/.test(after), after);
@@ -260,7 +260,7 @@ function drive() {
   await one.page.click('#shareBtn'); await one.page.waitForTimeout(400);
   await one.page.screenshot({ path: OUT + '/shared-sheet.png' });
   check('a book of one’s own offers to be shared', await one.page.evaluate(() => !document.getElementById('shareBtn').classList.contains('on') && !document.getElementById('shareGo').hidden && document.getElementById('shareLinks').hidden));
-  await one.page.click('#shareGo'); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
+  await one.page.click('#shareGo'); await one.page.click('#shareGo'); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
   const made = (await saved(one.page)).books[0].drive, there = d.inFolder(made.folder).map((f) => f.name);
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
   const note = await one.page.evaluate(() => ({ shown: !document.getElementById('shareAccess').hidden, text: document.getElementById('shareAccessText').textContent, link: document.getElementById('shareNotes').href, linkShown: !document.getElementById('shareNotes').hidden, check: document.getElementById('shareRetry').hidden }));
@@ -381,7 +381,7 @@ function drive() {
   // The sharer stops sharing: the book's folder goes to the bin, and the book can be shared afresh.
   await one.page.click('#shareBtn'); await one.page.waitForTimeout(400);
   check('the sharer is offered to stop sharing', await one.page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Stop sharing');
-  await one.page.click('#shareStop'); await one.page.waitForFunction(() => !document.getElementById('shareGo').hidden);
+  await one.page.click('#shareStop'); await one.page.click('#shareStop'); await one.page.waitForFunction(() => !document.getElementById('shareGo').hidden);
   const stopped = (await saved(one.page)).books[0];
   check('stopping moves the book’s folder to the bin, not the “Bork Mark” folder, and keeps the book and its bookmarks', d.files.get(made.folder).trashed === true && !home.trashed && !stopped.drive && stopped.marks.length === 1 && stopped.hasText,
     JSON.stringify({ folder: d.files.get(made.folder).trashed, home: home.trashed, drive: stopped.drive }));
