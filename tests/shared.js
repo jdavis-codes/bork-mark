@@ -445,7 +445,9 @@ function drive() {
     await two.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     await two.page.evaluate(() => navigator.clipboard.writeText('supercalifragilisticexpialidocious'));
     await two.page.click('#addPaste'); await two.page.waitForTimeout(300);
-    check('with no link copied, it says to copy one', /copy the one you were sent/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addDlg', (n) => n.open));
+    check('with no link copied, the button itself says so, and the sheet stays', await two.page.textContent('#addPasteText') === 'No BorkMark or Drive link detected' && await two.page.$eval('#addPaste', (n) => n.classList.contains('no')) && await two.page.$eval('#addDlg', (n) => n.open));
+    await two.page.waitForTimeout(3200);
+    check('…then goes back to what it was', await two.page.textContent('#addPasteText') === 'Add shared book from clipboard' && await two.page.$eval('#addPaste', (n) => !n.classList.contains('no')));
     await two.page.evaluate((id) => navigator.clipboard.writeText('Here it is https://drive.google.com/drive/folders/' + id + '?usp=sharing'), folder.id);
     await two.page.click('#addPaste');
     await two.page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies');

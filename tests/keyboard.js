@@ -27,6 +27,7 @@ const { open, addBook, check, done, OUT } = require('./lib');
     ['Search book', '#searchBtn', '#searchDlg', '#searchInput', '#searchClose'],
     ['Bookmarks search', '#marksBtn', '#marksDlg', '#marksSearchInput', '#marksClose'],
     ['Settings (citation wording)', '#settingsBtn2', '#settingsDlg', '#citeTimeText', '#settingsClose'],
+    ['Settings (feedback)', '#settingsBtn2', '#settingsDlg', '#feedbackText', '#settingsClose'],
   ]) {
     await page.click(open); await page.waitForTimeout(400);
     if (name === 'Bookmarks search') { await page.click('#marksSearchBtn'); }

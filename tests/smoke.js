@@ -87,5 +87,28 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
   }
   check('every sheet opens and closes', (await page.$$('dialog[open]')).length === 0);
+  // Feedback through the worker, which the test answers. (Not in features: its service worker
+  // keeps WebKit's requests out of the test's reach.)
+  let posted = null;
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+  const answer = (reply) => (r) => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : reply(r));
+  await page.route('https://worker.test/feedback', answer((r) => { posted = r.request().postDataJSON(); r.fulfill({ json: { ok: true, url: 'https://github.com/jdavis-codes/bork-mark/issues/7', number: 7 }, headers: cors }); }));
+  await page.click('#settingsBtn2'); await page.waitForTimeout(400);
+  check('feedback: the form is there and Send waits for words', await page.$eval('#feedbackForm', (n) => !n.hidden) && await page.$eval('#feedbackSend', (n) => n.disabled));
+  await page.route('https://worker.test/labels', (r) => r.fulfill({ json: { labels: [{ name: 'bug', color: 'd73a4a', description: 'Something isn\u2019t working' }, { name: 'enhancement', color: 'a2eeef', description: 'New feature or request' }] }, headers: cors }));
+  await page.click('#feedbackLabel'); await page.waitForTimeout(400);
+  const pills = await page.$$eval('#menu .ghlabel', (ns) => ns.map((n) => n.textContent + ' ' + getComputedStyle(n).getPropertyValue('--c') + (n.classList.contains('deep') ? ' deep' : '')));
+  check('feedback: the labels are listed as GitHub draws them, after “No label”', pills.join(', ') === 'bug #d73a4a deep, enhancement #a2eeef' && await page.$eval('#menu button', (n) => n.textContent === 'No label' && n.getAttribute('aria-checked') === 'true'), pills.join(', '));
+  await page.click('#menu button:has(.ghlabel)'); await page.waitForTimeout(300);
+  check('feedback: the chosen label shows on its button', await page.$eval('#feedbackLabel.ghlabel', (n) => n.textContent) === 'bug' && !(await page.$('#menu')));
+  await page.fill('#feedbackText', 'The sleep timer skips a beat'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: the message, its label and the copy it came from are sent', !!posted && posted.message === 'The sleep timer skips a beat' && posted.label === 'bug' && /^Bork Mark local copy, /.test(posted.app) && !!posted.agent, JSON.stringify(posted));
+  check('feedback: once sent, the label is put back', await page.$eval('#feedbackLabel', (n) => n.textContent === 'Label' && !n.classList.contains('ghlabel')));
+  check('feedback: thanked, with a link to the issue, and the field emptied', await page.textContent('#feedbackDone span') === 'Sent, thank you.' && await page.textContent('#feedbackDone a') === 'Follow the issue on GitHub' && await page.getAttribute('#feedbackDone a', 'href') === 'https://github.com/jdavis-codes/bork-mark/issues/7' && await page.inputValue('#feedbackText') === '');
+  await page.unroute('https://worker.test/feedback');
+  await page.route('https://worker.test/feedback', answer((r) => r.fulfill({ status: 429, json: { error: 'Too many at once. Try again in a minute.' }, headers: cors })));
+  await page.fill('#feedbackText', 'Again'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: a refusal is said, and the words are kept', await page.textContent('#toast') === 'Too many at once. Try again in a minute.' && await page.inputValue('#feedbackText') === 'Again' && !(await page.$eval('#feedbackSend', (n) => n.disabled)));
+  await page.click('#settingsClose'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();
