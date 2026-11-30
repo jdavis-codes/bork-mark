@@ -22,7 +22,36 @@ namespace_id = "1001"
   period = 60
 
 # Keep the worker's log lines in Cloudflare (Observability). They say what GitHub answered when
-# a message could not be passed on; the messages themselves are never logged.
+# a message could not be passed on; the messages themselves are never logged. These are the
+# dashboard's settings written out, so a deploy from here does not undo them.
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
 [observability.logs]
 enabled = true
+head_sampling_rate = 1
 invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+# The same for previews (a build of any branch but the production one).
+[previews.observability]
+enabled = true
+head_sampling_rate = 1
+
+[previews.observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[previews.observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
