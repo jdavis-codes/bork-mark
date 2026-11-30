@@ -331,7 +331,7 @@ export function setMediaSession() {
       artwork: cur.coverUrl ? [{ src: cur.coverUrl, sizes: '512x512' }] : [],
     });
   }
-  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) {} };
+  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { if (fn) log('lock screen: ' + action + ' refused (' + e.name + ')'); } };
   on('play', () => { log('button: play'); play(); });
   on('pause', () => {
     // With the silent loop running, iOS can show "pause" while the book is
