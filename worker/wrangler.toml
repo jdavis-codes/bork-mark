@@ -3,8 +3,9 @@
 name = "bork-mark"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-# Only the one address: no separate address for each version.
-preview_urls = false
+# Each version also gets an address of its own, and a branch built by Cloudflare one named after
+# it (develop-bork-mark.…), so a change can be tried before it reaches the main address.
+preview_urls = true
 
 [vars]
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
@@ -19,3 +20,9 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 5
   period = 60
+
+# Keep the worker's log lines in Cloudflare (Observability). They say what GitHub answered when
+# a message could not be passed on; the messages themselves are never logged.
+[observability.logs]
+enabled = true
+invocation_logs = true
