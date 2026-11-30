@@ -1,0 +1,73 @@
+# Development
+
+There is no build step: the app is plain HTML, CSS and JavaScript modules.
+
+```sh
+python3 -m http.server 8765   # then open http://localhost:8765/
+```
+
+`CLAUDE.md` at the top of the repository has the working notes: conventions, what to watch for on iOS, and which tests to run when.
+
+## Where things are
+
+| Where | What it holds |
+|---|---|
+| `index.html` | Markup and styles |
+| `app.js` | Starts the app: loads the modules below, then what runs at launch |
+| `js/text/` | The book text, whatever file it came from: the word index used to find heard words (`book.js`), cutting quotes and sentences (`quote.js`), tidying tables and wrapped lines (`cleanup.js`) |
+| `js/sources/` | Readers that turn a file into the book text and its contents, pages and figures: EPUB, Markdown, plain text, PDF page scans, and the extras PDF. `index.js` describes the shape they all return |
+| `js/audio/` | Reading M4B and MP3 files and cutting clips (`container.js`), and decoding and transcribing a clip (`listen.js`) |
+| `js/ui/` | Shared interface pieces: DOM helpers, sheets and the swipe-down gesture, scrolling titles |
+| `js/*.js` | One module per part of the app: `library`, `add-book`, `player`, `screens` (moving between library and player), `marks`, `trim`, `queue` and `quotes` (finding quotes), `speech`, `figures`, `extras`, `viewer`, `info`, `book-files`, `drive` and `shared` (books in a Google Drive folder), `settings-sheet`, `updates`, `intro` and so on. Each starts with a line saying what it holds |
+| `js/version.js` | The version and build number, written by `stamp.sh` |
+| `js/speech-worker.js` | The speech model, in a worker |
+| `js/store-worker.js` | Saving files to the browser's private storage |
+| `sw.js` | Service worker, so the app opens without signal. Its list of app files needs updating when a module is added |
+| `shared.html` | The page a shared book's link points at: it carries the link preview and passes on to the app |
+| `buttons.html`, `tests.html`, `stream.html` | Test pages: media buttons; alignment and which audio formats the browser plays; playing straight from a Drive folder |
+
+## Tests
+
+```sh
+tests/run.sh quick
+```
+
+`quick` checks the everyday paths in headless Chromium and WebKit in about a minute and a half. `tests/run.sh` with `lint`, `full`, `shared`, `speech` or `compare <git ref>` runs less or more; `CLAUDE.md` says which to run when.
+
+The test media is built into `tests/fixtures/` on the first run, which needs ffmpeg and python3. The suites need Node with Playwright, and eslint for `lint`.
+
+## Branches and deploying
+
+Publishing is done by a GitHub Actions workflow, `.github/workflows/deploy.yml`. Pages must be set to deploy from Actions: Settings, Pages, Source: **GitHub Actions**.
+
+| Branch | Goes to | Also |
+|---|---|---|
+| `main` | https://bork.fyi/ | a git tag and a GitHub release |
+| `develop` | https://bork.fyi/dev/ | |
+
+- Pages serves one site per repository, so every run publishes both copies together: the latest release at the top and the head of `develop` under `dev/`. A push to `develop` republishes the latest release unchanged.
+- Changes reach `main` through a pull request, which runs `tests/run.sh full` on GitHub.
+- The development copy keeps its own books and settings, separate from the released app, and installs as “Bork Mark (dev)”.
+
+## Versions
+
+The `VERSION` file holds the first two numbers, such as `0.3`. Every push to `main` gets the next free third number (`v0.3.0`, `v0.3.1`, …) as its tag and release. To start a new series, change `VERSION`.
+
+Development builds are named after the release they lead to, with a count of changes since the last release: after `v0.1.3`, the eighth change on `develop` is `0.1.4-dev.8`. **Settings → App** shows which version is running and the commit it was built from, linked to GitHub.
+
+The workflow runs `./stamp.sh`, which writes the version, a build number and the commit into `js/version.js` and `version.json`. An installed copy compares build numbers to notice a newer version.
+
+## Google keys
+
+[Sharing](sharing.md) is hidden until the copy has its own Google keys, from one Google Cloud project with the Drive API enabled:
+
+- an **API key**, restricted to the Drive API and to the site's address;
+- an **OAuth client ID** for a web application, with the site's address as an authorized JavaScript origin.
+
+Both are set at the top of `js/drive.js`. Neither is a secret: they are sent to every browser that opens the app, and the restrictions are what protect them. The copy run from the source files uses stand-ins, and its tests answer Google's addresses themselves.
+
+## Pictures
+
+- The link previews and the README's banner are drawn by `icons/make-og-book.js`.
+- The app's icons are drawn from Borky's drawing by `icons/make-icons.js`.
+- README screenshots live in `docs/img/`; `CLAUDE.md` says how they are taken.

@@ -6,6 +6,7 @@ import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
 import { retuneSounds } from './sounds.js';
+import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings } from './state.js';
 import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
@@ -56,6 +57,10 @@ export function renderSettings() {
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
+  $('speechRuntime').value = settings.speechRuntime;
+  $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
+  $('markPlace').disabled = settings.speechModel === 'moonshine';   // it has no word timings
+  $('markPlace').value = settings.markPlace === 'words' && settings.speechModel !== 'moonshine' ? 'words' : 'cut';
   $('citeStyle').value = settings.citeStyle; $('citeTime').checked = settings.citeTime;
   if (document.activeElement !== $('citeTimeText')) $('citeTimeText').value = settings.citeTimeText;
   $('citeTimeField').hidden = !settings.citeTime;
@@ -69,7 +74,7 @@ export function renderSettings() {
   $('forward').setAttribute('aria-label', 'Forward ' + settings.skipFwd + ' seconds');
 }
 // An example in the chosen style: the open book's latest bookmark if there is one.
-const CITE_SAMPLE = { author: 'Henry Ford, Samuel Crowther', title: 'My Life and Work', publisher: 'Doubleday, Page & Company', year: '1922', section: 'Chapter V', page: '77', time: '2:14:09' };
+const CITE_SAMPLE = { author: 'Jack London', title: 'The Call of the Wild', publisher: 'Macmillan', year: '1903', section: 'Into the Primitive', page: '3', time: '4:22' };
 function renderCitePreview() {
   const m = cur && cur.book.marks[cur.book.marks.length - 1];
   const wording = $('citeTimeText').value.trim() || DEFAULTS.citeTimeText;
@@ -80,7 +85,7 @@ function renderCitePreview() {
     : formatCitation(CITE_SAMPLE, { style: $('citeStyle').value, audioTime: $('citeTime').checked, audioText: wording });
 }
 function readSettings() {
-  const was = JSON.stringify(settings.capture), heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVolume;
+  const was = JSON.stringify(settings.capture), runtime = settings.speechRuntime + settings.speechModel, heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVolume;
   for (const [id, obj, key] of SLIDERS) obj[key] = Number($(id).value);
   settings.next.action = $('nextAction').value; settings.prev.action = $('prevAction').value;
   settings.capture.mode = $('capMode').value;
@@ -88,6 +93,9 @@ function readSettings() {
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
+  settings.speechRuntime = $('speechRuntime').value || 'auto';
+  settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
+  if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
   settings.citeTime = $('citeTime').checked;
   settings.citeTimeText = $('citeTimeText').value.trim() || DEFAULTS.citeTimeText;
   settings.sounds = $('sounds').checked; settings.figAlert = $('figAlert').checked; settings.figPause = $('figPause').checked;
@@ -96,6 +104,7 @@ function readSettings() {
   const changed = EVENT_SOUNDS.findIndex((id, k) => settings[id] !== heard[k]);
   if (settings.sounds && (changed >= 0 || settings.soundVolume !== loud)) retuneSounds(['mark', 'fwd', 'figure'][Math.max(0, changed)]);
   save(true);
+  if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
   renderSettings(); setMediaSession(); runQueue();
   if (JSON.stringify(settings.capture) !== was) requoteAll();
 }
