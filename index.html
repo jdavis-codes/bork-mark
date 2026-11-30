@@ -612,6 +612,12 @@
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
   #addPaste { display: flex; margin: 14px auto 0; padding: 7px 13px; font-size: 0.85rem; }   /* a chip, centred under the rows */
   #addPaste[hidden] { display: none; }
+  /* nothing to take from the clipboard: the chip says so itself, shakes once, and fades back to what it was */
+  #addPaste, #addPasteText { transition: color 0.4s, border-color 0.4s, opacity 0.25s; }
+  #addPaste.no { color: var(--warn); border-color: var(--warn); animation: nope 0.4s; }
+  #addPaste.fading #addPasteText { opacity: 0; }
+  @keyframes nope { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+  @media (prefers-reduced-motion: reduce) { #addPaste.no { animation: none; } }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -1248,7 +1254,7 @@
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
   </div>
-  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Add shared book from clipboard</button>
+  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="addPasteText" aria-live="polite">Add shared book from clipboard</span></button>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
   <button id="addGo" class="primary" disabled>Add book</button>

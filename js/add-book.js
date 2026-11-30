@@ -68,11 +68,24 @@ $('addBtn').addEventListener('click', () => openAdd());
 // app has no address bar to put a link in, and a link tapped in Messages opens in Safari, which
 // keeps its own books. So Add a book has one button for it: copy the link, then tap. The
 // clipboard is read at that tap (iOS shows its Paste bubble); there is no field to type in.
+// Nothing to take: the chip itself says so for a moment, with a shake, then fades back to its name.
+const PASTE = 'Add shared book from clipboard';
+let pasteTimer = null;
+function pasteSays(text) {
+  const chip = $('addPaste'), label = $('addPasteText');
+  clearTimeout(pasteTimer);
+  chip.classList.remove('no', 'fading'); void chip.offsetWidth;   // so a second tap shakes again
+  label.textContent = text; chip.classList.add('no');
+  pasteTimer = setTimeout(() => {
+    chip.classList.add('fading');
+    pasteTimer = setTimeout(() => { label.textContent = PASTE; chip.classList.remove('no', 'fading'); }, 260);
+  }, 2600);
+}
 $('addPaste').addEventListener('click', async () => {
   let text = '';
   try { text = await navigator.clipboard.readText(); } catch (e) { /* not allowed, or nothing there */ }
   const folder = /drive=|\/folders\/|[?&]id=/.test(text) ? folderOf(text) : '';   // a link, not any long word that happens to be copied
-  if (!folder) { warn('No link to a shared book on the clipboard: copy the one you were sent first.'); return; }
+  if (!folder) { pasteSays('No BorkMark or Drive link detected'); return; }
   const had = state.books.find((x) => x.drive && x.drive.folder === folder);
   closeSheet($('addDlg'));
   if (had) { await openBook(had.id); toast('Already in your library'); return; }
