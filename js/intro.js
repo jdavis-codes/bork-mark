@@ -12,13 +12,14 @@ import { closeSheet } from './ui/sheets.js';
 // to add it (`home`).
 const INTRO = [
   { art: 'M7 4h10v16l-5-4-5 4z', title: 'Bookmarks you can read',
-    body: 'Bork Mark plays your audiobooks. Bookmark a passage and it listens to the few seconds you just heard, finds them in the book’s text, and saves them as a quote in the book’s own words.' },
+    body: 'Bork Mark is an audiobook catalogue, player and bookmarking tool. When a bookmark is added, the app transcribes the audio locally and matches it with text sources to provide readable and citable quotations.' },
   { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
-    body: 'Open Bookmarks to read what you saved. Trim a quote to the sentences you want by tapping them or dragging its ends, then copy or share it with a citation.' },
-  { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark without your phone',
-    body: 'Out walking or driving, a double or triple press on your headphone button can bookmark instead of skipping. So can next track on a watch. It works with the phone locked, and Settings decides what each button does.' },
-  { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Everything stays on this device',
-    body: 'There is no account and no server. Your books and bookmarks are saved in this browser’s own storage on your phone, like an app’s files, and nothing is uploaded. Even the listening happens here, with a small speech model that is downloaded once.' },
+    // {marks}: the Bookmarks tab's own picture, set in the line beside its name (renderIntro)
+    body: 'The {marks} Bookmarks tab lets you view, comment on and edit quotes. In Settings you can choose how much text is captured automatically, by time or by paragraphs. Drag or tap to trim quickly, then copy or share: a custom citation comes with it.' },
+  { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark with your phone stowed',
+    body: 'By default, the skip-forward command your headphones send, often a double tap, makes a bookmark instead. Change what the forward and back commands do in Settings at any time, for fast, phone-free shortcuts.' },
+  { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Local storage, first',
+    body: 'Shared features are optional. By default all books and data are stored locally, in this browser’s own storage on your phone, like an app’s files. Even audio processing and transcription happen here, with a small model that is downloaded once.' },
   { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'Bork Mark merges multiple formats', kinds: true,
     body: 'Just an audio file is required.' },
   // Its picture: an arrow into a phone with apps on it.
@@ -27,6 +28,7 @@ const INTRO = [
     other: 'Bork Mark is designed as a full app: it works best if you install it. Then it loads offline and keeps your books. It can also be used in a browser tab, but its data may be deleted.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true, body: '', other: '' },
 ];
+const MARKS_ICON = 'M7 4h10v16l-5-4-5 4z';   // as on the Bookmarks tab
 let introAt = 0;
 // Someone arriving by a link to a shared book sees the guide first, with a note on its first step
 // saying so; `after` then opens that book's sheet, however the guide is closed.
@@ -65,8 +67,9 @@ function renderIntro() {
   else $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
   $('introBody').hidden = !!step.home && !done;   // the step before has said why
-  $('introBody').textContent = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : step.home && !onIOS ? step.other
-    : step.app && !onIOS ? step.other : step.body;
+  const says = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : (step.home || step.app) && !onIOS ? step.other : step.body;
+  const [lead, rest] = says.split('{marks}');
+  $('introBody').replaceChildren(lead, ...(rest === undefined ? [] : [icon(MARKS_ICON, 'inline'), rest]));
   for (const li of $('introHow').querySelectorAll('.forlink')) li.hidden = !along();
   $('introCopy').hidden = !step.app || !along();
   if (step.app) $('introCopy').textContent = 'Copy your shared book link';
