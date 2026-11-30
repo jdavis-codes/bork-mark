@@ -144,7 +144,11 @@ function drive() {
   check('what the folder holds shows as chips; the link and the button say what they are', card.chips === 'Audiobook, Book text' && card.link === 'Google Drive folder' && card.go === 'Download to library', JSON.stringify(card));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
-  check('the sheet closes once the book is in', !(await page.$eval('#gotDlg', (n) => n.open)));
+  const offer = await page.evaluate(() => { const c = document.querySelector('#gotDlg .joincard'); return { open: document.getElementById('gotDlg').open, head: c && c.querySelector('b').textContent, buttons: c && [...c.querySelectorAll('button')].map((n) => n.textContent).join(', '), go: getComputedStyle(document.getElementById('gotGo')).display, said: document.getElementById('gotStatus').textContent }; });
+  check('once the book is in, the sheet offers a sign-in so one’s own bookmarks are shared too', offer.open && offer.head === 'Share your bookmarks too' && offer.buttons === 'Sign in with Google, Not now' && offer.go === 'none' && offer.said === 'Downloaded to your library.', JSON.stringify(offer));
+  await page.screenshot({ path: OUT + '/shared-join.png' });
+  await page.click('#gotDlg .joincard button.plain'); await page.waitForTimeout(400);
+  check('“Not now” closes the sheet, and nothing of the offer is left in it', !(await page.$eval('#gotDlg', (n) => n.open || n.classList.contains('joined') || !!n.querySelector('.joincard'))));
   let b = (await saved(page)).books[0];
   check('the shared book is added with its audio and text', b.drive && b.drive.folder === folder.id && b.hasText && b.hasCover && b.audioName === 'book.m4b' && b.duration > 100, JSON.stringify({ drive: b.drive, text: b.hasText, name: b.audioName, duration: b.duration }));
   const played = await page.evaluate(async () => {
@@ -293,8 +297,8 @@ function drive() {
   await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'One more thought'; save(true); });
   await page.waitForTimeout(4500);
   await page.click('#shareBtn'); await page.waitForTimeout(400);
-  const shut = await page.evaluate(() => ({ text: document.getElementById('shareAccess').hidden ? '' : document.getElementById('shareAccessText').textContent, link: (document.querySelector('#shareAccessText a') || {}).href, retry: !document.getElementById('shareRetry').hidden && document.getElementById('shareRetry').textContent, sync: document.getElementById('shareSync').dataset.state, pill: document.getElementById('marksSync').hidden, beta: document.getElementById('shareBeta').textContent }));
-  check('a folder that refuses a reader’s bookmarks: said in the Sharing sheet, and sending is no longer offered', shut.text === 'Sharing permissions are disabled. Request edit permission from the user at the Google Drive link.' && shut.link === 'https://drive.google.com/drive/folders/' + folder.id && shut.retry === 'Check edit access' && shut.sync === 'closed' && shut.pill && (await saved(page)).books[0].drive.closed === true
+  const shut = await page.evaluate(() => ({ text: document.getElementById('shareAccess').hidden ? '' : document.getElementById('shareAccessText').textContent, link: (document.getElementById('shareAsk') || {}).href, ask: (document.getElementById('shareAsk') || {}).textContent, retry: !document.getElementById('shareRetry').hidden && document.getElementById('shareRetry').textContent, sync: document.getElementById('shareSync').dataset.state, pill: document.getElementById('marksSync').hidden, beta: document.getElementById('shareBeta').textContent }));
+  check('a folder that refuses a reader’s bookmarks: said in the Sharing sheet, and sending is no longer offered', shut.text === 'The author has not enabled edit access for your account. Open in Drive and request edit access.' && shut.ask === 'Open in Drive' && shut.link === 'https://drive.google.com/drive/folders/' + folder.id && shut.retry === 'Check access' && shut.sync === 'closed' && shut.pill && (await saved(page)).books[0].drive.closed === true
     && d.inFolder(folder.id).filter((f) => /^Jo-/.test(f.name) && !f.trashed).length === 0, JSON.stringify(shut));
   check('the Sharing sheet says sign-in is for beta testers, and whom to write to', /beta testers/.test(shut.beta) && /james@jdavis\.dog/.test(shut.beta) && await page.$eval('#shareBeta a', (a) => a.href) === 'mailto:james@jdavis.dog');
   await page.screenshot({ path: OUT + '/shared-closed.png' });
@@ -400,6 +404,7 @@ function drive() {
     await two.page.waitForFunction(() => !document.getElementById('gotGo').disabled && /MB/.test(document.getElementById('gotHolds').textContent));
     check('a book shared from the app says how long it is', /^3m · [\d.]+ MB/.test(await two.page.textContent('#gotHolds')), await two.page.textContent('#gotHolds'));
     await two.page.click('#gotGo'); await two.page.waitForSelector('#player:not([hidden])'); await two.page.waitForTimeout(1500);
+    await two.page.click('#gotDlg .joincard button.plain'); await two.page.waitForTimeout(400);   // not now
     const got = (await saved(two.page)).books[0];
     check('someone else gets the book from the link: details, text and figures as shared', got.hasText && got.title === made.name && (await two.page.textContent('#figsLabel')) === figures && got.hasCover === there.includes('cover.jpg'),
       JSON.stringify({ title: got.title, text: got.hasText, figures: await two.page.textContent('#figsLabel'), cover: got.hasCover }));
@@ -501,4 +506,46 @@ function drive() {
   check('signing out forgets it here and tells the worker', !fourth.in && fourth.kept === null && d.worker.asked.includes('/google/out'), JSON.stringify(fourth) + ' ' + d.worker.asked);
   done(stays.page); await stays.browser.close();
   }
+
+  // The offer after a download, taken: signed in, and the folder takes the reader's bookmarks.
+  // Then the same in a folder that refuses them, and the account in the Sharing sheet.
+  for (const closed of [false, true]) {
+    const r = await open();
+    await d.attach(r.ctx);
+    // Refused: the folder takes no new file, and this reader has none there yet.
+    if (closed) { d.refuses.add(folder.id); for (const f of d.inFolder(folder.id)) if (/^Jo-/.test(f.name)) d.files.delete(f.id); } else d.refuses.delete(folder.id);
+    await r.page.goto(BASE + '#drive=' + folder.id);
+    await r.page.click('#introSkip');
+    await r.page.waitForFunction(() => !document.getElementById('gotGo').disabled);
+    await r.page.click('#gotGo'); await r.page.waitForSelector('#gotDlg .joincard', { timeout: 60000 });
+    await r.page.click('#gotDlg .joincard button.primary');
+    if (!closed) {
+      await r.page.waitForFunction(() => !document.getElementById('gotDlg').open, null, { timeout: 15000 }).catch(() => {});
+      const at = (await saved(r.page)).books[0].drive;
+      check('signing in from the offer sends one’s bookmarks file and closes the sheet', !(await r.page.$eval('#gotDlg', (n) => n.open)) && !!at.data && !at.closed && await r.page.textContent('#toast') === 'Signed in: your bookmarks are shared as you make them', JSON.stringify(at));
+    } else {
+      await r.page.waitForFunction(() => !!document.querySelector('#gotDlg .joincard a'), null, { timeout: 15000 }).catch(() => {});
+      const said = await r.page.evaluate(() => { const c = document.querySelector('#gotDlg .joincard'), a = c.querySelector('a'); const b = c.querySelector('button.primary'); return { text: c.querySelector('p').textContent, ask: a && a.textContent, icon: !!(a && a.querySelector('svg')), oneRow: !!(a && b) && Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 4 && b.getBoundingClientRect().right <= c.getBoundingClientRect().right, link: a && a.href, open: [...c.querySelectorAll('button')].map((n) => n.textContent).join(', ') }; });
+      check('in a folder that refuses the reader, the offer says so and points to Drive to ask', said.text === 'The author has not enabled edit access for your account.' && said.ask === 'Request edit access' && said.icon && said.oneRow && said.link === 'https://drive.google.com/drive/folders/' + folder.id && said.open === 'Open the book', JSON.stringify(said));
+      await r.page.screenshot({ path: OUT + '/shared-join-closed.png' });
+      await r.page.click('#gotDlg .joincard button.primary'); await r.page.waitForTimeout(400);
+      check('…and “Open the book” closes the sheet', !(await r.page.$eval('#gotDlg', (n) => n.open)));
+    }
+    await r.page.click('#shareBtn'); await r.page.waitForTimeout(400);
+    const account = () => r.page.evaluate(() => ({ shown: !document.getElementById('shareAccount').hidden, name: document.getElementById('accountName').textContent, mail: document.getElementById('accountMail').textContent, button: document.getElementById('accountBtn').textContent, face: !!document.querySelector('#accountFace .avatar') }));
+    const inNow = await account();
+    check('the Sharing sheet says who is signed in to Google' + (closed ? ' (refused folder)' : ''), inNow.shown && inNow.name === 'Jo Reader' && inNow.mail === 'jo@example.com' && inNow.button === 'Sign out' && inNow.face, JSON.stringify(inNow));
+    if (closed) {
+      await r.page.screenshot({ path: OUT + '/shared-account.png' });
+      await r.page.click('#accountBtn'); await r.page.waitForTimeout(300);
+      const out = await account();
+      await r.page.screenshot({ path: OUT + '/shared-account-out.png' });
+      check('signing out there leaves the offer to sign in', out.name === 'Not signed in to Google' && out.button === 'Sign in with Google' && !(await r.page.evaluate(async () => (await import('./js/drive.js')).signedIn())), JSON.stringify(out));
+      await r.page.click('#accountBtn'); await r.page.waitForFunction(() => document.getElementById('accountName').textContent === 'Jo Reader', null, { timeout: 15000 }).catch(() => {});
+      check('…and signing in there shows the account again', (await account()).name === 'Jo Reader');
+    }
+    await r.page.click('#shareClose'); await r.page.waitForTimeout(300);
+    done(r.page); await r.browser.close();
+  }
+  d.refuses.delete(folder.id);
 })();
