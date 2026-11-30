@@ -3,14 +3,16 @@
 name = "bork-mark"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-# Each version also gets an address of its own, and a branch built by Cloudflare one named after
-# it (develop-bork-mark.…), so a change can be tried before it reaches the main address.
+# A branch other than the production one is built as a preview with an address named after it:
+# develop is develop-bork-mark.…, which the development copy of the app sends to.
 preview_urls = true
 
 [vars]
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
 REPO = "jdavis-codes/bork-mark"
 ORIGINS = "https://jdavis-codes.github.io"
+# The repository's labels a message may be given, in the order the app lists them.
+LABELS = "bug,enhancement,question,accessibility"
 
 # Each address may send 5 a minute. Needs wrangler 4.36 or later.
 [[ratelimits]]
@@ -40,7 +42,21 @@ enabled = true
 head_sampling_rate = 1
 persist = true
 
-# The same for previews (a build of any branch but the production one).
+# Previews take nothing from the settings above, so theirs are written out again here. Their
+# GITHUB_TOKEN is a secret of its own too (Settings, Runtime variables and secrets, Previews Base).
+[previews.vars]
+REPO = "jdavis-codes/bork-mark"
+ORIGINS = "https://jdavis-codes.github.io"
+LABELS = "bug,enhancement,question,accessibility"
+
+[[previews.ratelimits]]
+name = "LIMITER"
+namespace_id = "1002"
+
+  [previews.ratelimits.simple]
+  limit = 5
+  period = 60
+
 [previews.observability]
 enabled = true
 head_sampling_rate = 1
