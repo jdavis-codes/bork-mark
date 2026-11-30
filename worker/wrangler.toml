@@ -11,6 +11,8 @@ preview_urls = true
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
 REPO = "jdavis-codes/bork-mark"
 ORIGINS = "https://jdavis-codes.github.io"
+# The repository's labels a message may be given, in the order the app lists them.
+LABELS = "bug,enhancement,question,accessibility"
 
 # Each address may send 5 a minute. Needs wrangler 4.36 or later.
 [[ratelimits]]
@@ -45,6 +47,7 @@ persist = true
 [previews.vars]
 REPO = "jdavis-codes/bork-mark"
 ORIGINS = "https://jdavis-codes.github.io"
+LABELS = "bug,enhancement,question,accessibility"
 
 [[previews.ratelimits]]
 name = "LIMITER"
