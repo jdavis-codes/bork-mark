@@ -7,6 +7,7 @@ import { trashBook } from './trash.js';
 import { $, el, fmt, setFill, setText, toast } from './ui/dom.js';
 import { closeMenu, menuOpen, showMenu } from './ui/menu.js';
 import { detail } from './log.js';
+import { CHANNEL, VERSION } from './version.js';
 import { openPlayer } from './screens.js';
 
 // Each book's row is built once and then only updated, so its cover is not
@@ -143,7 +144,9 @@ export async function renderLibrary() {
       const size = (bytes) => (bytes < 1e9 ? Math.round(bytes / 1048576) + ' MB' : (bytes / 1073741824).toFixed(bytes < 1e10 ? 1 : 0) + ' GB');
       $('storageText').textContent = size(usage) + ' / ' + size(quota);
       $('storagePie').style.setProperty('--used', (usage ? Math.max(4, 100 * usage / quota) : 0).toFixed(1) + '%');
-      $('storage').setAttribute('aria-label', size(usage) + ' of ' + size(quota) + ' of storage used');
+      // Beside it, that this is a beta, and which version.
+      $('storageVer').textContent = 'beta · ' + (CHANNEL === 'local' ? 'local' : 'v' + VERSION);
+      $('storage').setAttribute('aria-label', size(usage) + ' of ' + size(quota) + ' of storage used. Beta, version ' + VERSION);
       $('storage').hidden = false;
     }
   }
