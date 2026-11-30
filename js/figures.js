@@ -9,7 +9,7 @@ import { queueBusy, runQueue } from './queue.js';
 import { sound } from './sounds.js';
 import { modelState, transcribe, warmModel } from './speech.js';
 import { chapterNumber, outline, sameChapter } from './sources/extras.js';
-import { canWork, save, settings } from './state.js';
+import { byWords, canWork, save, settings } from './state.js';
 import { stored } from './storage.js';
 import { entryAt, findInBook } from './text/book.js';
 import { $, audio, el, fmt, icon, tabState, toast } from './ui/dom.js';
@@ -78,7 +78,7 @@ async function findInAudio(at, say) {
   for (let round = 1; round <= 5 && cur === mine; round++) {
     t = Math.max(0, Math.min(b.duration - 20, t));
     say('Finding the place in the audio… (' + round + ')');
-    const r = await transcribeAround(mine.source, t + 8, 8, 8, transcribe, crumb);
+    const r = await transcribeAround(mine.source, t + 8, 8, 8, transcribe, crumb, byWords());
     crumb(null);
     const loc = findInBook(mine.text, r.words, r.split);
     if (!loc) { t += 40; continue; }                    // nothing recognisable (music, credits): look a little later
@@ -237,7 +237,7 @@ async function probe(t) {
   const mine = cur, b = mine.book;
   try {
     await warmModel();
-    const r = await transcribeAround(mine.source, t, 12, 3, transcribe, crumb);
+    const r = await transcribeAround(mine.source, t, 12, 3, transcribe, crumb, byWords());
     const loc = findInBook(mine.text, r.words, r.split);
     if (loc && mine.text.starts.length) {
       (b.anchors = b.anchors || []).push([Math.round(t), mine.text.starts[Math.min(loc.split, mine.text.starts.length - 1)]]);

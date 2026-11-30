@@ -1,6 +1,7 @@
-// Draws the pictures that show when a link to Bork Mark is sent in Messages, Slack and the like
+// Draws the earlier pictures for when a link to Bork Mark is sent in Messages, Slack and the like
 // (Open Graph images, 1200 × 630): og.png for the app itself and og-shared.png for a link to a
-// shared book (shared.html). Run after changing the wording, Borky or the Sharing picture:
+// shared book (shared.html). They are kept, but the pages point at og-book.png and
+// og-book-shared.png, drawn by make-og-book.js. Run after changing the wording, Borky or the Sharing picture:
 //   node icons/make-og.js
 // og.png has Borky, the app's own animated drawing (js/borky.js, borky.css) in the light theme's ink,
 // stopped mid-bark (BARK_AT ms into the 'bark' animation): mouth open, ear up, the sound lines out.

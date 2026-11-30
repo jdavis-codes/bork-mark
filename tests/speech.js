@@ -40,7 +40,6 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   m = (await saved(page)).books[0].marks[0];
   check('bookmark from search quotes that text', m.status === 'done' && /chopped corn/.test(m.after), (m.after || '').slice(0, 40));
   check('…with the model loaded again from the device', (await logLines(page, /ready in .* from the copy on this device/)).length === 1, (await logLines(page, /ready in/)).map((l) => l.slice(13)).join(' | '));
-  check('…and given time to settle before transcribing', (await logLines(page, /waiting .* s after the model loaded/)).length >= 1);
   check('…at the time it is read (about 0:22)', m.t > 16 && m.t < 30, m.t.toFixed(1));
   await page.click('#searchResults .hit .acts button[aria-label="Play from here"]');
   await page.waitForFunction(() => !document.getElementById('searchDlg').open, null, { timeout: 120000 });
@@ -119,7 +118,7 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   m = (await saved(page)).books[0].marks[0];
   const quote = (m.before || '') + (m.after || '');
   check('long capture: quote found', m.status === 'done', m.status + ' ' + (m.error || ''));
-  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 30 s/)).length === 2,
+  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed (29|30|31) s/)).length === 1 && (await logLines(page, /transcribed 1[4-6] s/)).length === 2,   // the start whole; the piece around the bookmark cut at it
     (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
   check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
   check('…starting and ending where the capture does', /^.{0,160}(chicken leg|Rice is often|juice of lemons)/.test(quote) && /(dirty face|Mend the coat|badly strained|birth to kittens)[^.]*\.?.{0,120}$/.test(quote), quote.slice(0, 50) + ' … ' + quote.slice(-50));

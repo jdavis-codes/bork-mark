@@ -4,7 +4,35 @@
 // "embedding"), for finding bookmarks related by meaning. They share one copy
 // of the model runtime, and take turns: each request finishes before the next.
 
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+// The model runtime comes in several builds, and the library picks a large one
+// (27 MB, able to use the GPU) where it thinks the browser can take it. The app
+// only ever runs the models on the processor, and in Safari 18 on a Mac that
+// large build cost 8 to 23 GB of memory soon after loading (Safari ends a page
+// at 8 GB), against 0.6 GB for the plain build. So the plain build is used
+// everywhere. The first request says which to use: Settings → Diagnostics can
+// ask for the library's own choice ('library'), for comparing.
+const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@', ALT = 'https://unpkg.com/onnxruntime-web@';
+const PLAIN = 'ort-wasm-simd-threaded';
+let library = null, pipeline = null, env = null, using = '';
+const file = (url) => String(url).split('/').pop();
+function load(rt) {
+  if (!library) {
+    library = import(LIBRARY).then((m) => {
+      ({ pipeline, env } = m);
+      const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
+      if (rt !== 'library' && version) {
+        const base = CDN + version + '/dist/';
+        wasm.wasmPaths = { mjs: base + PLAIN + '.mjs', wasm: base + PLAIN + '.wasm' };
+      }
+      const paths = wasm.wasmPaths;
+      using = 'library ' + (env.version || '?') + ', runtime ' + (version || '?')
+        + (paths && typeof paths === 'object' && paths.wasm ? ' ' + file(paths.wasm) : '')
+        + (rt === 'library' ? ' (the library’s choice, from Settings)' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
+    });
+  }
+  return library;
+}
 
 let asr = null;
 let loadedKey = '';
@@ -14,8 +42,7 @@ let loadedKey = '';
 function useAltRuntime() {
   const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
   if (!version) return;
-  const base = 'https://unpkg.com/onnxruntime-web@' + version + '/dist/';
-  const file = (url) => String(url).split('/').pop();
+  const base = ALT + version + '/dist/';
   const paths = wasm.wasmPaths;
   wasm.wasmPaths = paths && typeof paths === 'object'
     ? { mjs: base + file(paths.mjs), wasm: base + file(paths.wasm) } : base;
@@ -26,12 +53,12 @@ function useAltRuntime() {
 // in the browser's cache storage), so loading needs no network.
 async function isSaved(model) {
   try {
-    const keys = await (await caches.open(env.cacheKey)).keys();
+    const keys = await (await caches.open(env.cacheKey || 'transformers-cache')).keys();
     return keys.some((k) => k.url.includes(model + '/') && k.url.includes('.onnx'));
   } catch (e) { return false; }
 }
 
-// Loads Whisper if it isn't loaded. Returns how long that took and whether it
+// Loads the speech model if it isn't loaded. Returns how long that took and whether it
 // came from the saved copy, or null when it was already loaded.
 async function ensure(model, device, alt) {
   const key = model + '|' + device;
@@ -39,6 +66,7 @@ async function ensure(model, device, alt) {
   if (alt) useAltRuntime();
   const saved = await isSaved(model);
   const t0 = performance.now();
+  if (asr && asr.dispose) await asr.dispose().catch(() => {});   // a different model was chosen: give the first one's memory back
   asr = null; loadedKey = '';
   asr = await pipeline('automatic-speech-recognition', model, {
     device,
@@ -68,6 +96,17 @@ async function embed(texts) {
   return { vectors: out.data, size: out.dims[out.dims.length - 1], loadMs, runMs: performance.now() - t0 - loadMs };
 }
 
+// Moonshine takes audio of any length up to 30 s as it is (Whisper pads every
+// piece to 30 s, which is why it is slower on short ones), and the library
+// gives it no way to take more. Longer audio is heard in equal pieces of 30 s
+// or less, and their words joined; a word at a join may be misheard.
+const MOST = 30 * 16000;
+async function moonshine(audio) {
+  const n = Math.ceil(audio.length / MOST), size = Math.ceil(audio.length / n), heard = [];
+  for (let i = 0; i < n; i++) heard.push((await asr(audio.subarray(i * size, (i + 1) * size))).text.trim());
+  return { text: heard.join(' ') };
+}
+
 // One request at a time, in the order they came.
 let turn = Promise.resolve();
 self.onmessage = (e) => { turn = turn.then(() => handle(e)); };
@@ -75,6 +114,7 @@ async function handle(e) {
   if (e.data.type === 'embed') {
     const { id, texts } = e.data;
     try {
+      await load(e.data.rt);
       const r = await embed(texts);
       self.postMessage({ type: 'done', id, ...r }, [r.vectors.buffer]);
     } catch (err) {
@@ -82,19 +122,20 @@ async function handle(e) {
     }
     return;
   }
-  const { id, audio, model, device, alt } = e.data;
+  const { id, audio, words, model, device, alt } = e.data;
   try {
+    await load(e.data.rt);
     const loaded = await ensure(model, device, alt), loadMs = loaded ? loaded.loadMs : 0;
     if (!audio) {   // warm-up request: load the model and report back
-      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved });
+      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved, using });
       return;
     }
     self.postMessage({ type: 'stage', stage: 'transcribing' });
     const t1 = performance.now();
-    const out = await asr(audio, {
+    const out = /moonshine/.test(model) ? await moonshine(audio) : await asr(audio, {
       chunk_length_s: 30,
       stride_length_s: 5,
-      return_timestamps: 'word',
+      return_timestamps: words ? 'word' : false,   // word timings cost more than the rest of the work together
     });
     self.postMessage({ type: 'done', id, text: out.text, chunks: out.chunks || [], loadMs, runMs: performance.now() - t1 });
   } catch (err) {
