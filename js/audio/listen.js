@@ -36,19 +36,38 @@ export function to16kMono(ab) {
 // ---------- one bookmark, end to end ----------
 // Cuts the audio around time T, transcribes it with the supplied function and
 // returns the spoken words plus the index of the word at T.
-export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}) {
+//
+// Which word was being spoken at T is found by cutting the clip there: what
+// comes before T and what comes after are heard separately, and T is where
+// the first ends. A word the cut falls in may be misheard on either side,
+// which the matching against the book's text allows for. The earlier way
+// (`byWords`; Settings → Diagnostics, "Word timings") hears the clip whole and asks the
+// model when each word was said, which took over twice as long (3.5 s against
+// 1.6 s for a minute of audio, measured in Node).
+const SLIVER = 8000;   // samples: half a second or less on one side of T is not worth hearing by itself
+export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}, byWords = false) {
   onStage('cutting the audio clip');
   const c = await source.clip(T - before, T + after);
   onStage('decoding the audio clip');
   const pcm = to16kMono(await decode(c.buffer, 16000));   // already 16 kHz: this only mixes to mono
   onStage('transcribing');
-  const out = await transcribe(pcm);
-  const words = [], times = [];
-  for (const ch of out.chunks) {
-    const start = ch.timestamp && ch.timestamp[0] != null ? ch.timestamp[0] : 0;
-    for (const w of tokenize(ch.text).words) { words.push(w); times.push(start); }
+  if (byWords) {
+    const out = await transcribe(pcm, true);
+    const words = [], times = [];
+    for (const ch of out.chunks) {
+      const start = ch.timestamp && ch.timestamp[0] != null ? ch.timestamp[0] : 0;
+      for (const w of tokenize(ch.text).words) { words.push(w); times.push(start); }
+    }
+    let split = times.findIndex((t) => t >= T - c.startTime);
+    if (split < 0) split = words.length;
+    return { words, split, transcript: out.text.trim() };
   }
-  let split = times.findIndex((t) => t >= T - c.startTime);
-  if (split < 0) split = words.length;
-  return { words, split, transcript: out.text.trim() };
+  let cut = Math.round((T - c.startTime) * 16000);
+  if (cut < SLIVER) cut = 0; else if (pcm.length - cut < SLIVER) cut = pcm.length;
+  // Each side is a copy: sending audio to the speech worker hands its memory over.
+  const hear = async (from, to) => (to > from ? (await transcribe(pcm.slice(from, to), false)).text.trim() : '');
+  const lead = await hear(0, cut), rest = await hear(cut, pcm.length);
+  const words = tokenize(lead).words, split = words.length;
+  words.push(...tokenize(rest).words);
+  return { words, split, transcript: (lead + ' ' + rest).trim() };
 }

@@ -350,7 +350,7 @@ function oggOpus(opus, audio, a, b, src, from) {
   const head = opus.head.slice();
   const skip = a === 0 ? opus.preSkip : 0;
   new DataView(head.buffer).setUint16(10, skip, true);
-  const vendor = new TextEncoder().encode('Bork Mark');
+  const vendor = new TextEncoder().encode('BorkMark');
   const tags = new Uint8Array(8 + 4 + vendor.length + 4), tv = new DataView(tags.buffer);
   tags.set([0x4f, 0x70, 0x75, 0x73, 0x54, 0x61, 0x67, 0x73]);   // "OpusTags", no comments
   tv.setUint32(8, vendor.length, true); tags.set(vendor, 12);

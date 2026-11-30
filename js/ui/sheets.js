@@ -115,7 +115,7 @@ for (const d of document.querySelectorAll('dialog.bottom, #settingsDlg')) {
   swipeDown(d, {
     slop: 8,
     canStart(e) {
-      if (d.classList.contains('closing') || e.target.closest('input, select, textarea, .handle')) return false;
+      if (d.classList.contains('closing') || e.target.closest('input, select, textarea, .handle, .maptrack')) return false;
       const header = d.firstElementChild;
       const inHeader = (header && header.contains(e.target)) || e.touches[0].clientY - d.getBoundingClientRect().top < 48;
       return inHeader || d.scrollTop <= 0;

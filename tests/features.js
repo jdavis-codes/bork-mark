@@ -13,7 +13,7 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.goto(BASE);
   for (let i = 0; i < 3; i++) await page.click('#introNext');
   say('intro', await page.textContent('#introTitle')); await page.click('#introSkip'); say('intro back', await page.textContent('#introTitle'));
-  for (let i = 0; i < 3; i++) await page.click('#introNext');
+  for (let i = 0; i < 5; i++) await page.click('#introNext');
   say('intro last button', await page.textContent('#introNext'));
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   if (!(await page.$eval('#addDlg', (d) => d.open))) { await page.click('#addBtn'); await page.waitForTimeout(300); }

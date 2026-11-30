@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BorkMark – streaming test</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BorkMark">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#14532d">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f1; --fg: #1c1b19; --muted: #6b6860; --card: #ffffff;
+    --line: #dddad2; --accent: #14532d; --accent-fg: #ffffff; --warn: #9a3412;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151614; --fg: #ecebe6; --muted: #9c998f; --card: #1f201d;
+      --line: #34352f; --accent: #4ade80; --accent-fg: #0b2212; --warn: #fdba74;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 560px; background: var(--bg); color: var(--fg);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  h2 { font-size: 1rem; margin: 22px 0 8px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  input[type="url"] { width: 100%; font: inherit; font-size: 16px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: 0.45; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  audio { width: 100%; margin: 6px 0; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 0.92rem; overflow-wrap: anywhere; }
+  li b { margin-right: 6px; }
+  li.ok b { color: var(--accent); }
+  li.bad b { color: var(--warn); }
+  #now { font-variant-numeric: tabular-nums; }
+  pre { margin: 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 0.78rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+  ol { margin: 0; padding-left: 20px; }
+  ol li { background: none; border: none; padding: 2px 0; }
+</style>
+</head>
+<body>
+<!-- A test page, not part of the app: does an audiobook play straight from a shared Google Drive
+     folder, without being downloaded first? It answers the questions the app's streaming would
+     depend on (see "What to try"), and its results can be copied to send back. -->
+<h1>Streaming test</h1>
+<p class="muted">Plays an audiobook straight from a shared Google Drive folder, without downloading it first, and records how that goes.</p>
+
+<h2>1. The shared folder</h2>
+<input id="link" type="url" inputmode="url" placeholder="Paste a shared book’s link" aria-label="Link to a shared folder" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="row"><button id="look" class="primary">Look up</button><span id="found" class="muted"></span></div>
+
+<h2>2. Fetching parts of the file</h2>
+<p class="muted">Finding a quote reads a few seconds of audio from the middle of the file, and many audiobooks keep their index at the end. Both need the file to be fetched in parts.</p>
+<div class="row"><button id="ranges" disabled>Test parts</button></div>
+<ul id="rangeList"></ul>
+
+<h2>3. Playing it</h2>
+<audio id="audio" controls preload="none"></audio>
+<div class="row">
+  <button id="load" disabled>Load</button>
+  <button data-to="0.25" disabled>25%</button><button data-to="0.5" disabled>50%</button><button data-to="0.9" disabled>90%</button>
+  <button id="back" disabled>−30 s</button><button id="fast" disabled>1.5×</button>
+</div>
+<p id="now" class="muted"></p>
+<ul id="playList"></ul>
+
+<h2>What to try</h2>
+<ol>
+  <li>Look up, Test parts, then Load and press play.</li>
+  <li>Tap 25%, 50% and 90%: each should start playing within a few seconds.</li>
+  <li>Lock the phone for two minutes while it plays. Does it keep playing? Do the lock screen’s buttons work?</li>
+  <li>Switch to another app for a minute and come back.</li>
+  <li>Turn on airplane mode for ten seconds while it plays, then off again.</li>
+  <li>Copy results and send them back.</li>
+</ol>
+
+<h2>Results</h2>
+<div class="row"><button id="copy">Copy results</button></div>
+<pre id="log"></pre>
+
+<script type="module">
+import { folder, folderOf, source } from './js/drive.js';
+import { VERSION } from './js/version.js';
+
+const $ = (id) => document.getElementById(id), audio = $('audio');
+const t0 = performance.now(), lines = [];
+const stamp = () => ((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s  ';
+function log(text) { lines.push(stamp() + text); $('log').textContent = lines.join('\n'); $('log').scrollTop = $('log').scrollHeight; }
+function result(list, ok, name, detail) {
+  const li = document.createElement('li'), b = document.createElement('b');
+  li.className = ok ? 'ok' : 'bad'; b.textContent = ok ? 'ok' : 'FAIL';
+  li.append(b, name + (detail ? ': ' + detail : ''));
+  $(list).append(li);
+  log((ok ? 'ok   ' : 'FAIL ') + name + (detail ? ': ' + detail : ''));
+}
+const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+const clock = (s) => (isFinite(s) ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(Math.floor(s) % 60).padStart(2, '0') : '?');
+
+log('BorkMark ' + VERSION + ', ' + (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'Home Screen app' : 'in the browser'));
+log(navigator.userAgent);
+
+// ---------- 1. the folder ----------
+let file = null, from = null;   // the audio file in the folder, and where it is fetched from
+$('link').value = folderOf(location.hash) ? location.href : '';
+$('look').addEventListener('click', async () => {
+  const id = folderOf($('link').value);
+  if (!id) { $('found').textContent = 'That isn’t a link to a shared folder'; return; }
+  $('found').textContent = 'Looking…';
+  try {
+    const f = await folder(id);
+    file = f.files.filter((x) => /\.(m4b|m4a|mp3|aac)$/i.test(x.name) || /^audio\//.test(x.type)).sort((x, y) => y.size - x.size)[0] || null;
+    if (!file) throw new Error('No audiobook in that folder');
+    from = source(file);
+    $('found').textContent = file.name + ' · ' + mb(file.size);
+    log('folder “' + f.name + '”: ' + f.files.length + ' files; audio ' + file.name + ', ' + mb(file.size) + ', ' + (file.type || 'no type'));
+    for (const b of document.querySelectorAll('#ranges, #load')) b.disabled = false;
+  } catch (err) { $('found').textContent = err.message; log('FAIL looking up the folder: ' + err.message); }
+});
+if ($('link').value) $('look').click();
+
+// ---------- 2. parts of the file ----------
+// One part of the file, as the app would ask for it: its status, how much came, and how long it took.
+async function part(name, a, b) {
+  const began = performance.now();
+  try {
+    const res = await fetch(from.url, { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }), got = (await res.arrayBuffer()).byteLength;
+    const ms = Math.round(performance.now() - began);
+    result('rangeList', res.status === 206 && got === b - a, name, 'answer ' + res.status + ', ' + got + ' of ' + (b - a) + ' bytes, ' + ms + ' ms'
+      + (res.status === 200 ? ' (the whole file was sent: parts are not honoured)' : ''));
+  } catch (err) { result('rangeList', false, name, err.message + ' after ' + Math.round(performance.now() - began) + ' ms (blocked for a page on another site, or the connection dropped)'); }
+}
+$('ranges').addEventListener('click', async () => {
+  $('ranges').disabled = true; $('rangeList').textContent = '';
+  const size = file.size, K = 64 << 10;
+  await part('the first 64 KB', 0, Math.min(K, size));
+  await part('64 KB from the middle', Math.floor(size / 2), Math.min(Math.floor(size / 2) + K, size));
+  await part('the last 64 KB (where an M4B often keeps its index)', Math.max(0, size - K), size);
+  await part('2 MB from the middle (about a bookmark’s clip)', Math.floor(size / 3), Math.min(Math.floor(size / 3) + (2 << 20), size));
+  const began = performance.now();
+  await Promise.all([0.1, 0.3, 0.6, 0.8].map((k) => fetch(from.url, { headers: { Range: 'bytes=' + Math.floor(size * k) + '-' + (Math.floor(size * k) + K - 1) } }).then((r) => r.arrayBuffer())))
+    .then((all) => result('rangeList', all.every((x) => x.byteLength === K || size < K * 10), 'four parts at once', Math.round(performance.now() - began) + ' ms'),
+      (err) => result('rangeList', false, 'four parts at once', err.message));
+  $('ranges').disabled = false;
+});
+
+// ---------- 3. playing ----------
+let setAt = 0, seekAt = 0, seekTo = 0, firstPlay = true;
+$('load').addEventListener('click', () => {
+  $('playList').textContent = ''; firstPlay = true;
+  setAt = performance.now();
+  audio.src = from.url; audio.preload = 'metadata'; audio.load();
+  log('audio address set');
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: file.name, artist: 'Streaming test', album: 'BorkMark' });
+    for (const [action, run] of [['play', () => audio.play()], ['pause', () => audio.pause()],
+      ['seekbackward', () => { audio.currentTime = Math.max(0, audio.currentTime - 30); }], ['seekforward', () => { audio.currentTime += 30; }],
+      ['nexttrack', () => {}], ['previoustrack', () => {}]]) {
+      try { navigator.mediaSession.setActionHandler(action, () => { log('lock screen or headphones: ' + action); run(); }); } catch (e) { /* not offered by this browser */ }
+    }
+  }
+});
+audio.addEventListener('loadedmetadata', () => {
+  result('playList', isFinite(audio.duration) && audio.duration > 0, 'the length is known', clock(audio.duration) + ', ' + Math.round(performance.now() - setAt) + ' ms after loading');
+  for (const b of document.querySelectorAll('[data-to], #back, #fast')) b.disabled = false;
+});
+audio.addEventListener('playing', () => {
+  if (firstPlay) { firstPlay = false; result('playList', true, 'it plays', 'from ' + clock(audio.currentTime)); }
+  if (seekAt) { result('playList', performance.now() - seekAt < 8000, 'jump to ' + clock(seekTo), 'playing again after ' + Math.round(performance.now() - seekAt) + ' ms'); seekAt = 0; }
+});
+audio.addEventListener('error', () => { const e = audio.error; result('playList', false, 'the player gave up', e ? 'code ' + e.code + (e.message ? ', ' + e.message : '') : 'no reason given'); });
+for (const type of ['loadstart', 'canplay', 'waiting', 'stalled', 'suspend', 'pause', 'play', 'seeking', 'seeked', 'ended', 'emptied', 'abort']) {
+  audio.addEventListener(type, () => log('audio: ' + type + ' at ' + clock(audio.currentTime) + (type === 'stalled' || type === 'waiting' ? ', network state ' + audio.networkState + ', ready state ' + audio.readyState : '')));
+}
+function jump(to) { seekAt = performance.now(); seekTo = to; audio.currentTime = to; audio.play().catch((err) => log('play refused: ' + err.message)); }
+for (const b of document.querySelectorAll('[data-to]')) b.addEventListener('click', () => jump(audio.duration * Number(b.dataset.to)));
+$('back').addEventListener('click', () => jump(Math.max(0, audio.currentTime - 30)));
+$('fast').addEventListener('click', () => { audio.playbackRate = audio.playbackRate === 1 ? 1.5 : 1; $('fast').textContent = audio.playbackRate === 1 ? '1.5×' : '1×'; log('speed ' + audio.playbackRate); });
+// What has been fetched ahead, once a second while there is something to say.
+setInterval(() => {
+  if (!audio.src) return;
+  const kept = [];
+  for (let i = 0; i < audio.buffered.length; i++) kept.push(clock(audio.buffered.start(i)) + '–' + clock(audio.buffered.end(i)));
+  $('now').textContent = clock(audio.currentTime) + ' of ' + clock(audio.duration) + (audio.paused ? ' · paused' : ' · playing') + (kept.length ? ' · fetched ' + kept.join(', ') : '');
+}, 1000);
+// Hidden and shown again: what the audio was doing each time.
+document.addEventListener('visibilitychange', () => log('page ' + document.visibilityState + ': audio ' + (audio.paused ? 'paused' : 'playing') + ' at ' + clock(audio.currentTime)));
+addEventListener('online', () => log('connection back')); addEventListener('offline', () => log('connection lost'));
+
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Select the text below and copy it'; }
+  setTimeout(() => { $('copy').textContent = 'Copy results'; }, 2500);
+});
+</script>
+</body>
+</html>

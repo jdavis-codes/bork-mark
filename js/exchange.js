@@ -1,4 +1,4 @@
-// Bookmarks out and in: a Markdown file that reads well on its own, and that Bork Mark on
+// Bookmarks out and in: a Markdown file that reads well on its own, and that BorkMark on
 // another device can take back in, for the same book.
 
 import { renderInfo } from './info.js';
@@ -16,7 +16,7 @@ import { VERSION } from './version.js';
 // What is kept of each bookmark, in a comment under it that Markdown viewers
 // don't show. Places in the text are not kept: they are found again in
 // whatever text the other device has.
-const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section', 'note'];
+const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section', 'note', 'edited'];   // edited: when its quote or note last changed (shared.js)
 const yaml = (s) => '"' + String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -31,7 +31,7 @@ export function bookmarksMarkdown(b, by, plain) {
   if (b.publisher) out.push('publisher: ' + yaml(b.publisher));
   if (b.year) out.push('year: ' + yaml(b.year));
   if (by) out.push('by: ' + yaml(by));
-  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('Bork Mark ' + VERSION), '---', '');
+  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('BorkMark ' + VERSION), '---', '');
   if (plain) out.length = 0;
   const today = new Date().toLocaleDateString([], { dateStyle: 'long' });
   out.push('# ' + b.title, '', (plain ? [b.author, by && by + '’s bookmarks', marks.length + (marks.length === 1 ? ' bookmark' : ' bookmarks'), 'updated ' + today]
@@ -53,13 +53,15 @@ export function bookmarksMarkdown(b, by, plain) {
     if (m.note) out.push(plain && by ? '**' + by + ':** ' + m.note : m.note, '');
     if (!plain) out.push('<!-- bork ' + JSON.stringify(kept(m)).replace(/--/g, '-\\u002d') + ' -->', '');
   }
-  if (plain) out.push('---', '', '*Kept up to date by Bork Mark. Changes made here are written over.*', '');
+  if (plain) out.push('---', '', '*Kept up to date by BorkMark. Changes made here are written over.*', '');
   return out.join('\n');
 }
 const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !== '').map((k) => [k, m[k]]));
 // The same bookmarks for the app alone, as JSON: what goes beside the plain file in a shared folder.
-export function bookmarksData(b, by) {
-  return JSON.stringify({ app: 'Bork Mark ' + VERSION, by: by || '', title: b.title, author: b.author, duration: Math.round(b.duration),
+// `who` is the reader as Google has them ({ name, email, photo }), for the others to tell readers apart by.
+// `more`: anything else to go with them (where the reader is in the book, in a shared one).
+export function bookmarksData(b, by, who, more) {
+  return JSON.stringify({ app: 'BorkMark ' + VERSION, by: by || '', ...(who && who.name ? { name: who.name, email: who.email || '', photo: who.photo || '' } : {}), ...(more || {}), title: b.title, author: b.author, duration: Math.round(b.duration),
     marks: [...b.marks].sort((x, y) => x.t - y.t).map(kept) });
 }
 
@@ -96,6 +98,23 @@ export function readBookmarks(source) {
   }
   return { meta, marks };
 }
+// A bookmark for the open book from one as it was written out (`kept`).
+export function markFrom(k) {
+  const m = { id: crypto.randomUUID(), t: k.t, created: Number(k.created) || Date.now() };
+  if (k.status === 'done' && (k.before || k.after)) {
+    Object.assign(m, { status: 'done', before: k.before || '', after: k.after || '', page: k.page || '', section: k.section || '' });
+    // Found again in this device's text, so it can be trimmed and counted on here.
+    if (cur.text) {
+      const before = tokenize(m.before).words, loc = findInBook(cur.text, before.concat(tokenize(m.after).words), before.length);
+      if (loc) m.loc = [loc.start, loc.split, loc.end];
+    }
+  } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
+  else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
+  else m.status = 'pending';
+  if (k.note) m.note = String(k.note);
+  if (Number(k.edited) > 0) m.edited = Number(k.edited);
+  return m;
+}
 // Adds a file's bookmarks to the open book, leaving out any it already has.
 function importBookmarks(source) {
   const b = cur.book, { meta, marks } = readBookmarks(source);
@@ -109,19 +128,7 @@ function importBookmarks(source) {
   let added = 0;
   for (const k of marks) {
     if (k.t > b.duration + 1 || b.marks.some((m) => Math.abs(m.t - k.t) < 1.5)) continue;
-    const m = { id: crypto.randomUUID(), t: k.t, created: Number(k.created) || Date.now() };
-    if (k.status === 'done' && (k.before || k.after)) {
-      Object.assign(m, { status: 'done', before: k.before || '', after: k.after || '', page: k.page || '', section: k.section || '' });
-      // Found again in this device's text, so it can be trimmed and counted on here.
-      if (cur.text) {
-        const before = tokenize(m.before).words, loc = findInBook(cur.text, before.concat(tokenize(m.after).words), before.length);
-        if (loc) m.loc = [loc.start, loc.split, loc.end];
-      }
-    } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
-    else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
-    else m.status = 'pending';
-    if (k.note) m.note = String(k.note);
-    b.marks.push(m);
+    b.marks.push(markFrom(k));
     added++;
   }
   b.marks.sort((x, y) => y.created - x.created);

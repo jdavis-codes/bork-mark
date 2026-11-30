@@ -1,4 +1,4 @@
-# The worker's settings. From this folder: `npx wrangler deploy` (see the README, "The worker").
+# The worker's settings. From this folder: `npx wrangler deploy` (see docs/development.md, "The worker").
 # The GitHub token is not here: it is a secret, set once with `npx wrangler secret put GITHUB_TOKEN`.
 name = "bork-mark"
 main = "worker.js"

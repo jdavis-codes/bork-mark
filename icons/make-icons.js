@@ -6,7 +6,7 @@
 // It writes:
 //   borky.svg               the browser tab's icon: Borky alone, dark lines on a light browser, light on a dark one
 //   icon-*.png              the Home Screen icons: white lines on the blue tile
-//   ../index.html           Borky beside the title (text colour lines), and the
+//   ../index.html           the frame of Borky beside the title, and the
 //                           no-cover placeholder (--nocover, light and dark)
 const fs = require('fs');
 const { chromium } = require('playwright');
@@ -52,9 +52,8 @@ const n = (v) => +v.toFixed(4);
     + '  <style>svg { color: #1c1b19; } @media (prefers-color-scheme: dark) { svg { color: #f6f5f1; } }</style>\n'
     + '  ' + art({ line: 'currentColor' }) + '\n</svg>\n');
 
-  // Beside the title, in the text's colour
+  // Beside the title: only its frame; js/logo.js draws Borky into it (from js/borky.js), animated
   const tight = view(box.x - pad, box.y - pad, W + 2 * pad, H + 2 * pad);
-  const heading = '<svg class="borky" ' + tight + ' aria-hidden="true">' + art({ line: 'currentColor' }) + '</svg>';
 
   // The no-cover placeholder: lines see-through (they take the book's colour from
   // behind), as one layer so overlaps don't darken; the shadows kept out from
@@ -71,11 +70,11 @@ const n = (v) => +v.toFixed(4);
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg).replace(/%20/g, ' ').replace(/%3D/g, '=').replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%3B/g, ';').replace(/%2C/g, ',').replace(/%27/g, "'") + '")';
   };
 
-  // Into index.html: the heading's drawing and its proportions, and the two placeholders
+  // Into index.html: the heading's frame and its proportions, and the two placeholders
   const file = __dirname + '/../index.html';
   let html = fs.readFileSync(file, 'utf8');
   const swap = (re, to) => { if (!re.test(html)) throw new Error('not found in index.html: ' + re); html = html.replace(re, to); };
-  swap(/<svg class="borky"[\s\S]*?<\/svg>/, () => heading);
+  swap(/(<svg class="borky" id="logo" )viewBox="[^"]*"/, (m, a) => a + tight);
   swap(/(\.borky \{[^}]*aspect-ratio: )[\d. /]+;/, (m, a) => a + n(W + 2 * pad) + ' / ' + n(H + 2 * pad) + ';');
   const covers = [...html.matchAll(/--nocover: url\("data:image\/svg\+xml,.*?"\)/g)];
   if (covers.length !== 2) throw new Error('expected two --nocover lines, found ' + covers.length);
@@ -90,8 +89,8 @@ const n = (v) => +v.toFixed(4);
       + '<rect width="100" height="100" fill="' + BLUE + '"/>'
       + '<g transform="translate(' + n(x) + ' ' + n(y) + ') scale(' + n(s) + ') translate(' + n(-box.x) + ' ' + n(-box.y) + ')">' + art() + '</g></svg>';
   };
-  // [file, size, width of the drawing in hundredths]: maskable icons keep the drawing inside the middle 80% circle
-  for (const [f, size, width] of [['icon-180.png', 180, 70], ['icon-192.png', 192, 70], ['icon-512.png', 512, 70], ['icon-maskable-512.png', 512, 58]]) {
+  // [file, size, width of the drawing in hundredths]: Home Screen icons fill Apple's icon grid (Borky is wide, so his height meets the grid's wide rectangle, 62.5% of the tile, and his farthest point stays inside its outer circle); maskable icons keep the drawing inside the middle 80% circle
+  for (const [f, size, width] of [['icon-180.png', 180, 77], ['icon-192.png', 192, 77], ['icon-512.png', 512, 77], ['icon-maskable-512.png', 512, 58]]) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent('<body style="margin:0">' + tile(size, width));
     await page.screenshot({ path: __dirname + '/' + f });

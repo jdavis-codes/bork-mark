@@ -31,7 +31,7 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   }, state);
-  await show('hidden'); await page.waitForTimeout(300); await show('visible');   // back for under 1.5 s: the bookmark below loads it
+  await show('hidden'); await page.waitForTimeout(4400); await show('visible');   // hidden past the moment the model is kept for another job (4 s, with quotes found while locked); back for under 1.5 s: the bookmark below loads it
   check('model let go in the background', (await logLines(page, /speech model let go/)).length === 1);
   // From a search result: bookmark it, then play from it.
   await page.click('#searchBtn'); await page.keyboard.type('chopped corn'); await page.waitForTimeout(500);
@@ -40,7 +40,6 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   m = (await saved(page)).books[0].marks[0];
   check('bookmark from search quotes that text', m.status === 'done' && /chopped corn/.test(m.after), (m.after || '').slice(0, 40));
   check('…with the model loaded again from the device', (await logLines(page, /ready in .* from the copy on this device/)).length === 1, (await logLines(page, /ready in/)).map((l) => l.slice(13)).join(' | '));
-  check('…and given time to settle before transcribing', (await logLines(page, /waiting .* s after the model loaded/)).length >= 1);
   check('…at the time it is read (about 0:22)', m.t > 16 && m.t < 30, m.t.toFixed(1));
   await page.click('#searchResults .hit .acts button[aria-label="Play from here"]');
   await page.waitForFunction(() => !document.getElementById('searchDlg').open, null, { timeout: 120000 });
@@ -110,8 +109,8 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   await page.goto(BASE + 'buttons.html');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('borkmark.v1'));
-    s.settings.capture = { mode: 'time', before: 110, after: 15, parasBefore: 1, parasAfter: 1 };
-    s.books[0].marks = [{ id: 'long', t: 125, created: 1, status: 'pending' }];
+    s.settings.capture = { mode: 'time', before: 100, after: 15, parasBefore: 1, parasAfter: 1 };   // 0:15 to 2:10 of 2:12
+    s.books[0].marks = [{ id: 'long', t: 115, created: 1, status: 'pending' }];
     localStorage.setItem('borkmark.v1', JSON.stringify(s));
   });
   await page.goto(BASE); await page.click('.book');
@@ -119,10 +118,10 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
   m = (await saved(page)).books[0].marks[0];
   const quote = (m.before || '') + (m.after || '');
   check('long capture: quote found', m.status === 'done', m.status + ' ' + (m.error || ''));
-  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed 30 s/)).length === 2,
+  check('…from its two ends, a minute of listening', (await logLines(page, /placed from its ends, 60 s heard/)).length === 1 && (await logLines(page, /transcribed (29|30|31) s/)).length === 1 && (await logLines(page, /transcribed 1[4-6] s/)).length === 2,   // the start whole; the piece around the bookmark cut at it
     (await logLines(page, /quote:|transcribed/)).map((l) => l.slice(13)).join(' | '));
   check('…with the text between them, which was never heard', /pink salmon/.test(quote) && /useless trash/.test(quote), quote.length + ' characters');
   check('…starting and ending where the capture does', /^.{0,160}(chicken leg|Rice is often|juice of lemons)/.test(quote) && /(dirty face|Mend the coat|badly strained|birth to kittens)[^.]*\.?.{0,120}$/.test(quote), quote.slice(0, 50) + ' … ' + quote.slice(-50));
-  check('…split at the bookmark', /(birth to kittens|no clear response|meal was cooked)/.test(m.before.slice(-60) + m.after.slice(0, 60)), m.before.slice(-40) + ' | ' + m.after.slice(0, 40));
+  check('…split at the bookmark', /(dirty face|Mend the coat|badly strained)/.test(m.before.slice(-60) + m.after.slice(0, 60)), m.before.slice(-40) + ' | ' + m.after.slice(0, 40));
   done(page); await browser.close();
 })();
