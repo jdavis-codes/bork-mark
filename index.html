@@ -810,6 +810,28 @@
   .accessnote .row { gap: 8px; }
   .accessnote a { color: var(--accent); font-weight: 600; }
   .accessnote a[hidden], .accessnote button[hidden] { display: none; }
+  .accessnote .row:not(:has(> :not([hidden]))) { display: none; }
+  .accessnote button.chip { color: var(--fg); padding: 5px 11px; font-size: 0.82rem; }
+  /* The Google account: a picture, who it is, and one button, in a box like the one above it. */
+  .sharebox.account { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .sharebox.account[hidden] { display: none; }
+  .sharebox.account .avatar { width: 32px; height: 32px; vertical-align: 0; }
+  .accountwho { display: grid; gap: 1px; min-width: 0; }
+  .accountwho b { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .accountwho .muted { font-size: 0.82rem; overflow-wrap: anywhere; }
+  .accountwho .muted:empty { display: none; }
+  .sharebox.account > button { padding: 8px 12px; font-size: 0.9rem; white-space: nowrap; }
+  /* After a shared book has come down: the sheet keeps its heading, the book and what is said,
+     and shows the offer to sign in (joinCard), in the same kind of box. */
+  dialog.joined > :not(.sheethd):not(.gotbook):not(.joincard):not(#gotStatus):not(#addStatus) { display: none; }
+  .joincard { margin-top: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; }
+  .joincard p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+  .joincard p.warn { color: var(--warn); }
+  .joincard .row { gap: 8px; }
+  .joincard .row { flex-wrap: nowrap; }
+  .joincard .row > .primary, .joincard .row > .filebtn { padding: 10px 12px; font-size: 0.92rem; white-space: nowrap; }
+  .joincard .row > .filebtn, .joincard .row > .primary, #accountBtn { display: inline-flex; align-items: center; gap: 6px; }
+  .joincard .row > .filebtn svg, .joincard .row > .primary svg, #accountBtn svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .sharebox p { margin: 0; font-size: 0.9rem; }
   .sharebox p:empty { display: none; }
   .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
@@ -1596,7 +1618,7 @@
       <p id="shareAccessText"></p>
       <div class="row">
         <a id="shareNotes" target="_blank" rel="noopener" hidden>Open Notes in Google Drive</a>
-        <button id="shareRetry" class="small" hidden>Check edit access</button>
+        <button id="shareRetry" class="chip" type="button" hidden>Check access</button>
       </div>
     </div>
     <button id="shareGo" class="primary">Share this book…</button>
@@ -1605,6 +1627,12 @@
       <button id="shareCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy link</button>
     </div>
     <a id="shareFolder" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open in Google Drive</a>
+  </div>
+  <!-- the Google account in use on this device, and the way in or out (renderAccount) -->
+  <div id="shareAccount" class="sharebox account" hidden>
+    <span id="accountFace"></span>
+    <div class="accountwho"><b id="accountName"></b><span id="accountMail" class="muted"></span></div>
+    <button id="accountBtn" class="small" type="button"></button>
   </div>
 
   <!-- where everyone is in the book (renderProgress): the chapters as numbered marks, the readers as dots; a finger slid along it names what is under it -->

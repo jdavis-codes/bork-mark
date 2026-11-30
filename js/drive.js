@@ -42,6 +42,8 @@ let token = null, expires = 0, script = null;
 export const signedIn = () => !!token && Date.now() < expires;
 const KEPT = 'borkmark.' + NS + 'google';
 const kept = () => { try { return localStorage.getItem(KEPT) || ''; } catch (e) { return ''; } };
+// Whether this device has a sign-in that renews itself.
+export const staysIn = () => !!kept();
 function keepIt(keep) { try { if (keep) localStorage.setItem(KEPT, keep); else localStorage.removeItem(KEPT); } catch (e) { /* private browsing: an hour at a time */ } }
 
 // Those to tell when a sign-in begins, by a window or by itself (shared.js sends what is waiting).

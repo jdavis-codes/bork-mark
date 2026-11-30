@@ -261,7 +261,7 @@ const readers = () => (cur.shared || []).filter((s) => s.marks.length);
 const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
 // A reader's picture: their Google one when their bookmarks came with it, else their initial in a circle.
 const CROSS = 'M6 6l12 12M18 6L6 18';
-function avatar(person, label) {
+export function avatar(person, label) {
   const blank = () => { const a = el('span', 'avatar'); a.dataset.initial = (label || '?').slice(0, 1).toUpperCase(); a.setAttribute('aria-hidden', 'true'); return a; };
   if (!person || !person.photo) return blank();
   const img = el('img', 'avatar');

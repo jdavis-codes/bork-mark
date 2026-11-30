@@ -11,7 +11,7 @@ import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
 import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
-import { coverOf, fetchBook, lookUp, reconnect } from './shared.js';
+import { coverOf, fetchBook, joinCard, lookUp, offersSignIn, reconnect } from './shared.js';
 import { store } from './storage.js';
 import { $, el, fmt, icon, setFill, toast } from './ui/dom.js';
 
@@ -248,10 +248,19 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
   state.books.unshift(book);
   save(true);
   addBusy(false);
-  closeSheet($(at.dlg));
+  // A shared book, with nobody signed in to Google here: the sheet stays, the book opening behind
+  // it, to offer the sign-in that sends one's own bookmarks to the folder (joinCard).
+  const sheet = $(at.dlg), offer = !!book.drive && offersSignIn();
+  if (!offer) closeSheet(sheet);
   // The speech model is not loaded here: it loads once the book's text is
   // ready and something needs it, so the two heavy steps don't overlap.
   await openBook(id);
+  if (offer && sheet.open) {
+    addSay('Downloaded to your library.');
+    const card = joinCard(book, () => closeSheet(sheet));
+    sheet.classList.add('joined'); sheet.append(card);
+    sheet.addEventListener('close', () => { card.remove(); sheet.classList.remove('joined'); }, { once: true });
+  }
   if (pdfProblem) toast('Page scan not added: ' + pdfProblem, 'warn');
   else if (extrasProblem) toast('Extras not added: ' + extrasProblem, 'warn');
 }

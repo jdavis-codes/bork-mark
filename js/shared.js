@@ -23,7 +23,7 @@ import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
 import { crumb, detail, log, mb } from './log.js';
-import { renderMarks } from './marks.js';
+import { avatar, renderMarks } from './marks.js';
 import { chapterAt, cur } from './player.js';
 import { runQueue } from './queue.js';
 import { rematch } from './quotes.js';
@@ -31,7 +31,7 @@ import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
 import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
-import { $, el, fmt, setAttr, setText, toast } from './ui/dom.js';
+import { $, el, fmt, icon, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
@@ -398,7 +398,7 @@ export async function publishMarks(b) {
     save(true);
     log('the shared folder refused this reader’s bookmarks: ' + said(err));
     if (cur && cur.book === b) { renderShare(); renderSync(); }
-    throw new Error('Sharing permissions are disabled: request edit permission from the user at the Google Drive link (in Sharing). Your bookmarks stay on this device.');
+    throw new Error(REFUSED + ' Your bookmarks stay on this device; request access from Sharing.');
   }
   b.drive.sum = sum; b.drive.pushed = Date.now(); b.drive.at = at;
   b.drive.known = Object.fromEntries(b.marks.map((m) => [keyOf(m), sig(m)]));
@@ -444,6 +444,8 @@ async function send(b) {
 // looks whenever it is signed in); and a reader whose bookmarks were refused is pointed at the
 // folder in Drive to ask for it there, with a button to check whether it has been given.
 const notesUrl = (b) => 'https://drive.google.com/drive/folders/' + ((b.drive.dirs && b.drive.dirs.notes) || b.drive.notes || b.drive.folder);
+const REFUSED = 'The author has not enabled edit access for your account.';
+const DRIVE = 'M9 3h6l6.500 11-3 5.500h-13l-3-5.500zM15 3L8.500 14l-3 5.500M8.500 14h13M9 3l6.500 11';   // Google Drive's mark
 const HOW_TO_OPEN = 'In Google Drive, open this book’s Notes folder, then Share → General access → “Anyone with the link” → Editor.';
 let looked = 0;   // when the sharer's copy last looked at how Notes is shared
 async function checkAccess(b) {
@@ -460,10 +462,10 @@ function renderAccess(b, gone) {
   if (!mine && !refused) return;
   if (mine) $('shareAccessText').textContent = 'Readers can’t add their bookmarks yet. ' + HOW_TO_OPEN;
   else {
-    // One sentence, the folder's link in it: asking is done in Google Drive, by whatever means the reader has.
-    const link = el('a', '', 'Google Drive link');
-    link.href = notesUrl(b); link.target = '_blank'; link.rel = 'noopener';
-    $('shareAccessText').replaceChildren('Sharing permissions are disabled. Request edit permission from the user at the ', link, '.');
+    // Asking is done in Google Drive, by whatever means the reader has: the sentence links there.
+    const link = el('a', '', 'Open in Drive');
+    link.id = 'shareAsk'; link.href = notesUrl(b); link.target = '_blank'; link.rel = 'noopener';
+    $('shareAccessText').replaceChildren(REFUSED + ' ', link, ' and request edit access.');
   }
   $('shareNotes').hidden = !mine; $('shareNotes').href = notesUrl(b);
   $('shareRetry').hidden = !refused; $('shareRetry').disabled = !!working;
@@ -511,7 +513,7 @@ async function sync() {
 }
 function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
 onSave(() => { if (cur && cur.book.drive) { stampEdits(cur.book); later(); } });
-drive.onSignIn(() => { renderSync(); later(); });   // signed in again by itself (a kept sign-in): what is waiting goes
+drive.onSignIn(() => { renderSync(); renderAccount(); later(); });   // signed in again by itself (a kept sign-in): what is waiting goes
 $('marksBtn').addEventListener('click', renderSync);
 const syncNow = () => work('Syncing', async (mine) => {
   renderSync();
@@ -526,7 +528,7 @@ $('shareSync').addEventListener('click', () => {
   const b = cur && cur.book, now = syncState(b);
   if (now === 'stale') return syncNow();
   if (now === 'synced' && b.drive.pushed) toast('Synced · last sent ' + new Date(b.drive.pushed).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
-  else if (now === 'closed') toast('Sharing permissions are disabled: request edit permission at the Google Drive link');
+  else if (now === 'closed') toast(REFUSED + ' Request it in Google Drive, from Sharing');
   else if (now) toast(SYNC_SAYS[now]);
 });
 
@@ -725,6 +727,82 @@ $('shareMapCheck').addEventListener('change', () => {
   save(true); renderShare();
 });
 
+// ---------- the Google account ----------
+// The Sharing sheet says who is signed in, with a way out; signed out, it offers to sign in.
+// "Signed in" is a sign-in now, or one kept on this device that renews itself (drive.js).
+const signedUp = () => drive.signedIn() || drive.staysIn();
+function renderAccount() {
+  const box = $('shareAccount'), who = settings.shareWho || {}, on = signedUp();
+  box.hidden = !drive.canWrite;
+  if (box.hidden) return;
+  $('accountFace').replaceChildren(on ? avatar(who, who.name || 'G') : avatar(null, 'G'));
+  $('accountName').textContent = on ? who.name || 'Signed in to Google' : 'Not signed in to Google';
+  $('accountMail').textContent = on ? who.email || '' : 'Signing in sends your bookmarks to the shared folder.';
+  $('accountBtn').replaceChildren(...(on ? ['Sign out'] : [icon(DRIVE), 'Sign in with Google']));
+  $('accountBtn').classList.toggle('primary', !on);
+  $('accountBtn').disabled = !!working;
+}
+$('accountBtn').addEventListener('click', () => {
+  if (working) return;
+  if (signedUp()) {
+    drive.signOut();
+    // Whoever signs in next is asked their own name.
+    settings.shareWho = undefined; settings.shareName = undefined; save(true);
+    log('signed out of Google');
+    renderShare(); renderSync();
+    return;
+  }
+  work('Signing in', async (mine) => {
+    await drive.signIn();   // first, while the tap still allows Google's window to open
+    await myName();
+    if (mine && mine.book.drive && !mine.book.drive.gone) { refused = ''; await send(mine.book); }
+  });
+});
+
+// After a shared book has been downloaded, in the sheet it was added from: the offer to sign in,
+// so that one's own bookmarks go to the folder too. One card, which says what comes next: sign
+// in; then, if the folder refuses this reader, where to ask for access. `done` is called when
+// the reader is finished with it (signed in and taken, or not now).
+export function joinCard(b, done) {
+  const card = el('div', 'joincard'), head = el('b'), text = el('p'), row = el('div', 'row');
+  const go = el('button', 'primary', 'Sign in with Google'), skip = el('button', 'plain', 'Not now');
+  go.type = skip.type = 'button'; go.prepend(icon(DRIVE));
+  card.append(head, text, row);
+  const ask = (problem) => {
+    head.textContent = 'Share your bookmarks too';
+    text.textContent = problem || 'Sign in to Google and your bookmarks go to the shared folder as you make them, for the other readers to see.';
+    text.className = problem ? 'warn' : '';
+    go.disabled = skip.disabled = false;
+    row.replaceChildren(go, skip);
+  };
+  skip.addEventListener('click', () => done());
+  go.addEventListener('click', async () => {
+    go.disabled = skip.disabled = true; text.className = ''; text.textContent = 'Signing in…';
+    try {
+      await drive.signIn();   // first, while the tap still allows Google's window to open
+      await myName();
+      text.textContent = 'Checking the shared folder…';
+      await send(b);
+    } catch (err) {
+      // A folder that refuses this reader says so by failing: that is the card's next state, below.
+      if (!b.drive || !b.drive.closed) { log('signing in after a download failed: ' + said(err)); ask(said(err)); return; }
+    }
+    if (!b.drive || !b.drive.closed) { toast('Signed in: your bookmarks are shared as you make them'); done(); return; }
+    // The folder takes nothing from this reader yet: that is the sharer's to change, in Google Drive.
+    head.textContent = 'Signed in'; text.textContent = REFUSED;
+    const link = el('a', 'filebtn', 'Request edit access'), open = el('button', 'primary', 'Open the book');
+    link.prepend(icon(DRIVE));
+    link.href = notesUrl(b); link.target = '_blank'; link.rel = 'noopener'; open.type = 'button';
+    open.addEventListener('click', () => done());
+    row.replaceChildren(link, open);
+  });
+  ask();
+  if (navigator.onLine) drive.readyGoogle().catch(() => {});   // so that the tap can open Google's window at once
+  return card;
+}
+// Whether to make that offer: sharing is set up, and nobody is signed in on this device.
+export const offersSignIn = () => drive.canWrite && !signedUp();
+
 // ---------- the Sharing sheet ----------
 // Opened from the button beside About this book in the player: how sharing works, how this book
 // stands, and the buttons. The button is there for a shared book, and wherever a book can be shared.
@@ -754,6 +832,7 @@ export function renderShare() {
   renderReaders(b, gone);
   renderProgress(b, gone);
   renderAccess(b, gone);
+  renderAccount();
   renderSync();
   if (b.drive && b.drive.owner && !gone) checkAccess(b);
   if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
