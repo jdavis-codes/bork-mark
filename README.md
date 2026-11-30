@@ -124,6 +124,8 @@ Setting it up, once:
 
 `worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
 
+Without a terminal, Cloudflare can build it from the repository instead: Workers & Pages, Create, import the repository, with the root directory `worker` and the deploy command `npx wrangler deploy`; then add `GITHUB_TOKEN` as a secret under the worker's Settings, Variables and Secrets (not under Build), and deploy. That is how the running worker is set up, so a push to the branch chosen there (Settings, Build) publishes it.
+
 ### Tests
 
 `tests/run.sh quick` checks the everyday paths in headless Chromium in about a minute; `tests/run.sh` with `lint`, `full`, `speech` or `compare <git ref>` runs less or more. CLAUDE.md says which to run when. The test media is built into `tests/fixtures/` on the first run (needs ffmpeg and python3).
