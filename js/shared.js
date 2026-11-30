@@ -169,6 +169,7 @@ export async function refreshShared(mine) {
   try {
     const f = await drive.folder(b.drive.folder), had = new Map((mine.shared || []).map((s) => [s.id, s])), now = [];
     if (b.drive.gone) { delete b.drive.gone; save(true); log('the shared folder is back'); renderShare(); }
+    if (f.dirs[DIRS.notes] && b.drive.notes !== f.dirs[DIRS.notes]) { b.drive.notes = f.dirs[DIRS.notes]; save(true); }
     // The sharer's chapter names, when bork.json has changed since it was last read.
     const manifest = f.files.find((x) => x.name === MANIFEST);
     if (manifest && !b.drive.owner && manifest.modified !== b.drive.infoSeen) {
@@ -269,7 +270,7 @@ export async function publishMarks(b) {
     save(true);
     log('the shared folder refused this reader’s bookmarks: ' + said(err));
     if (cur && cur.book === b) { renderShare(); renderSync(); }
-    throw new Error('This folder can’t take your bookmarks yet: for now only whoever shared the book can send theirs. Yours stay on this device.');
+    throw new Error('This folder isn’t taking your bookmarks yet. Sharing (the people button) has a way to ask for edit access. Yours stay on this device.');
   }
   b.drive.sum = sum; b.drive.pushed = Date.now();
   save(true);
@@ -297,7 +298,61 @@ async function send(b) {
   if (b.drive.owner && b.drive.layout !== 2) await tidy(b);
   if (marksStale(b) || !b.drive.data) await publishMarks(b);
   if (b.drive.owner && infoSum(b) !== b.drive.infoSum) await publishInfo(b);
+  if (b.drive.owner) await checkAccess(b);
 }
+// ---------- who may add bookmarks ----------
+// A reader's bookmarks go into the book's Notes folder, and Drive only lets them in when that
+// folder is shared as “Anyone with the link: Editor”. That is the sharer's to set, in Google
+// Drive. So the sharer's copy says how, and keeps saying so until it sees that it is done (it
+// looks whenever it is signed in); and a reader whose bookmarks were refused can ask the sharer
+// for it, and try again once it is given.
+const notesUrl = (b) => 'https://drive.google.com/drive/folders/' + ((b.drive.dirs && b.drive.dirs.notes) || b.drive.notes || b.drive.folder);
+const HOW_TO_OPEN = 'In Google Drive, open this book’s Notes folder, then Share → General access → “Anyone with the link” → Editor.';
+let looked = 0;   // when the sharer's copy last looked at how Notes is shared
+async function checkAccess(b) {
+  if (!b.drive || !b.drive.owner || !drive.signedIn() || Date.now() - looked < 5000) return;
+  looked = Date.now();
+  try {
+    const open = (await drive.linkRole(await placeFor(b, 'x.bork.md'))) === 'writer';
+    if (open !== !!b.drive.open) { b.drive.open = open; save(true); log(open ? 'readers can add their bookmarks to the shared folder' : 'readers can’t add bookmarks to the shared folder yet'); if (cur && cur.book === b) renderShare(); }
+  } catch (err) { detail('could not see how the Notes folder is shared: ' + said(err)); }
+}
+// What a reader sends the sharer to ask for it: { to, subject, text }. `to` is the sharer's address, when the folder says who shared it.
+export function accessRequest(b) {
+  const me = settings.shareWho || {}, sharer = (b.drive && b.drive.sharer) || {};
+  return { to: sharer.email || '', subject: 'Edit access for “' + b.title + '” on Bork Mark',
+    text: (sharer.name ? 'Hi ' + sharer.name.split(/\s+/)[0] + ',\n\n' : '') + 'Could you let me add my bookmarks to “' + b.title + '” on Bork Mark?\n\n'
+      + 'In Google Drive, open the book’s Notes folder, then Share → General access → “Anyone with the link” → Editor'
+      + (me.email ? ' (or add me as an editor: ' + me.email + ')' : '') + '.\n\n' + notesUrl(b) + (me.name ? '\n\nThanks,\n' + me.name.split(/\s+/)[0] : '') };
+}
+function renderAccess(b, gone) {
+  const d = b.drive, mine = !!d && !!d.owner && !gone && !d.open, refused = !!d && !d.owner && !gone && !!d.closed;
+  $('shareAccess').hidden = !mine && !refused;
+  if (!mine && !refused) return;
+  const who = d.sharer && d.sharer.name ? d.sharer.name.split(/\s+/)[0] : 'whoever shared it';
+  $('shareAccessText').textContent = mine ? 'Readers can’t add their bookmarks yet. ' + HOW_TO_OPEN
+    : 'This folder isn’t taking your bookmarks yet. Ask ' + who + ' for edit access to its Notes folder, then try again. Yours stay safe on this device meanwhile.';
+  $('shareNotes').hidden = !mine; $('shareNotes').href = notesUrl(b);
+  $('shareAsk').hidden = $('shareRetry').hidden = !refused;
+  $('shareAsk').disabled = $('shareRetry').disabled = !!working;
+}
+$('shareAsk').addEventListener('click', async () => {
+  const b = cur && cur.book;
+  if (!b || !b.drive) return;
+  const ask = accessRequest(b);
+  try {
+    if (ask.to) location.href = 'mailto:' + encodeURIComponent(ask.to) + '?subject=' + encodeURIComponent(ask.subject) + '&body=' + encodeURIComponent(ask.text);
+    else if (navigator.share) await navigator.share({ title: ask.subject, text: ask.text });
+    else { await navigator.clipboard.writeText(ask.text); toast('Request copied: send it to whoever shared the book'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not write the request', 'warn'); }
+});
+$('shareRetry').addEventListener('click', () => {
+  const b = cur && cur.book;
+  if (!b || !b.drive) return;
+  b.drive.closed = undefined;   // tried afresh: a refusal sets it again
+  syncNow();
+});
+
 // How one's own bookmarks stand: 'going' (on their way), 'stale' (changed, and a tap is needed to
 // sign in again), 'closed' (the folder takes none from this reader), 'synced', or '' (not shared).
 function syncState(b) {
@@ -348,7 +403,7 @@ $('shareSync').addEventListener('click', () => {
   const b = cur && cur.book, now = syncState(b);
   if (now === 'stale') return syncNow();
   if (now === 'synced' && b.drive.pushed) toast('Synced · last sent ' + new Date(b.drive.pushed).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
-  else if (now === 'closed') toast('For now, only whoever shared the book can send bookmarks');
+  else if (now === 'closed') toast('This folder isn’t taking your bookmarks yet: ask for edit access below');
   else if (now) toast(SYNC_SAYS[now]);
 });
 
@@ -358,17 +413,19 @@ $('shareSync').addEventListener('click', () => {
 // now and then while the book plays (figures.js). Both take a copy of the app a while to gather.
 function infoOf(b, files) {
   return { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
-    chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [], files };
+    chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [],
+    sharer: settings.shareWho && settings.shareWho.name ? { name: settings.shareWho.name, email: settings.shareWho.email || '' } : undefined, files };
 }
 function infoSum(b) {
   let h = 5381;
-  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify([META.map((k) => b[k]), b.chapters.map((x) => [x.title, x.src]), b.autoNaming, (b.anchors || []).length, (settings.shareWho && settings.shareWho.name) || ''])) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
   return String(h);
 }
 // Takes into a book what the sharer's copy worked out. Chapters this reader named by hand stay
 // as they are. Resolves to whether any name changed.
 function applyInfo(b, info) {
   if (!info) return false;
+  if (b.drive && info.sharer && info.sharer.name) b.drive.sharer = { name: String(info.sharer.name).slice(0, 80), email: String(info.sharer.email || '').slice(0, 120) };
   let changed = false;
   const theirs = Array.isArray(info.chapters) && info.chapters.length === b.chapters.length ? info.chapters : [];
   theirs.forEach((t, i) => {
@@ -467,12 +524,14 @@ export function renderShare() {
   $('howFolder').textContent = (b.drive && b.drive.name) || b.title;
   $('howOwnerOnly').hidden = !b.drive || !!b.drive.owner;
   renderReaders(b, gone);
+  renderAccess(b, gone);
   renderSync();
+  if (b.drive && b.drive.owner && !gone) checkAccess(b);
   if (drive.canWrite && navigator.onLine) drive.readyGoogle().catch(() => {});   // so that a tap can open Google's sign-in at once
   if (working) { $('shareText').textContent = working; return; }
   if (!b.drive) { $('shareText').textContent = 'Not shared yet. Sharing uploads it to your Google Drive.'; return; }
   if (gone) { $('shareText').textContent = 'The shared folder can’t be found: it was deleted, is in the bin, or is no longer shared by link. The book and your own bookmarks are safe on this device.'; return; }
-  $('shareText').textContent = b.drive.closed ? 'Yours stay on this device: for now only whoever shared the book can send theirs.' : '';
+  $('shareText').textContent = '';
 }
 // Who is reading, each with how many bookmarks: oneself first, then the others; a dashed place
 // for the others until there are some.
@@ -510,7 +569,7 @@ $('shareGo').addEventListener('click', () => work('Sharing', async (mine, say) =
   const audio = await stored(b.id, 'audio');
   if (!confirm('Upload “' + b.title + '” (' + mb(audio ? audio.size : 0) + ') to your Google Drive?\n\nAnyone with the link will be able to download it, so share only what you may share. Keep the app open until it is done.')) return;
   await shareBook(mine, say);
-  toast('Shared. Copy the link to send it');
+  toast('Shared. To let readers add bookmarks too, see the note in Sharing');
 }));
 // Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
 // device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
