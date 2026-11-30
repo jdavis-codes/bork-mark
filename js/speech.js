@@ -43,7 +43,7 @@ function ask(message, transfer = []) {
   return new Promise((resolve, reject) => {
     const id = ++asrSeq;
     asrJobs.set(id, { resolve, reject });
-    asrWorker.postMessage({ id, ...message }, transfer);
+    asrWorker.postMessage({ id, rt: settings.speechRuntime, ...message }, transfer);
   });
 }
 // Embeddings for some texts: one Float32Array of `size` numbers per text,
@@ -108,6 +108,7 @@ async function loadModel() {
     try {
       const r = await asrRequest(null);
       log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (r.saved ? ', from the copy on this device' : ', downloaded') + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
+      if (r.using) log('speech model: ' + r.using + (settings.speechRuntime === 'auto' ? '' : ' (chosen in Settings: ' + settings.speechRuntime + ')'));
       return;
     } catch (err) {
       log('speech model failed, try ' + (attempt + 1) + ': ' + err.message + ' | online ' + navigator.onLine
@@ -185,6 +186,17 @@ document.addEventListener('visibilitychange', () => {
   }
   if (settings.bgQuotes) letGoLater(LET_GO_AFTER); else letGo();
 });
+
+// A different runtime was chosen in Settings: the worker is ended and the model
+// loaded again with it. False when the worker is busy, and the choice then
+// applies the next time the app opens.
+export function restartModel() {
+  if (asrJobs.size || warming || settling) return false;
+  if (asrWorker) { asrWorker.terminate(); asrWorker = null; }
+  modelState = 'idle'; letGone = false;
+  if (state.books.length) warmModel().catch(() => {});
+  return true;
+}
 
 export function setQueueStatus(msg) {
   $('queueStatus').textContent = msg;
