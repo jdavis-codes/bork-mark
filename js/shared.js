@@ -731,9 +731,12 @@ export async function reconnect(look) {
   return null;
 }
 // Send link opens the system's share sheet (where there is one); Copy link puts it on the clipboard.
+// The link's preview is the same for every book (it is read from shared.html by the app it is sent
+// in, which is told nothing of the folder), so the book is named in words sent with the link.
+const sendText = (b) => '“' + b.title + '”' + (b.author ? ' by ' + b.author : '') + ': listen and take notes with me on Bork Mark';
 $('shareLink').addEventListener('click', async () => {
   if (!cur || !cur.book.drive) return;
-  try { await navigator.share({ title: cur.book.title, url: drive.linkTo(cur.book.drive.folder) }); } catch (e) { if (e.name !== 'AbortError') toast('Could not send the link', 'warn'); }
+  try { await navigator.share({ title: cur.book.title, text: sendText(cur.book), url: drive.linkTo(cur.book.drive.folder) }); } catch (e) { if (e.name !== 'AbortError') toast('Could not send the link', 'warn'); }
 });
 $('shareCopy').addEventListener('click', async () => {
   if (!cur || !cur.book.drive) return;
