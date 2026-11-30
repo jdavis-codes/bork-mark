@@ -779,7 +779,7 @@
   .sharebox p:empty { display: none; }
   .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
   .sharebox > button[hidden], .sharebox a[hidden] { display: none; }
-  .sharemap { position: relative; margin: 18px 4px 0; }
+  .sharemap { position: relative; margin: 14px 4px 0; }
   .sharemap[hidden], .mapswitch[hidden], .maptip[hidden] { display: none; }
   .maptrack { position: relative; height: 40px; margin: 0 9px; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
   .maptrack::before { content: ""; position: absolute; left: -9px; right: -9px; top: 8px; height: 3px; border-radius: 2px; background: var(--line); }
@@ -795,7 +795,8 @@
   .maptip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; max-width: min(84vw, 320px); padding: 6px 10px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 0.8rem; line-height: 1.3; text-align: center; pointer-events: none; z-index: 3; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
   .maptip b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .maptip span { display: block; opacity: 0.75; font-size: 0.74rem; }
-  .mapswitch { display: flex; align-items: center; gap: 8px; margin: 8px 4px 0; font-size: 0.86rem; color: var(--muted); }
+  .mapswitch { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 4px 0; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .mapswitch input[hidden], .mapswitch span[hidden] { display: none; }
   .linkpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .linkpair[hidden] { display: none; }
   .linkpair:has(#shareLink[hidden]) { grid-template-columns: 1fr; }
@@ -1559,12 +1560,11 @@
   </div>
 
   <!-- where everyone is in the book (renderProgress): the chapters as numbered marks, the readers as dots; a finger slid along it names what is under it -->
+  <label id="shareMapOn" class="mapswitch" hidden><span>Shared reading progress</span><input type="checkbox" id="shareMapCheck" aria-describedby="shareMapNote"><span id="shareMapNote" hidden>Shows everyone where each reader is in the book</span></label>
   <div id="shareMap" class="sharemap" hidden>
     <div id="shareMapTrack" class="maptrack" role="group" aria-label="Where everyone is in the book"></div>
     <div id="shareMapTip" class="maptip" role="status" hidden></div>
   </div>
-  <label id="shareMapOn" class="mapswitch" hidden><input type="checkbox" id="shareMapCheck"> Show where everyone is in the book</label>
-
   <h3 class="howhead">How it works</h3>
   <ul id="shareHow">
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
