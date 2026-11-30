@@ -77,6 +77,13 @@ The link to send is the app's address, then `shared.html#drive=` and the folder'
 
 The preview is the same for every book. It cannot name the book or the person, because the part of a link after the `#` is never seen by whoever draws previews, and the site has no server to answer each link differently.
 
+## Where everyone is
+
+The Sharing sheet has a small map of the book: a line with a numbered mark for each chapter and a dot for each reader, where they last were. Tap a dot to see who it is, where they are and how long ago; tap a number, or anywhere on the line, for that chapter's name.
+
+- **A reader's place goes up with their bookmarks**, and by itself after every five minutes or so of listening while they are signed in. A reader who has sent no bookmarks is not on the map.
+- **The sharer can turn it off for everyone** with **Show where everyone is in the book**, in their Sharing sheet. Nobody's place is sent or shown after that. A place already in a reader's file stays there until that reader next sends bookmarks.
+
 ## Current limits
 
 - **Sign-in is limited to beta testers** while the app's Google consent screen is unpublished.

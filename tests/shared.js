@@ -310,6 +310,25 @@ function drive() {
   check('once Notes is “Anyone with the link: Editor”, the reminder goes', await one.page.$eval('#shareAccess', (n) => n.hidden) && (await saved(one.page)).books[0].drive.open === true);
   const home = d.files.get(d.files.get(made.folder).parent), homes = [...d.files.values()].filter((f) => f.name === 'Bork Mark');
   check('the book’s folder is named for the book, inside a private “Bork Mark” folder', !!home && home.name === 'Bork Mark' && home.parent === 'root' && !home.open && homes.length === 1 && d.files.get(made.folder).name === made.name, JSON.stringify({ home: home && home.name, open: home && home.open, book: d.files.get(made.folder).name }));
+  // The map of where everyone is: the chapters as marks, the readers as dots. The sharer can turn it off.
+  const bea = d.put('Bea-0001.bork.json', JSON.stringify({ by: 'Bea', name: 'Bea B', email: 'bea@example.com', at: 95, atWhen: Date.now() - 600000, marks: [{ t: 5, created: 5, status: 'transcribed', transcript: 'heard' }] }), notesDir.id, 'application/json');
+  const map = await one.page.evaluate(async () => {
+    const { cur } = await import('./js/player.js'), { refreshShared, renderShare } = await import('./js/shared.js');
+    cur.sharedAt = 0; await refreshShared(cur); renderShare();
+    const t = document.getElementById('shareMapTrack'), says = () => document.getElementById('shareMapSays').textContent;
+    t.querySelector('.who:not(.me)').click(); const who = says();
+    t.querySelector('.ch').click();
+    return { shown: !document.getElementById('shareMap').hidden, marks: t.querySelectorAll('.ch').length, chapters: cur.book.chapters.length, dots: t.querySelectorAll('.who').length, who, chapter: says(), sw: !document.getElementById('shareMapOn').hidden };
+  });
+  check('the Sharing sheet maps where everyone is: a mark for each chapter, a dot for each reader, and a tap says which', map.shown && map.marks === map.chapters && map.dots === 2 && /^Bea is at 1:35, in /.test(map.who) && /10 min ago/.test(map.who) && /^1 · /.test(map.chapter) && map.sw, JSON.stringify(map));
+  await one.page.$eval('#shareMap', (n) => n.scrollIntoView({ block: 'center' })); await one.page.screenshot({ path: OUT + '/shared-map.png' });
+  await one.page.click('#shareMapCheck'); await one.page.waitForTimeout(4500);
+  const manifest = () => JSON.parse(d.inFolder(made.folder).find((f) => f.name === 'bork.json').body.toString());
+  check('the sharer can turn the map off for everyone', await one.page.$eval('#shareMap', (n) => n.hidden) && (!BYTES || manifest().progress === false), BYTES ? String(manifest().progress) : '');
+  await one.page.click('#shareMapCheck'); await one.page.waitForTimeout(4500);
+  check('…and on again', !(await one.page.$eval('#shareMap', (n) => n.hidden)) && (!BYTES || manifest().progress === undefined));
+  d.files.delete(bea.id);
+  await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
   // Another device, which remembers nothing: the folder is found by its name and used again.
   const again = await one.page.evaluate(async () => { const { settings } = await import('./js/state.js'), drive = await import('./js/drive.js'); const had = settings.driveHome; return { had, found: await drive.findFolder('Bork Mark'), there: await drive.exists(had), gone: await drive.exists('nosuchfolder1234567890') }; });
   check('the “Bork Mark” folder is found again by name, and a deleted one is known to be gone', again.found === home.id && again.had === home.id && again.there && !again.gone, JSON.stringify(again));
