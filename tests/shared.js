@@ -81,11 +81,11 @@ function drive() {
 (async () => {
   const d = drive();
   // A folder made by hand: the audio, the EPUB and one reader's bookmarks.
-  const folder = d.put('Fox Book', '', null, 'application/vnd.google-apps.folder');
+  const folder = d.put('Dog Training for Dummies', '', null, 'application/vnd.google-apps.folder');
   d.put('book.m4b', fs.readFileSync(FIX + '/book.m4b'), folder.id, 'audio/mp4');
   d.put('book.epub', fs.readFileSync(FIX + '/book.epub'), folder.id, 'application/epub+zip');
   d.put('cover.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), folder.id, 'image/png');
-  d.put('Ana-1a2b.bork.md', '---\ntitle: "Test Book"\nby: "Ana"\n---\n\n> q\n\n<!-- bork {"t":12,"created":1700000000000,"status":"done","before":"The quick brown fox ","after":"jumps over the lazy dog.","note":"Ana liked this"} -->\n', folder.id, 'text/markdown');
+  d.put('Ana-1a2b.bork.md', '---\ntitle: "Test Book"\nby: "Ana"\n---\n\n> q\n\n<!-- bork {"t":12,"created":1700000000000,"status":"done","before":"Yesterday I was a dog. Today I’m a dog. ","after":"Tomorrow I’ll probably still be a dog. Sigh! There’s so little hope for advancement.","note":"Ana liked this"} -->\n', folder.id, 'text/markdown');
 
   const { browser, ctx, page } = await open();
   await d.attach(ctx);
@@ -105,7 +105,7 @@ function drive() {
     JSON.stringify({ kinds, titles }));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' });
   await page.click('#introNext');
-  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
+  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
   const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));
   check('after the guide the book has a sheet of its own: its cover, title, what the folder holds and the folder’s link', first.sheet && !first.add && !first.intro && !first.hash && /^[\d.]+ MB · bookmarks from 1 reader$/.test(first.holds) && first.link === 'https://drive.google.com/drive/folders/' + folder.id, JSON.stringify(first));
   const card = await page.evaluate(() => ({ chips: [...document.querySelectorAll('#gotKinds .chip')].map((n) => n.textContent + (n.querySelector('svg') ? '' : ' (no picture)')).join(', '), link: document.getElementById('gotLink').textContent, go: document.getElementById('gotGo').textContent }));
@@ -133,7 +133,7 @@ function drive() {
   await page.evaluate(async () => { const { state } = await import('./js/state.js'); Object.assign(state.books[0].marks[0], { status: 'transcribed', transcript: 'heard words' }); });
   await page.click('#marksBtn'); await page.waitForTimeout(400);
   const cards = await page.evaluate(() => ({ theirs: [...document.querySelectorAll('#marks .mark.theirs')].map((n) => n.innerText.replace(/\s+/g, ' ')), mine: document.querySelectorAll('#marks .mark:not(.theirs)').length, count: document.getElementById('marksLabel').textContent }));
-  check('another reader’s bookmark shows with their name, quote and note', cards.theirs.length === 1 && /Ana/.test(cards.theirs[0]) && /quick brown fox jumps/.test(cards.theirs[0]) && /Ana liked this/.test(cards.theirs[0]) && cards.mine === 1 && cards.count === '1', JSON.stringify(cards));
+  check('another reader’s bookmark shows with their name, quote and note', cards.theirs.length === 1 && /Ana/.test(cards.theirs[0]) && /Tomorrow I’ll probably still be a dog/.test(cards.theirs[0]) && /Ana liked this/.test(cards.theirs[0]) && cards.mine === 1 && cards.count === '1', JSON.stringify(cards));
   check('their bookmark can’t be trimmed or deleted', await page.$$eval('#marks .mark.theirs .acts button', (l) => l.map((x) => x.getAttribute('aria-label')).join(',')) === 'Copy quote');
   // The order menu has a row of readers in a shared book: each can be hidden and shown again.
   await page.click('#markSort'); await page.waitForSelector('#menu .menupeople');
@@ -218,7 +218,7 @@ function drive() {
   d.refuses.add(folder.id);   // from here on the folder takes no new files from this reader (see below)
   await page.click('#backBtn'); await page.waitForTimeout(600);
   await page.evaluate((id) => { location.hash = 'drive=' + id; }, folder.id);   // a link followed with the app open: no reload
-  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book' && !document.getElementById('gotGo').disabled);
+  await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies' && !document.getElementById('gotGo').disabled);
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
   b = (await saved(page)).books;
   await page.click('#marksBtn'); await page.waitForTimeout(400);
@@ -372,7 +372,7 @@ function drive() {
     check('with no link copied, it says to copy one', /copy the one you were sent/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addDlg', (n) => n.open));
     await two.page.evaluate((id) => navigator.clipboard.writeText('Here it is https://drive.google.com/drive/folders/' + id + '?usp=sharing'), folder.id);
     await two.page.click('#addPaste');
-    await two.page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book');
+    await two.page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies');
     check('with a link copied, the book’s own sheet opens', await two.page.evaluate(() => document.getElementById('gotDlg').open && !document.getElementById('addDlg').open));
     await two.page.click('#gotClose'); await two.page.waitForTimeout(350);
   } else { await two.page.click('#addCancel'); await two.page.waitForTimeout(350); }

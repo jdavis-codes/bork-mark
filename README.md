@@ -53,10 +53,10 @@ Choose the style under Settings, Citations. The preview there shows your latest 
 
 | Style | Example |
 |---|---|
-| Simple | Lewis Carroll, Alice’s Adventures in Wonderland, “The Pool of Tears”, p. 21 (audiobook, 4:22) |
-| MLA | Carroll, Lewis. Alice’s Adventures in Wonderland. Macmillan, 1865, p. 21. (audiobook, 4:22) |
-| APA | Carroll, L. (1865). Alice’s Adventures in Wonderland (p. 21). Macmillan. (audiobook, 4:22) |
-| Chicago | Lewis Carroll, Alice’s Adventures in Wonderland (Macmillan, 1865), 21. (audiobook, 4:22) |
+| Simple | Jack London, The Call of the Wild, “Into the Primitive”, p. 3 (audiobook, 4:22) |
+| MLA | London, Jack. The Call of the Wild. Macmillan, 1903, p. 3. (audiobook, 4:22) |
+| APA | London, J. (1903). The Call of the Wild (p. 3). Macmillan. (audiobook, 4:22) |
+| Chicago | Jack London, The Call of the Wild (Macmillan, 1903), 3. (audiobook, 4:22) |
 
 The audio time can be turned off or reworded, for example `Libro.fm audiobook at {time}`. When a bookmark has no page number, the chapter is used instead. Citations are plain text, so titles are not italic.
 

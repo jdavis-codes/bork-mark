@@ -74,7 +74,7 @@ export function renderSettings() {
   $('forward').setAttribute('aria-label', 'Forward ' + settings.skipFwd + ' seconds');
 }
 // An example in the chosen style: the open book's latest bookmark if there is one.
-const CITE_SAMPLE = { author: 'Henry Ford, Samuel Crowther', title: 'My Life and Work', publisher: 'Doubleday, Page & Company', year: '1922', section: 'Chapter V', page: '77', time: '2:14:09' };
+const CITE_SAMPLE = { author: 'Jack London', title: 'The Call of the Wild', publisher: 'Macmillan', year: '1903', section: 'Into the Primitive', page: '3', time: '4:22' };
 function renderCitePreview() {
   const m = cur && cur.book.marks[cur.book.marks.length - 1];
   const wording = $('citeTimeText').value.trim() || DEFAULTS.citeTimeText;
