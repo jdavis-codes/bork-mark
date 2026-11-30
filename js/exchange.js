@@ -16,7 +16,7 @@ import { VERSION } from './version.js';
 // What is kept of each bookmark, in a comment under it that Markdown viewers
 // don't show. Places in the text are not kept: they are found again in
 // whatever text the other device has.
-const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section', 'note'];
+const KEEP = ['t', 'created', 'status', 'before', 'after', 'transcript', 'page', 'section', 'note', 'edited'];   // edited: when its quote or note last changed (shared.js)
 const yaml = (s) => '"' + String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -111,6 +111,7 @@ export function markFrom(k) {
   else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
   else m.status = 'pending';
   if (k.note) m.note = String(k.note);
+  if (Number(k.edited) > 0) m.edited = Number(k.edited);
   return m;
 }
 // Adds a file's bookmarks to the open book, leaving out any it already has.

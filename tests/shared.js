@@ -206,9 +206,23 @@ function drive() {
     main.modifiedTime = new Date(Date.now() + 9e6).toISOString();
     const merged = await again(), bin = (await saved(page)).trash.filter((x) => x.kind === 'mark').length;
     check('a change and a deletion made there arrive here, the deleted one in Recently deleted', merged.marks.length === 1 && merged.marks[0].note === 'From the phone' && bin === 1, JSON.stringify({ merged, bin }));
+    // A device that has no record of the file (new to it, or rejoined) can't tell who changed a
+    // bookmark that differs: the one changed last wins.
+    const elsewhere = async (note, edited) => {
+      await page.waitForTimeout(3500);   // whatever is being sent has gone
+      await page.evaluate(async () => { const { cur } = await import('./js/player.js'); cur.book.drive.known = {}; });
+      main.body = Buffer.from(JSON.stringify({ by: 'Jo', name: 'Jo Reader', email: 'jo@example.com', marks: JSON.parse(main.body.toString()).marks.map((k) => ({ ...k, note, edited })) }));
+      main.modifiedTime = new Date(Date.parse(main.modifiedTime) + 5000).toISOString();
+      return (await again()).marks[0].note;
+    };
+    const newer = await elsewhere('Newer elsewhere', Date.now() - 1000);
+    check('with no record of the file, a note changed later elsewhere is taken', newer === 'Newer elsewhere', newer);
     await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Changed my mind'; state.trash = []; save(true); });
     await page.waitForTimeout(4500);
     check('and a change made here goes back to the same file', /Changed my mind/.test(main.body.toString()) && d.inFolder(folder.id).filter((f) => /^Jo-.*\.bork\.json$/.test(f.name)).length === 1);
+    const older = await elsewhere('Older elsewhere', 5);
+    await page.waitForTimeout(4500);
+    check('…and one changed earlier elsewhere is not: the one here is sent over it', older === 'Changed my mind' && /Changed my mind/.test(main.body.toString()), older);
   }
   await page.click('#shareClose'); await page.waitForTimeout(300);
   // Opening the same link again goes to the book that is here.
