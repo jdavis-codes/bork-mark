@@ -566,7 +566,14 @@
   #gotCover { width: 96px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16); }
   #gotCover:not([src]) { box-shadow: none; }
   #gotTitle { font-weight: 700; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
-  #gotLink { display: inline-block; margin-top: 12px; color: var(--accent); font-size: 0.9rem; }
+  #gotKinds { display: contents; }   /* its chips sit in the same row as the folder's */
+  #gotLink { color: var(--accent); border-color: currentColor; text-decoration: none; }   /* a chip that opens the folder in Google Drive */
+  #gotHome { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+  #gotHome > span { flex: 1; min-width: 0; }
+  #gotHome[hidden] { display: none; }
+  #gotHome b { color: var(--fg); font-weight: 600; }
+  #gotCopy { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #gotCopy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #gotProgress { margin-top: 14px; height: 6px; border-radius: 3px; }
   #gotStatus { margin-top: 8px; min-height: 1.4em; }
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -1135,8 +1142,8 @@
     <img id="gotCover" alt="">
     <div><div id="gotTitle"></div><div id="gotAuthor" class="muted"></div><div id="gotHolds" class="muted small"></div></div>
   </div>
-  <div id="gotKinds" class="chips"></div>
-  <a id="gotLink" target="_blank" rel="noopener">Google Drive folder</a>
+  <div class="chips"><span id="gotKinds"></span><a id="gotLink" class="chip" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l6.500 11-3 5.500h-13l-3-5.500zM15 3L8.500 14l-3 5.500M8.500 14h13M9 3l6.500 11"/></svg>Google Drive folder</a></div>
+  <div id="gotHome" class="muted small" hidden><span>Have Bork Mark on your Home Screen? Copy the link, open the app, then tap Add a book and <b>Add shared book from clipboard</b>.</span><button id="gotCopy" class="small primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="gotCopyText">Copy link</span></button></div>
   <div id="gotProgress" class="bar" style="visibility:hidden"><div id="gotFill"></div></div>
   <p id="gotStatus" class="muted"></p>
   <button id="gotGo" class="primary" disabled>Download to library</button>

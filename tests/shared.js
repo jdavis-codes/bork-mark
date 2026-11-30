@@ -102,6 +102,9 @@ function drive() {
   const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));
   check('after the guide the book has a sheet of its own: its cover, title, what the folder holds and the folder’s link', first.sheet && !first.add && !first.intro && !first.hash && /^[\d.]+ MB · bookmarks from 1 reader$/.test(first.holds) && first.link === 'https://drive.google.com/drive/folders/' + folder.id, JSON.stringify(first));
   const card = await page.evaluate(() => ({ chips: [...document.querySelectorAll('#gotKinds .chip')].map((n) => n.textContent + (n.querySelector('svg') ? '' : ' (no picture)')).join(', '), link: document.getElementById('gotLink').textContent, go: document.getElementById('gotGo').textContent }));
+  const handoff = await page.evaluate(() => ({ shown: !document.getElementById('gotHome').hidden, link: document.getElementById('gotCopy').dataset.link }));
+  check(ENGINE === 'webkit' ? 'on an iPhone in Safari the sheet says to take the link to the Home Screen app, with a button to copy it' : 'the note about the Home Screen app is only for an iPhone in Safari',
+    handoff.shown === (ENGINE === 'webkit') && handoff.link === BASE + 'shared.html#drive=' + folder.id, JSON.stringify(handoff));
   check('what the folder holds shows as chips; the link and the button say what they are', card.chips === 'Audiobook, Book text' && card.link === 'Google Drive folder' && card.go === 'Download to library', JSON.stringify(card));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);

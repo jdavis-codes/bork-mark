@@ -2,6 +2,7 @@
 // importing them wires up their buttons. What runs at launch is below.
 
 import { openLink } from './js/add-book.js';
+import { folderOf } from './js/drive.js';
 import { showIntro } from './js/intro.js';
 import { renderLibrary } from './js/library.js';
 import { detail, lastCrash, mb } from './js/log.js';
@@ -78,3 +79,15 @@ const isNew = !state.books.length && !state.introSeen && !lastCrash;
 openLink(isNew ? showIntro : null).then((linked) => { if (!linked && isNew) showIntro(); });
 // A link followed while the app is already open only changes the address's ending: no reload.
 addEventListener('hashchange', () => { openLink(); });
+// Installed on Android or a computer (Chrome, Edge), a link to the app opens in the app, and when
+// it is open already the browser hands the link to that window (launch_handler in the manifest)
+// in place of loading it afresh, so whatever is playing carries on. The first launch's own
+// address arrives this way too, and has been dealt with above.
+if (window.launchQueue) {
+  let first = true;
+  window.launchQueue.setConsumer((launch) => {
+    const folder = !first && launch && launch.targetURL ? folderOf(launch.targetURL) : '';
+    first = false;
+    if (folder) location.hash = 'drive=' + folder;   // taken up by the hashchange above
+  });
+}
