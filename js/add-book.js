@@ -69,7 +69,7 @@ $('addPaste').addEventListener('click', async () => {
   let text = '';
   try { text = await navigator.clipboard.readText(); } catch (e) { /* not allowed, or nothing there */ }
   const folder = /drive=|\/folders\/|[?&]id=/.test(text) ? folderOf(text) : '';   // a link, not any long word that happens to be copied
-  if (!folder) { warn('Copy the link you were sent, then tap that again.'); return; }
+  if (!folder) { warn('No link to a shared book on the clipboard: copy the one you were sent first.'); return; }
   const had = state.books.find((x) => x.drive && x.drive.folder === folder);
   closeSheet($('addDlg'));
   if (had) { await openBook(had.id); toast('Already in your library'); return; }
