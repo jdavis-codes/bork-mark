@@ -76,7 +76,11 @@ function render() {
   $('feedbackNote').textContent = WORKER
     ? 'Something broken, or something you wish it did? What you send becomes an issue on GitHub, where anyone can read it, without your name. The app’s version and your browser go with it.'
     : 'Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a GitHub account is needed. The app’s version and your browser are filled in.';
-  $('feedbackLink').textContent = WORKER ? 'Write it on GitHub' : 'Send feedback';
+  // With no worker there is no form to hold the link: it stands by itself, as a button.
+  if (!WORKER && !$('feedbackLink').classList.contains('filebtn')) {
+    $('feedbackLink').className = 'filebtn'; $('feedbackLink').textContent = 'Send feedback';
+    $('feedbackForm').after($('feedbackLink'));
+  }
   send.disabled = !text.value.trim();
 }
 for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', render);
