@@ -135,10 +135,18 @@
   #menu:has(.menupeople) { width: min(280px, calc(100vw - 32px)); }
   .menupeople { display: flex; gap: 6px; margin-top: 6px; padding: 10px 6px 6px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .menupeople::-webkit-scrollbar { display: none; }
-  #menu .menupeople button { flex: none; width: auto; gap: 5px; padding: 5px 11px 5px 8px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+  /* a tick when shown and a cross when hidden, nothing else changing size, so a chip keeps its width at a tap */
+  #menu .menupeople button { flex: none; width: auto; gap: 6px; padding: 4px 9px 4px 5px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
   #menu .menupeople button svg { width: 14px; height: 14px; stroke-width: 2.4; }
-  #menu .menupeople button[aria-pressed="false"] { border-color: var(--line); color: var(--muted); font-weight: 400; padding-left: 11px; }
-  #menu .menupeople button[aria-pressed="false"] svg { display: none; }
+  #menu .menupeople button[aria-pressed="false"] { border-color: var(--line); color: var(--muted); }
+  #menu .menupeople button[aria-pressed="false"] .avatar { opacity: 0.5; }
+  #menu .menupeople button[aria-pressed="true"] .no, #menu .menupeople button[aria-pressed="false"] .yes { display: none; }
+  /* a reader's picture, or their initial */
+  .avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--tint); vertical-align: -5px; }
+  span.avatar { display: inline-grid; place-items: center; }
+  span.avatar::before { content: attr(data-initial); font-size: 0.68rem; font-weight: 700; color: var(--accent); }
+  .where .avatar { margin-right: 6px; vertical-align: middle; }
+  .who[role="button"] { cursor: pointer; }
   #markSort.on { color: var(--accent); }   /* an order other than the book's, or someone hidden */
 
   /* About this book: the book's pieces as a row of tiles; a dashed one is missing (+), a solid one is there (tick) */
@@ -1511,7 +1519,7 @@
       <div><b>The link is all they need</b><span>It opens the book in Bork Mark on their own phone. No Google account needed to listen.</span>
         <div class="howshow linkcard" aria-hidden="true"><span id="howBorky" class="tile"></span><div><b>Listen and take notes together on BorkMark</b><span class="muted">Someone shared an audiobook with you.</span></div></div></div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.400"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
-      <div><b>Bookmarks side by side</b><span>Each reader’s show in Bookmarks under their first name.</span>
+      <div><b>Bookmarks side by side</b><span>Each reader’s show in Bookmarks under their name and Google picture. Those, and the reader’s email address, are kept with their bookmarks in the folder, where anyone with the link can see them.</span>
         <div class="howshow mark theirs" aria-hidden="true">
           <div class="marktop"><span class="where"><b class="who">Ana</b> · Chapter 1</span><span class="playpill"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg>4:12</span></div>
           <p class="quote">It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.</p>

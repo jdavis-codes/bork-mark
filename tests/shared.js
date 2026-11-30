@@ -25,7 +25,8 @@ function drive() {
     }
     const signedIn = req.headers().authorization === 'Bearer tok';
     let m;
-    if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader' } });
+    if (/googleusercontent\.com$/.test(url.hostname)) return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+    if (url.pathname === '/drive/v3/about') return json(route, { user: { displayName: 'Jo Reader', emailAddress: 'jo@example.com', photoLink: 'https://lh3.googleusercontent.com/a/jo' } });
     if (url.pathname === '/drive/v3/files' && method === 'GET') {
       const parents = [...q.get('q').matchAll(/'([^']+)' in parents/g)].map((x) => x[1]), named = /name = '([^']+)'/.exec(q.get('q'));
       // as Google does: several folders in one question are refused, though each alone is answered
@@ -70,7 +71,7 @@ function drive() {
   }
   return { files, seen, refuses, put, inFolder: (parent) => { const out = [], walk = (p) => { for (const f of files.values()) if (f.parent === p) { if (/folder$/.test(f.mimeType)) walk(f.id); else out.push(f); } }; walk(parent); return out; },   // its files, and those in folders inside it
     layout: (parent) => { const at = {}, walk = (p) => { for (const f of files.values()) if (f.parent === p && !binned(f)) { if (/folder$/.test(f.mimeType)) walk(f.id); else at[f.name.replace(/^Jo-[0-9a-f]{4}/, 'Jo').replace(/^(figure-\d+)\.\w+$/, '$1')] = files.get(p).name; } }; walk(parent); return at; },   // which folder each file is in
-    attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com/, answer) };
+    attach: (ctx) => ctx.route(/googleapis\.com|accounts\.google\.com|googleusercontent\.com/, answer) };
 }
 
 (async () => {
@@ -134,12 +135,17 @@ function drive() {
   await page.click('#markSort'); await page.waitForSelector('#menu .menupeople');
   check('the Bookmarks menu lists the readers, all shown', (await page.$$eval('#menu .menupeople button', (l) => l.map((n) => n.textContent + ':' + n.getAttribute('aria-pressed')).join(' '))) === 'Mine:true Ana:true');
   await page.waitForTimeout(350); await page.screenshot({ path: OUT + '/shared-filter.png' });
+  const chipWas = await page.$eval('#menu .menupeople button:has-text("Ana")', (n) => ({ w: n.getBoundingClientRect().width, tick: getComputedStyle(n.querySelector('.yes')).display !== 'none', cross: getComputedStyle(n.querySelector('.no')).display !== 'none', picture: !!n.querySelector('.avatar') }));
   await page.click('#menu .menupeople button:has-text("Ana")'); await page.waitForTimeout(200);
+  const chipNow = await page.$eval('#menu .menupeople button:has-text("Ana")', (n) => ({ w: n.getBoundingClientRect().width, tick: getComputedStyle(n.querySelector('.yes')).display !== 'none', cross: getComputedStyle(n.querySelector('.no')).display !== 'none' }));
+  check('a reader’s chip has their picture or initial, a tick when shown and a cross when hidden, and keeps its width', chipWas.picture && chipWas.tick && !chipWas.cross && !chipNow.tick && chipNow.cross && Math.abs(chipWas.w - chipNow.w) < 0.5, JSON.stringify({ chipWas, chipNow }));
   check('unticking a reader hides their bookmarks, and the menu stays open', (await page.$$('#marks .mark.theirs')).length === 0 && (await page.$$('#marks .mark')).length === 1 && !!(await page.$('#menu')) && await page.$eval('#markSort', (n) => n.classList.contains('on')));
   await page.click('#menu .menupeople button:has-text("Mine")'); await page.waitForTimeout(200);
   check('with everyone hidden the list says so', /hidden/.test(await page.textContent('#marks')) && (await saved(page)).books[0].drive.hide.length === 2);
   await page.click('#menu .menupeople button:has-text("Ana")'); await page.click('#menu .menupeople button:has-text("Mine")'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   check('ticking them again brings the bookmarks back', (await page.$$('#marks .mark')).length === 2 && !(await page.$('#menu')) && await page.$eval('#marksDlg', (n) => n.open));
+  const told = await page.evaluate(async () => { const { nameLabels } = await import('./js/shared.js'); return [...nameLabels(['Ana Lopez', 'James Davis', 'James Smith', 'Kim Lee', 'Kim Lowe', 'Cher'].map((name, key) => ({ key, name }))).values()].join(', '); });
+  check('readers are told apart: the first name, the last initial when two share it, the whole last name when they share that too', told === 'Ana, James D., James S., Kim Lee, Kim Lowe, Cher', told);
   // A note of one's own.
   await page.click('#marks .mark:not(.theirs) button[aria-label="Add a note"]'); await page.waitForSelector('#marks .noteedit textarea');
   await page.fill('#marks .noteedit textarea', 'My own thought'); await page.click('#marks .noteedit button.primary'); await page.waitForTimeout(400);
@@ -170,6 +176,7 @@ function drive() {
   const data = d.inFolder(folder.id).find((f) => /^Jo-[0-9a-f]{4}\.bork\.json$/.test(f.name)), read = mine ? mine.body.toString() : '', sentData = BYTES && data ? JSON.parse(data.body.toString()) : null;
   check('one’s bookmarks are published as two files of one’s own: one for the app, one for reading', !!mine && !!data && mine.name.replace('.md', '') === data.name.replace('.json', '')
     && (BYTES ? sentData.by === 'Jo' && sentData.marks.length === 1 && sentData.marks[0].note === 'My own thought' && sentData.marks[0].transcript === 'heard words' : data.sent > 100 && mine.sent > 100), d.inFolder(folder.id).map((f) => f.name).join(', '));
+  if (BYTES) check('one’s name, email address and picture go up with the bookmarks', sentData.name === 'Jo Reader' && sentData.email === 'jo@example.com' && /googleusercontent/.test(sentData.photo), JSON.stringify({ name: sentData.name, email: sentData.email, photo: sentData.photo }));
   if (BYTES) check('the one for reading has only what a reader wants: no details block, no data', /^# /.test(read) && /\*\*Jo:\*\* My own thought/.test(read) && /heard words/.test(read) && !/<!--/.test(read) && !/duration:/.test(read), read.slice(0, 200).replace(/\n+/g, ' / '));
   // Signed in, a change goes up by itself a moment later.
   const before = d.inFolder(folder.id).find((f) => /^Jo-.*\.bork\.json$/.test(f.name)).modifiedTime;
@@ -308,6 +315,10 @@ function drive() {
     });
     check('a later change to the sharer’s names arrives; a chapter named here stays', renamed === 'Opening, Revised, Mine', renamed);
     const theirs = await two.page.$$eval('#marks .mark.theirs', (l) => l.map((n) => n.innerText.replace(/\s+/g, ' ')));
+    const whose = await two.page.$eval('#marks .mark.theirs .marktop', (n) => ({ name: n.querySelector('.who').textContent, hint: n.querySelector('.who').title, picture: n.querySelector('img.avatar') ? n.querySelector('img.avatar').src : '' }));
+    await two.page.click('#marks .mark.theirs .who'); await two.page.waitForTimeout(200);
+    check('with their picture, and their full name and email address on hover or at a tap', whose.name === 'Jo' && whose.hint === 'Jo Reader · jo@example.com' && /googleusercontent/.test(whose.picture) && /jo@example\.com/.test(await two.page.evaluate(() => document.body.innerText)), JSON.stringify(whose));
+    await two.page.screenshot({ path: OUT + '/shared-names.png' });
     check('and sees the sharer’s bookmark and note', theirs.length === 1 && /Jo/.test(theirs[0]) && /what the sharer heard/.test(theirs[0]) && /Start here, then/.test(theirs[0]), JSON.stringify(theirs));
     // The folder disappears (the sharer binned it): said in the Sharing sheet, nothing thrown away.
     d.files.get(made.folder).trashed = true;

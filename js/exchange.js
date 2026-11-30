@@ -58,8 +58,9 @@ export function bookmarksMarkdown(b, by, plain) {
 }
 const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !== '').map((k) => [k, m[k]]));
 // The same bookmarks for the app alone, as JSON: what goes beside the plain file in a shared folder.
-export function bookmarksData(b, by) {
-  return JSON.stringify({ app: 'Bork Mark ' + VERSION, by: by || '', title: b.title, author: b.author, duration: Math.round(b.duration),
+// `who` is the reader as Google has them ({ name, email, photo }), for the others to tell readers apart by.
+export function bookmarksData(b, by, who) {
+  return JSON.stringify({ app: 'Bork Mark ' + VERSION, by: by || '', ...(who && who.name ? { name: who.name, email: who.email || '', photo: who.photo || '' } : {}), title: b.title, author: b.author, duration: Math.round(b.duration),
     marks: [...b.marks].sort((x, y) => x.t - y.t).map(kept) });
 }
 
