@@ -64,7 +64,7 @@ Title, author, publisher and year are read from the EPUB and can be corrected un
 
 ### Sharing
 
-A shared book is a Google Drive folder that anyone with the link can open. The link to send is `shared.html#drive=` and the folder's ID, after the app's address: that page carries the preview shown in Messages and the like (“Someone wants to share an audiobook with you”) and passes whoever opens it on to the app. The preview is the same for every book: it cannot name the book or the person, because the part of a link after the `#` is never seen by whoever draws previews, and the site has no server to answer each link differently.
+A shared book is a Google Drive folder that anyone with the link can open. The link to send is `shared.html#drive=` and the folder's ID, after the app's address: that page carries the preview shown in Messages and the like (“Listen and take notes together on BorkMark”) and passes whoever opens it on to the app. The preview is the same for every book: it cannot name the book or the person, because the part of a link after the `#` is never seen by whoever draws previews, and the site has no server to answer each link differently.
 
 A folder made by the app is laid out to be read in Drive: the audio, the text, the PDFs and the cover at the top; each reader's bookmarks in **Notes**; the book's pictures in **Figures**; and the files only the app reads in **Bork Mark data**. A folder from an earlier version, with everything at the top, is put in that order by the sharer's copy the next time it syncs. A folder made by hand can be laid out any way.
 
