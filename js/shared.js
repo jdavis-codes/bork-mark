@@ -165,7 +165,7 @@ export async function loadShared(mine) {
   if (kept && cur === mine && !mine.shared) try { mine.shared = JSON.parse(await kept.text()); renderMarks(); renderShare(); } catch (e) { /* fetched again below */ }
   await refreshShared(mine);
 }
-export async function refreshShared(mine) {
+export async function refreshShared(mine, again) {
   const b = mine.book;
   if (!b.drive || !drive.canRead || !navigator.onLine || Date.now() - (mine.sharedAt || 0) < AGAIN) return;
   mine.sharedAt = Date.now();
@@ -184,9 +184,9 @@ export async function refreshShared(mine) {
     }
     const own = [], me = myEmail();
     for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine)) {
-      const same = had.get(file.id);
-      if (same && same.modified === file.modified) { now.push(same); continue; }
       if (file.id === b.drive.data && file.modified === b.drive.dataSeen) { own.push({ file }); continue; }   // one's own, as it was last read
+      const same = file.id !== b.drive.data && had.get(file.id);
+      if (same && same.modified === file.modified) { now.push(same); continue; }
       const { person, marks, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
       if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw });
       else now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
@@ -201,6 +201,8 @@ export async function refreshShared(mine) {
   } catch (err) {
     detail('shared bookmarks not refreshed: ' + said(err));
     if (err.status === 404 && cur === mine) folderGone(b);
+    // No answer at all, as an iPhone gives for a moment after the app comes back: once more, shortly.
+    if (!err.status && !again) { mine.sharedAt = 0; setTimeout(() => { if (cur === mine) refreshShared(mine, true); }, 4000); return; }
   }
   sync();
 }
@@ -250,6 +252,13 @@ function takeOwn(mine, own, all) {
     log('bookmarks from another device signed in to the same account: using its file, ' + first.name);
   }
   d.spare = own.filter((o) => o.file.id !== d.data).flatMap((o) => [o.file.id, (all.find((x) => x.name === stemOf(o.file.name) + '.bork.md') || {}).id]).filter(Boolean);
+  // Until the sign-in said whose they are, one's own files were listed among the others'.
+  const ids = new Set(own.map((o) => o.file.id)), others = (mine.shared || []).filter((s) => !ids.has(s.id));
+  if (mine.shared && others.length !== mine.shared.length) {
+    mine.shared = others;
+    store('write', b.id, 'shared', new Blob([JSON.stringify(others)], { type: 'application/json' })).catch(() => {});
+    renderMarks(); renderShare();
+  }
   const known = d.known || (d.known = {}), here = new Map(b.marks.map((m) => [keyOf(m), m]));
   let added = 0, taken = 0, gone = 0;
   const add = (k) => { const m = markFrom(k); b.marks.push(m); here.set(keyOf(m), m); added++; };
