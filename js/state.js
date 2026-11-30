@@ -40,6 +40,7 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
+  lockBar: 'book',               // the lock screen's progress bar spans: book | chapter
   bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
@@ -61,7 +62,7 @@ export const DEFAULTS = {
   markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
-  keepLoop: true,                // the silent loop that keeps iOS's audio session open across a pause (sounds.js)
+  keepLoop: 'long',              // the silent loop that keeps iOS's audio session open across a pause: long (a 10 s clip) | short (0.5 s) | off, see sounds.js
   audioPlayback: false,          // tell iOS the app plays audio (navigator.audioSession), being tried in place of that loop
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };

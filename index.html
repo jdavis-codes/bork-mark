@@ -1428,6 +1428,10 @@
         <div class="fieldhead"><label for="lockSeek">Buttons shown</label></div>
         <div class="select"><select id="lockSeek"><option value="skip">Skip back / forward</option><option value="track">Previous / next track</option></select></div>
       </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="lockBar">Progress bar shows</label></div>
+        <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
+      </div>
       <div class="field">
         <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
         <p class="muted">Only works while audio is playing. If iOS runs short of memory it may close the app and stop playback: turn this off if that happens.</p>
@@ -1487,9 +1491,9 @@
         <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipMarkPlace" class="tip" popover>How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).</div></div>
         <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
       </div>
-      <div class="field">
-        <label class="switchrow" for="keepLoop"><span>Silent loop after a pause</span><input id="keepLoop" type="checkbox" class="switch"></label>
-        <p class="muted">Lets play work from the lock screen after a pause, in the Home Screen app. Off is for testing.</p>
+      <div class="field beside">
+        <div class="fieldhead"><label for="keepLoop">Silent loop after a pause</label><button type="button" class="tipbtn" popovertarget="tipKeepLoop" aria-label="About the silent loop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipKeepLoop" class="tip" popover>In the Home Screen app, a silent sound plays on after a pause so that play still works from the lock screen. The 10 s clip is what the app has used; the lock screen can take it for the book, and show the wrong button or place. The short clip is being tried against that. Off is for comparing.</div></div>
+        <div class="select"><select id="keepLoop"><option value="long">10 s clip</option><option value="short">Short clip</option><option value="off">Off</option></select></div>
       </div>
       <div class="field">
         <label class="switchrow" for="audioPlayback"><span>Playback audio session</span><input id="audioPlayback" type="checkbox" class="switch"></label>
