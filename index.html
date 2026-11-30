@@ -1391,9 +1391,9 @@
       <button id="logCopy">Copy log</button>
       <div class="field beside">
         <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
-        <div class="select"><select id="speechRuntime"><option value="auto">Automatic</option><option value="plain">Smallest build</option><option value="single">One thread</option><option value="older">Older version</option></select></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
       </div>
-      <p class="muted">For testing: how the model that hears quotes is run. Change it if the app reloads by itself soon after opening; the log records which one was used.</p>
+      <p class="muted">For testing: which build of the model that hears quotes is loaded. The library’s choice is larger and has made Safari reload the page for memory; the log records which one was used.</p>
     </section>
 
     <section>

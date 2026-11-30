@@ -2900,3 +2900,992 @@ behind:
   main                          d0d9e6f [origin/main: behind 131] Merge pull request #5 from jdavis-codes/develop
 ```
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 03:53:40Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Apply only the selector change onto a fresh copy of develop, with the chat logs
+
+`W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b speech-runtime-choice "$W" origin/develop && git diff -- index.html js > "$W/../rt.patch" && cd "$W" && git apply --check ../rt.patch && git apply ../rt.patch && for f in 2026-11-29_11-16-42Z-lets-plan-a-sharing.md 2026-11-30_00-29-29Z-i-think-the-dog.md 2026-11-30_02-19-04Z-this-page-needs-decluttering.md 2026-11-30_03-07-07Z-safari-mac-struggles-to.md; do cp "/Users/jasper/Documents/Projects/bork-mark/.ai-chats/$f" .ai-chats/; done; git status --short; git diff --stat | tail -3`
+
+```text
+ M .ai-chats/2026-11-29_11-16-42Z-lets-plan-a-sharing.md
+ M .ai-chats/2026-11-30_00-29-29Z-i-think-the-dog.md
+ M .ai-chats/2026-11-30_02-19-04Z-this-page-needs-decluttering.md
+ M index.html
+ M js/settings-sheet.js
+ M js/speech-worker.js
+ M js/speech.js
+ M js/state.js
+?? .ai-chats/2026-11-30_03-07-07Z-safari-mac-struggles-to.md
+ js/speech.js                                       |    14 +-
+ js/state.js                                        |     1 +
+ 8 files changed, 20616 insertions(+), 34 deletions(-)
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 03:53:48Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Commit the selector with the chat logs and push it to develop
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git diff --numstat | cat && git add -A && git commit -q -m "Settings → Diagnostics has a Speech model choice (Automatic, Smallest build, One thread, Older version), for finding what keeps Safari from ending the page for memory soon after the model loads; the worker imports the library when the first request names the choice, and the log records the library, runtime and build used
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -2
+```
+
+```text
+18252	27	.ai-chats/2026-11-29_11-16-42Z-lets-plan-a-sharing.md
+1678	0	.ai-chats/2026-11-30_00-29-29Z-i-think-the-dog.md
+628	0	.ai-chats/2026-11-30_02-19-04Z-this-page-needs-decluttering.md
+5	0	index.html
+5	1	js/settings-sheet.js
+34	5	js/speech-worker.js
+13	1	js/speech.js
+1	0	js/state.js
+To https://github.com/jdavis-codes/bork-mark.git
+   6b856be..5d25f6f  HEAD -> develop
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 03:53:53Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Remove the temporary worktree and check the deploy started
+
+`git worktree remove "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git branch -D speech-runtime-choice | tail -1; gh run list --branch develop --limit 2 2>&1 | cut -c1-120`
+
+```text
+Deleted branch speech-runtime-choice (was 5d25f6f).
+in_progress		Settings → Diagnostics has a Speech model choice (Automatic, Smallest…	Deploy	develop	push	46349868060	
+completed	success	The Bookmarks order control is the app's own menu, the order in use t…	Deploy	develop	push	463451637
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 03:53:58Z)**_
+
+Pushed to `develop` as `5d25f6f`; the deploy to the dev copy is running now. It is still untested in any browser, so your Safari is the first real check.
+
+I pushed only the selector change and the chat logs, built on top of the current `develop`. Your `feature/bookmark-filter` branch has a link-previews commit (`30e4b91`) that isn't on `develop`, and I left it out. The same selector edits are still sitting uncommitted in your working tree on that branch; they'll drop out as already-applied when you next merge `develop` in, or you can discard them.
+
+To try it once the dev copy updates:
+
+1. Open Settings → Diagnostics → Speech model and pick **Smallest build**, then reload.
+2. Wait a minute after the model loads, then make one bookmark.
+3. Repeat for **One thread** and **Older version**.
+4. Copy the log at the end and send it, with roughly when you tried each.
+
+The log now has a `speech model: library …, runtime …` line for each load, and I'll read the memory for each run from the system log. Tell me before you start if you want the thread-sample watcher running again for the Automatic case.
+
+---
+
+_**User (2026-11-30 03:59:09Z)**_
+
+at 22:55, I tried the bookamrk with smallest build, at 22:56 i bookmarked a new bookmark, they seemed to be taking their sweet time, but worked.22:57 i switched to one thread, and it imediatley crashed. 22:58 i switched to older version, and it also crashed.
+
+<pasted_content id="0e3b">
+22:01:33.449 [bg] page hidden
+22:03:13.693 page visible
+22:03:14.395 · shared bookmarks: 2 readers, 3 bookmarks (no change)
+22:03:30.400 [bg] page hidden
+22:03:30.454 --- app opened (browser)
+22:03:30.454 the last session was ended in the background (by iOS, or swiped away)
+22:03:30.465 work: loading the speech model
+22:03:30.478 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:03:45.318 speech model ready in 14.6 s, from the copy on this device
+22:03:50.562 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:03:50.800 · book text ready: 92583 words, 75105 three-word keys, 64 ms
+22:03:51.358 · shared bookmarks: 2 readers, 3 bookmarks (no change)
+22:03:51.377 audio: loadedmetadata at 15:32 (ready 1)
+22:03:54.598 bookmark at 15:32
+22:03:54.601 work: cutting the audio clip
+22:03:54.604 work: decoding the audio clip
+22:03:54.725 work: transcribing
+22:03:54.726 · waiting 20.6 s after the model loaded before transcribing
+22:04:15.319 · transcribing 60 s of audio, 30 s after the model loaded, 45 s after the app opened
+22:04:28.667 [bg] page hidden
+22:06:12.212 --- app opened (browser)
+22:06:12.225 the last session was ended in the background (by iOS, or swiped away)
+22:06:12.235 work: loading the speech model
+22:06:12.245 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:06:26.823 speech model ready in 14.4 s, from the copy on this device
+22:06:35.515 [bg] · speech model let go while in the background
+22:06:35.515 [bg] page hidden
+22:10:08.422 --- app opened (browser)
+22:10:08.434 the last session was ended in the background (by iOS, or swiped away)
+22:10:08.444 work: loading the speech model
+22:10:08.454 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:10:10.120 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:10:10.268 · book text ready: 92583 words, 75105 three-word keys, 59 ms
+22:10:11.177 · shared bookmarks: 2 readers, 3 bookmarks (no change)
+22:10:11.494 audio: loadedmetadata at 15:32 (ready 1)
+22:10:22.697 speech model ready in 14.0 s, from the copy on this device
+22:10:40.052 --- app opened (browser)
+22:10:40.064 the last session was ended while on screen: a crash
+22:10:40.074 work: loading the speech model
+22:10:40.084 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:10:53.263 speech model ready in 13.0 s, from the copy on this device
+22:11:25.792 --- app opened (browser)
+22:11:25.804 the last session was ended while on screen: a crash
+22:11:25.816 work: loading the speech model
+22:11:25.828 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:11:29.285 [bg] page hidden
+22:11:38.327 page visible
+22:11:39.389 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:11:39.699 · book text ready: 92583 words, 75105 three-word keys, 72 ms
+22:11:41.471 audio: loadedmetadata at 15:32 (ready 1)
+22:11:45.320 [bg] page hidden
+22:11:45.561 [bg] · shared bookmarks not refreshed: Load failed
+22:11:59.973 page visible
+22:12:02.738 speech model ready in 36.7 s, from the copy on this device
+22:12:08.524 work: cutting the audio clip
+22:12:08.537 work: decoding the audio clip
+22:12:08.814 work: transcribing
+22:12:08.814 · waiting 23.9 s after the model loaded before transcribing
+22:12:32.745 · transcribing 60 s of audio, 30 s after the model loaded, 67 s after the app opened
+22:12:41.060 --- app opened (browser)
+22:12:41.073 the last session was ended while on screen: a crash
+22:12:41.083 work: loading the speech model
+22:12:41.092 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:12:55.863 speech model ready in 14.6 s, from the copy on this device
+22:13:07.552 [bg] · speech model let go while in the background
+22:13:07.554 [bg] page hidden
+22:13:10.211 page visible
+22:13:11.711 work: loading the speech model
+22:13:21.864 [bg] page hidden
+22:13:25.210 page visible
+22:13:39.077 --- app opened (browser)
+22:13:39.088 the last session was ended while on screen: a crash
+22:13:39.116 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:13:43.994 [bg] page hidden
+22:14:16.372 page visible
+22:14:49.377 [bg] page hidden
+22:14:49.402 --- app opened (browser)
+22:14:49.403 the last session was ended in the background (by iOS, or swiped away)
+22:14:49.410 work: loading the speech model
+22:14:49.414 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:14:57.470 [bg] page hidden
+22:15:02.222 page visible
+22:15:07.943 speech model ready in 18.3 s, from the copy on this device
+22:15:40.531 --- app opened (browser)
+22:15:40.543 the last session was ended while on screen: a crash
+22:15:40.553 work: loading the speech model
+22:15:40.562 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:15:54.084 speech model ready in 13.4 s, from the copy on this device
+22:16:00.688 [bg] · speech model let go while in the background
+22:16:00.688 [bg] page hidden
+22:16:08.049 page visible
+22:16:09.550 work: loading the speech model
+22:16:15.336 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:16:15.463 · book text ready: 92583 words, 75105 three-word keys, 57 ms
+22:16:16.898 · shared bookmarks: 3 readers, 5 bookmarks
+22:16:17.592 audio: loadedmetadata at 15:32 (ready 1)
+22:16:39.389 --- app opened (browser)
+22:16:39.401 the last session was ended while on screen: a crash
+22:16:39.411 work: loading the speech model
+22:16:39.421 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:16:52.845 speech model ready in 13.2 s, from the copy on this device
+22:17:01.520 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:17:01.601 · book text ready: 92583 words, 75105 three-word keys, 42 ms
+22:17:01.739 audio: loadedmetadata at 15:32 (ready 1)
+22:17:02.215 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:17:05.286 work: cutting the audio clip
+22:17:05.290 work: decoding the audio clip
+22:17:05.374 work: transcribing
+22:17:05.374 · waiting 17.5 s after the model loaded before transcribing
+22:17:10.729 --- app opened (browser)
+22:17:10.744 the last session was ended while on screen: a crash
+22:17:10.755 work: loading the speech model
+22:17:10.772 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:17:23.587 [bg] page hidden
+22:17:26.530 page visible
+22:17:26.793 speech model ready in 15.8 s, from the copy on this device
+22:17:34.304 [bg] · speech model let go while in the background
+22:17:34.305 [bg] page hidden
+22:17:53.441 page visible
+22:17:54.942 work: loading the speech model
+22:17:56.326 [bg] page hidden
+22:18:01.338 page visible
+22:18:01.836 [bg] page hidden
+22:18:05.414 page visible
+22:18:09.560 --- app opened (browser)
+22:18:09.573 the last session was ended while on screen: a crash
+22:18:09.600 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:18:27.951 [bg] page hidden
+22:18:37.372 page visible
+22:18:51.418 work: loading the speech model
+22:18:52.378 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:18:52.477 · book text ready: 92583 words, 75105 three-word keys, 53 ms
+22:18:53.198 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:18:53.343 audio: loadedmetadata at 15:32 (ready 1)
+22:18:57.452 [bg] page hidden
+22:18:58.070 page visible
+22:19:06.107 speech model ready in 14.5 s, from the copy on this device
+22:19:06.113 work: cutting the audio clip
+22:19:06.156 work: decoding the audio clip
+22:19:06.269 work: transcribing
+22:19:06.269 · waiting 29.8 s after the model loaded before transcribing
+22:19:36.110 · transcribing 60 s of audio, 30 s after the model loaded, 87 s after the app opened
+22:19:41.212 --- app opened (browser)
+22:19:41.224 the last session was ended while on screen: a crash
+22:19:41.234 work: loading the speech model
+22:19:41.244 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:19:55.631 speech model ready in 14.2 s, from the copy on this device
+22:20:02.724 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:20:02.814 · book text ready: 92583 words, 75105 three-word keys, 56 ms
+22:20:03.014 audio: loadedmetadata at 15:32 (ready 1)
+22:20:03.411 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:20:39.786 --- app opened (browser)
+22:20:39.798 the last session was ended while on screen: a crash
+22:20:39.809 work: loading the speech model
+22:20:39.819 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:20:46.849 [bg] page hidden
+22:20:50.007 [bg] --- app opened (browser)
+22:20:50.007 [bg] the last session was ended in the background (by iOS, or swiped away)
+22:20:50.017 [bg] work: loading the speech model
+22:20:50.020 [bg] · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:20:50.111 page visible
+22:21:09.453 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:21:09.891 · book text ready: 92583 words, 75105 three-word keys, 77 ms
+22:21:11.421 --- app opened (browser)
+22:21:11.436 the last session was ended while on screen: a crash
+22:21:11.446 work: loading the speech model
+22:21:11.462 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:21:14.050 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:21:14.130 · book text ready: 92583 words, 75105 three-word keys, 48 ms
+22:21:14.773 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:21:14.891 audio: loadedmetadata at 15:32 (ready 1)
+22:21:26.494 speech model ready in 14.9 s, from the copy on this device
+22:21:26.495 work: cutting the audio clip
+22:21:26.538 work: decoding the audio clip
+22:21:26.644 work: transcribing
+22:21:26.645 · waiting 29.9 s after the model loaded before transcribing
+22:21:49.399 --- app opened (browser)
+22:21:49.412 the last session was ended while on screen: a crash
+22:21:49.423 work: loading the speech model
+22:21:49.434 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:21:55.914 [bg] page hidden
+22:22:27.336 page visible
+22:22:34.668 [bg] page hidden
+22:22:43.408 [bg] --- app opened (browser)
+22:22:43.409 [bg] the last session was ended in the background (by iOS, or swiped away)
+22:22:43.419 [bg] work: loading the speech model
+22:22:43.428 [bg] · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:22:43.582 page visible
+22:22:51.914 [bg] page hidden
+22:22:56.595 page visible
+22:23:11.785 --- app opened (browser)
+22:23:11.797 the last session was ended while on screen: a crash
+22:23:11.817 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:23:26.250 [bg] page hidden
+22:25:13.873 page visible
+22:25:22.615 [bg] page hidden
+22:25:59.869 page visible
+22:26:18.550 [bg] page hidden
+22:26:48.180 page visible
+22:26:49.755 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:26:49.832 · book text ready: 92583 words, 75105 three-word keys, 38 ms
+22:26:49.950 audio: loadedmetadata at 15:32 (ready 1)
+22:26:50.553 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:27:11.668 [bg] page hidden
+22:28:15.012 page visible
+22:28:15.823 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:28:16.408 [bg] page hidden
+22:37:16.492 page visible
+22:37:17.213 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:37:17.609 [bg] page hidden
+22:55:11.879 page visible
+22:55:12.042 updating to build 1796010826
+22:55:12.095 · shared bookmarks not refreshed: Load failed
+22:55:12.168 [bg] page hidden
+22:55:12.850 --- app opened (browser)
+22:55:12.850 the last session was ended in the background (by iOS, or swiped away)
+22:55:12.858 work: loading the speech model
+22:55:12.863 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:16.548 --- app opened (browser)
+22:55:16.549 the last session was ended while on screen: a crash
+22:55:16.607 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:23.576 reloading (Reload app)
+22:55:23.699 [bg] page hidden
+22:55:23.957 --- app opened (browser)
+22:55:23.957 the last session was ended in the background (by iOS, or swiped away)
+22:55:23.967 work: loading the speech model
+22:55:23.973 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:33.060 [bg] page hidden
+22:55:33.137 --- app opened (browser)
+22:55:33.137 the last session was ended in the background (by iOS, or swiped away)
+22:55:33.147 work: loading the speech model
+22:55:33.177 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:38.776 speech model ready in 5.4 s, from the copy on this device
+22:55:38.776 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+22:55:39.877 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:55:40.021 · book text ready: 92583 words, 75105 three-word keys, 62 ms
+22:55:40.442 audio: loadedmetadata at 15:32 (ready 1)
+22:55:40.667 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:55:43.812 work: cutting the audio clip
+22:55:43.820 work: decoding the audio clip
+22:55:43.907 work: transcribing
+22:55:43.908 · waiting 24.9 s after the model loaded before transcribing
+22:56:05.000 [bg] page hidden
+22:56:08.882 [bg] · transcribing 60 s of audio, 30 s after the model loaded, 36 s after the app opened
+22:56:32.775 page visible
+22:56:38.726 bookmark at 15:32
+22:56:43.811 transcribed 60 s of audio in 34.9 s
+22:56:43.816 · quote: done, confidence 0.99, 158 words heard
+22:56:43.817 work: cutting the audio clip
+22:56:43.820 work: decoding the audio clip
+22:56:43.877 work: transcribing
+22:56:43.878 · transcribing 60 s of audio, 65 s after the model loaded, 71 s after the app opened
+22:56:49.458 [bg] page hidden
+22:57:08.462 page visible
+22:57:09.127 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:57:12.346 transcribed 60 s of audio in 28.5 s
+22:57:12.351 · quote: done, confidence 0.99, 158 words heard
+22:57:14.683 [bg] · speech model let go while in the background
+22:57:14.683 [bg] page hidden
+22:57:18.654 page visible
+22:57:20.155 work: loading the speech model
+22:57:21.474 speech model ready in 1.0 s, from the copy on this device
+22:57:21.474 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+22:57:27.858 work: loading the speech model
+22:57:32.879 [bg] page hidden
+22:57:41.913 --- app opened (browser)
+22:57:41.929 the last session was ended in the background (by iOS, or swiped away)
+22:57:41.942 work: loading the speech model
+22:57:41.961 · launch: 1 books, storage 377.9 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:57:46.884 [bg] page hidden
+22:57:54.680 page visible
+22:58:02.431 speech model ready in 20.3 s, from the copy on this device
+22:58:02.431 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.asyncify.wasm, one thread, no shared memory (chosen in Settings: older)
+22:58:03.959 [bg] · speech model let go while in the background
+22:58:03.959 [bg] page hidden
+22:58:03.994 --- app opened (browser)
+22:58:03.994 the last session was ended in the background (by iOS, or swiped away)
+22:58:04.003 work: loading the speech model
+22:58:04.033 · launch: 1 books, storage 377.9 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:58:05.380 [bg] page hidden
+22:58:14.323 page visible
+22:58:15.894 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:58:15.988 · book text ready: 92583 words, 75105 three-word keys, 49 ms
+22:58:16.638 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:58:17.086 audio: loadedmetadata at 15:32 (ready 1)
+22:58:32.484 speech model ready in 27.5 s, from the copy on this device
+22:58:32.484 speech model: library 3.8.1, runtime 1.22.0-dev.20250409-89f8206ba4, no shared memory (chosen in Settings: older)
+22:58:35.599 bookmark at 45:10
+22:58:35.607 work: cutting the audio clip
+22:58:35.633 work: decoding the audio clip
+22:58:35.745 work: transcribing
+22:58:35.746 · waiting 26.7 s after the model loaded before transcribing
+22:58:42.097 --- app opened (browser)
+22:58:42.110 the last session was ended while on screen: a crash
+22:58:42.121 work: loading the speech model
+22:58:42.129 · launch: 1 books, storage 399.4 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:58:44.008 [bg] page hidden
+22:58:48.280 page visible
+22:58:50.322 speech model ready in 8.0 s, from the copy on this device
+22:58:50.322 speech model: library 3.8.1, runtime 1.22.0-dev.20250409-89f8206ba4, no shared memory (chosen in Settings: older)
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15
+</pasted_content id="0e3b">
+
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 03:59:24Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read the page's memory from the system log for the three trials
+
+`/usr/bin/log show --start "2026-11-29 22:54:30" --end "2026-11-29 23:00:30" --predicate 'process == "com.apple.WebKit.WebContent" AND (eventMessage CONTAINS "Current memory footprint" OR eventMessage CONTAINS "Killed")' 2>/dev/null | grep -vE "footprint: [0-9]{1,2} MB" | sed -E 's/^2026-11-29 //; s/-0500 0x[0-9a-f]+ +[A-Za-z]+ +0x[0-9a-f]+ +/ /; s/com.apple.WebKit.WebContent: \(JavaScriptCore\) \[[A-Za-z.:]+\] //' | cut -c1-150`
+
+```text
+Timestamp                       Thread     Type        Activity             PID    TTL  
+22:55:11.868181 97832  0    Current memory footprint: 218 MB
+22:55:34.870989 97832  0    Current memory footprint: 7533 MB
+22:56:04.871020 97832  0    Current memory footprint: 7908 MB
+22:56:34.871014 97832  0    Current memory footprint: 8193 MB
+22:57:04.988824 97832  0    Current memory footprint: 8199 MB
+22:57:35.006517 97832  0    Current memory footprint: 9964 MB
+22:57:37.818235 97832  0    Unable to shrink memory footprint of process (9973 MB) below the kill thresold (8192 MB). Killed
+22:58:11.585670 30691  0    Current memory footprint: 5023 MB
+22:58:41.478705 30691  0    Current memory footprint: 16036 MB
+22:58:41.599354 30691  0    Unable to shrink memory footprint of process (15867 MB) below the kill thresold (8192 MB). Killed
+22:59:11.660083 30692  0    Current memory footprint: 3762 MB
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 03:59:38Z)**_
+
+Smallest build is the one that works, and your log explains why: on Automatic, your Safari gets the large Asyncify build after all. I can't yet say Smallest build is clean, though, because the page process was already bloated when you switched to it.
+
+| Trial | Build actually loaded | Page memory (system log) | Result |
+|---|---|---|---|
+| Smallest build, 22:55–22:57 | plain, 14 MB | 7.5 GB at the start, 8.2 GB after two quotes | both quotes found, no kill |
+| One thread, 22:57 | Asyncify, 27 MB | 9.97 GB | killed at 22:57:37 |
+| Older version, 22:58 | library 3.8.1's default build | 5.0 GB, then 16.0 GB | killed at 22:58:41 |
+
+- **Automatic picks the wrong build here.** The One thread run logged `ort-wasm-simd-threaded.asyncify.wasm`, which is what Automatic uses too. The library's rule for older Safari isn't taking effect in 18.3.
+- **Smallest build loaded in 5.4 s** against about 14 s before, and added roughly 0.7 GB over two transcriptions where the others added 5–10 GB.
+- **The 7.5 GB starting point was inherited.** That same process had begun two Automatic loads in the 20 seconds before you switched, and Safari kept the memory across the reloads. So the run shows Smallest build doesn't grow much, not what it costs from a clean start.
+- **One thread and Older version are ruled out.** Both reached the kill limit within a minute.
+- **Speed:** 60 s of audio took 35 s and 28 s. The tab was hidden for part of both, which slows it, and no earlier run on this Mac finished, so I have nothing to compare against.
+
+One clean run would settle it: with Smallest build selected (it is on Older version now, and still climbing), close the tab, open the dev copy in a new one, wait for the model, make a bookmark, and tell me the time. If the memory stays near 1 GB, I'd make the plain build what the app always loads and drop the selector's other choices. The app only uses the CPU path, so it never needs the larger build in any browser. That change should go through `tests/run.sh speech` on a machine with Playwright before it leaves the dev copy.
+
+---
+
+_**User (2026-11-30 04:07:07Z)**_
+
+the bookmark was at 23:05. so bummer that we can't use gpu acceleration? seems too bad. whatever was working on ios builds was doing a decent job.
+
+<pasted_content id="0e3b">
+22:11:29.285 [bg] page hidden
+22:11:38.327 page visible
+22:11:39.389 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:11:39.699 · book text ready: 92583 words, 75105 three-word keys, 72 ms
+22:11:41.471 audio: loadedmetadata at 15:32 (ready 1)
+22:11:45.320 [bg] page hidden
+22:11:45.561 [bg] · shared bookmarks not refreshed: Load failed
+22:11:59.973 page visible
+22:12:02.738 speech model ready in 36.7 s, from the copy on this device
+22:12:08.524 work: cutting the audio clip
+22:12:08.537 work: decoding the audio clip
+22:12:08.814 work: transcribing
+22:12:08.814 · waiting 23.9 s after the model loaded before transcribing
+22:12:32.745 · transcribing 60 s of audio, 30 s after the model loaded, 67 s after the app opened
+22:12:41.060 --- app opened (browser)
+22:12:41.073 the last session was ended while on screen: a crash
+22:12:41.083 work: loading the speech model
+22:12:41.092 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:12:55.863 speech model ready in 14.6 s, from the copy on this device
+22:13:07.552 [bg] · speech model let go while in the background
+22:13:07.554 [bg] page hidden
+22:13:10.211 page visible
+22:13:11.711 work: loading the speech model
+22:13:21.864 [bg] page hidden
+22:13:25.210 page visible
+22:13:39.077 --- app opened (browser)
+22:13:39.088 the last session was ended while on screen: a crash
+22:13:39.116 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:13:43.994 [bg] page hidden
+22:14:16.372 page visible
+22:14:49.377 [bg] page hidden
+22:14:49.402 --- app opened (browser)
+22:14:49.403 the last session was ended in the background (by iOS, or swiped away)
+22:14:49.410 work: loading the speech model
+22:14:49.414 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:14:57.470 [bg] page hidden
+22:15:02.222 page visible
+22:15:07.943 speech model ready in 18.3 s, from the copy on this device
+22:15:40.531 --- app opened (browser)
+22:15:40.543 the last session was ended while on screen: a crash
+22:15:40.553 work: loading the speech model
+22:15:40.562 · launch: 1 books, storage 349.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:15:54.084 speech model ready in 13.4 s, from the copy on this device
+22:16:00.688 [bg] · speech model let go while in the background
+22:16:00.688 [bg] page hidden
+22:16:08.049 page visible
+22:16:09.550 work: loading the speech model
+22:16:15.336 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:16:15.463 · book text ready: 92583 words, 75105 three-word keys, 57 ms
+22:16:16.898 · shared bookmarks: 3 readers, 5 bookmarks
+22:16:17.592 audio: loadedmetadata at 15:32 (ready 1)
+22:16:39.389 --- app opened (browser)
+22:16:39.401 the last session was ended while on screen: a crash
+22:16:39.411 work: loading the speech model
+22:16:39.421 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:16:52.845 speech model ready in 13.2 s, from the copy on this device
+22:17:01.520 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:17:01.601 · book text ready: 92583 words, 75105 three-word keys, 42 ms
+22:17:01.739 audio: loadedmetadata at 15:32 (ready 1)
+22:17:02.215 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:17:05.286 work: cutting the audio clip
+22:17:05.290 work: decoding the audio clip
+22:17:05.374 work: transcribing
+22:17:05.374 · waiting 17.5 s after the model loaded before transcribing
+22:17:10.729 --- app opened (browser)
+22:17:10.744 the last session was ended while on screen: a crash
+22:17:10.755 work: loading the speech model
+22:17:10.772 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:17:23.587 [bg] page hidden
+22:17:26.530 page visible
+22:17:26.793 speech model ready in 15.8 s, from the copy on this device
+22:17:34.304 [bg] · speech model let go while in the background
+22:17:34.305 [bg] page hidden
+22:17:53.441 page visible
+22:17:54.942 work: loading the speech model
+22:17:56.326 [bg] page hidden
+22:18:01.338 page visible
+22:18:01.836 [bg] page hidden
+22:18:05.414 page visible
+22:18:09.560 --- app opened (browser)
+22:18:09.573 the last session was ended while on screen: a crash
+22:18:09.600 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:18:27.951 [bg] page hidden
+22:18:37.372 page visible
+22:18:51.418 work: loading the speech model
+22:18:52.378 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:18:52.477 · book text ready: 92583 words, 75105 three-word keys, 53 ms
+22:18:53.198 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:18:53.343 audio: loadedmetadata at 15:32 (ready 1)
+22:18:57.452 [bg] page hidden
+22:18:58.070 page visible
+22:19:06.107 speech model ready in 14.5 s, from the copy on this device
+22:19:06.113 work: cutting the audio clip
+22:19:06.156 work: decoding the audio clip
+22:19:06.269 work: transcribing
+22:19:06.269 · waiting 29.8 s after the model loaded before transcribing
+22:19:36.110 · transcribing 60 s of audio, 30 s after the model loaded, 87 s after the app opened
+22:19:41.212 --- app opened (browser)
+22:19:41.224 the last session was ended while on screen: a crash
+22:19:41.234 work: loading the speech model
+22:19:41.244 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:19:55.631 speech model ready in 14.2 s, from the copy on this device
+22:20:02.724 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:20:02.814 · book text ready: 92583 words, 75105 three-word keys, 56 ms
+22:20:03.014 audio: loadedmetadata at 15:32 (ready 1)
+22:20:03.411 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:20:39.786 --- app opened (browser)
+22:20:39.798 the last session was ended while on screen: a crash
+22:20:39.809 work: loading the speech model
+22:20:39.819 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:20:46.849 [bg] page hidden
+22:20:50.007 [bg] --- app opened (browser)
+22:20:50.007 [bg] the last session was ended in the background (by iOS, or swiped away)
+22:20:50.017 [bg] work: loading the speech model
+22:20:50.020 [bg] · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:20:50.111 page visible
+22:21:09.453 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:21:09.891 · book text ready: 92583 words, 75105 three-word keys, 77 ms
+22:21:11.421 --- app opened (browser)
+22:21:11.436 the last session was ended while on screen: a crash
+22:21:11.446 work: loading the speech model
+22:21:11.462 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:21:14.050 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:21:14.130 · book text ready: 92583 words, 75105 three-word keys, 48 ms
+22:21:14.773 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:21:14.891 audio: loadedmetadata at 15:32 (ready 1)
+22:21:26.494 speech model ready in 14.9 s, from the copy on this device
+22:21:26.495 work: cutting the audio clip
+22:21:26.538 work: decoding the audio clip
+22:21:26.644 work: transcribing
+22:21:26.645 · waiting 29.9 s after the model loaded before transcribing
+22:21:49.399 --- app opened (browser)
+22:21:49.412 the last session was ended while on screen: a crash
+22:21:49.423 work: loading the speech model
+22:21:49.434 · launch: 1 books, storage 350.0 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:21:55.914 [bg] page hidden
+22:22:27.336 page visible
+22:22:34.668 [bg] page hidden
+22:22:43.408 [bg] --- app opened (browser)
+22:22:43.409 [bg] the last session was ended in the background (by iOS, or swiped away)
+22:22:43.419 [bg] work: loading the speech model
+22:22:43.428 [bg] · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:22:43.582 page visible
+22:22:51.914 [bg] page hidden
+22:22:56.595 page visible
+22:23:11.785 --- app opened (browser)
+22:23:11.797 the last session was ended while on screen: a crash
+22:23:11.817 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:23:26.250 [bg] page hidden
+22:25:13.873 page visible
+22:25:22.615 [bg] page hidden
+22:25:59.869 page visible
+22:26:18.550 [bg] page hidden
+22:26:48.180 page visible
+22:26:49.755 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:26:49.832 · book text ready: 92583 words, 75105 three-word keys, 38 ms
+22:26:49.950 audio: loadedmetadata at 15:32 (ready 1)
+22:26:50.553 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:27:11.668 [bg] page hidden
+22:28:15.012 page visible
+22:28:15.823 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:28:16.408 [bg] page hidden
+22:37:16.492 page visible
+22:37:17.213 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:37:17.609 [bg] page hidden
+22:55:11.879 page visible
+22:55:12.042 updating to build 1796010826
+22:55:12.095 · shared bookmarks not refreshed: Load failed
+22:55:12.168 [bg] page hidden
+22:55:12.850 --- app opened (browser)
+22:55:12.850 the last session was ended in the background (by iOS, or swiped away)
+22:55:12.858 work: loading the speech model
+22:55:12.863 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:16.548 --- app opened (browser)
+22:55:16.549 the last session was ended while on screen: a crash
+22:55:16.607 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:23.576 reloading (Reload app)
+22:55:23.699 [bg] page hidden
+22:55:23.957 --- app opened (browser)
+22:55:23.957 the last session was ended in the background (by iOS, or swiped away)
+22:55:23.967 work: loading the speech model
+22:55:23.973 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:33.060 [bg] page hidden
+22:55:33.137 --- app opened (browser)
+22:55:33.137 the last session was ended in the background (by iOS, or swiped away)
+22:55:33.147 work: loading the speech model
+22:55:33.177 · launch: 1 books, storage 350.6 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:55:38.776 speech model ready in 5.4 s, from the copy on this device
+22:55:38.776 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+22:55:39.877 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:55:40.021 · book text ready: 92583 words, 75105 three-word keys, 62 ms
+22:55:40.442 audio: loadedmetadata at 15:32 (ready 1)
+22:55:40.667 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:55:43.812 work: cutting the audio clip
+22:55:43.820 work: decoding the audio clip
+22:55:43.907 work: transcribing
+22:55:43.908 · waiting 24.9 s after the model loaded before transcribing
+22:56:05.000 [bg] page hidden
+22:56:08.882 [bg] · transcribing 60 s of audio, 30 s after the model loaded, 36 s after the app opened
+22:56:32.775 page visible
+22:56:38.726 bookmark at 15:32
+22:56:43.811 transcribed 60 s of audio in 34.9 s
+22:56:43.816 · quote: done, confidence 0.99, 158 words heard
+22:56:43.817 work: cutting the audio clip
+22:56:43.820 work: decoding the audio clip
+22:56:43.877 work: transcribing
+22:56:43.878 · transcribing 60 s of audio, 65 s after the model loaded, 71 s after the app opened
+22:56:49.458 [bg] page hidden
+22:57:08.462 page visible
+22:57:09.127 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:57:12.346 transcribed 60 s of audio in 28.5 s
+22:57:12.351 · quote: done, confidence 0.99, 158 words heard
+22:57:14.683 [bg] · speech model let go while in the background
+22:57:14.683 [bg] page hidden
+22:57:18.654 page visible
+22:57:20.155 work: loading the speech model
+22:57:21.474 speech model ready in 1.0 s, from the copy on this device
+22:57:21.474 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+22:57:27.858 work: loading the speech model
+22:57:32.879 [bg] page hidden
+22:57:41.913 --- app opened (browser)
+22:57:41.929 the last session was ended in the background (by iOS, or swiped away)
+22:57:41.942 work: loading the speech model
+22:57:41.961 · launch: 1 books, storage 377.9 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:57:46.884 [bg] page hidden
+22:57:54.680 page visible
+22:58:02.431 speech model ready in 20.3 s, from the copy on this device
+22:58:02.431 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.asyncify.wasm, one thread, no shared memory (chosen in Settings: older)
+22:58:03.959 [bg] · speech model let go while in the background
+22:58:03.959 [bg] page hidden
+22:58:03.994 --- app opened (browser)
+22:58:03.994 the last session was ended in the background (by iOS, or swiped away)
+22:58:04.003 work: loading the speech model
+22:58:04.033 · launch: 1 books, storage 377.9 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:58:05.380 [bg] page hidden
+22:58:14.323 page visible
+22:58:15.894 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+22:58:15.988 · book text ready: 92583 words, 75105 three-word keys, 49 ms
+22:58:16.638 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+22:58:17.086 audio: loadedmetadata at 15:32 (ready 1)
+22:58:32.484 speech model ready in 27.5 s, from the copy on this device
+22:58:32.484 speech model: library 3.8.1, runtime 1.22.0-dev.20250409-89f8206ba4, no shared memory (chosen in Settings: older)
+22:58:35.599 bookmark at 45:10
+22:58:35.607 work: cutting the audio clip
+22:58:35.633 work: decoding the audio clip
+22:58:35.745 work: transcribing
+22:58:35.746 · waiting 26.7 s after the model loaded before transcribing
+22:58:42.097 --- app opened (browser)
+22:58:42.110 the last session was ended while on screen: a crash
+22:58:42.121 work: loading the speech model
+22:58:42.129 · launch: 1 books, storage 399.4 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+22:58:44.008 [bg] page hidden
+22:58:48.280 page visible
+22:58:50.322 speech model ready in 8.0 s, from the copy on this device
+22:58:50.322 speech model: library 3.8.1, runtime 1.22.0-dev.20250409-89f8206ba4, no shared memory (chosen in Settings: older)
+22:59:01.637 [bg] · speech model let go while in the background
+22:59:01.637 [bg] page hidden
+23:04:39.315 --- app opened (browser)
+23:04:39.329 the last session was ended in the background (by iOS, or swiped away)
+23:04:39.341 work: loading the speech model
+23:04:39.351 · launch: 1 books, storage 399.4 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+23:04:46.802 speech model ready in 7.2 s, from the copy on this device
+23:04:46.802 speech model: library 3.8.1, runtime 1.22.0-dev.20250409-89f8206ba4, no shared memory (chosen in Settings: plain)
+23:04:51.731 [bg] · speech model let go while in the background
+23:04:51.732 [bg] page hidden
+23:04:53.821 page visible
+23:04:54.695 [bg] page hidden
+23:04:55.789 --- app opened (browser)
+23:04:55.789 the last session was ended in the background (by iOS, or swiped away)
+23:04:55.798 work: loading the speech model
+23:04:55.801 · launch: 1 books, storage 399.4 MB of 78643.2 MB (may be cleared), 8 cores, screen 1512×982 @2
+23:04:57.005 speech model ready in 1.1 s, from the copy on this device
+23:04:57.005 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+23:04:58.067 [bg] · speech model let go while in the background
+23:04:58.067 [bg] page hidden
+23:05:05.376 page visible
+23:05:06.404 · opening The Adult ADHD Tool Kit: audio 248.5 MB
+23:05:06.485 · book text ready: 92583 words, 75105 three-word keys, 46 ms
+23:05:06.641 audio: loadedmetadata at 45:10 (ready 1)
+23:05:06.877 work: loading the speech model
+23:05:07.302 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+23:05:08.267 speech model ready in 1.2 s, from the copy on this device
+23:05:08.267 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+23:05:08.341 bookmark at 45:10
+23:05:08.344 work: cutting the audio clip
+23:05:08.348 work: decoding the audio clip
+23:05:08.428 work: transcribing
+23:05:08.428 · waiting 29.8 s after the model loaded before transcribing
+23:05:23.522 [bg] page hidden
+23:05:38.367 [bg] · transcribing 60 s of audio, 30 s after the model loaded, 43 s after the app opened
+23:05:42.580 page visible
+23:05:49.273 [bg] page hidden
+23:06:05.714 [bg] transcribed 60 s of audio in 27.3 s
+23:06:05.744 [bg] · quote: done, confidence 0.75, 140 words heard
+23:06:09.817 [bg] · speech model let go while in the background
+23:06:47.412 page visible
+23:06:48.097 · shared bookmarks: 3 readers, 5 bookmarks (no change)
+23:06:48.913 work: loading the speech model
+23:06:49.836 speech model ready in 0.8 s, from the copy on this device
+23:06:49.836 speech model: library 4.3.2, runtime 1.31.0-dev.20260914-8d85527a0 ort-wasm-simd-threaded.wasm, no shared memory (chosen in Settings: plain)
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15
+</pasted_content id="0e3b">
+
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:07:18Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read the page's memory from the system log for the clean run
+
+`/usr/bin/log show --start "2026-11-29 22:59:00" --end "2026-11-29 23:08:00" --predicate 'process == "com.apple.WebKit.WebContent" AND (eventMessage CONTAINS "Current memory footprint" OR eventMessage CONTAINS "Killed")' 2>/dev/null | grep -vE "footprint: [0-9]{1,2} MB" | sed -E 's/^2026-11-29 //; s/-0500 0x[0-9a-f]+ +[A-Za-z]+ +0x[0-9a-f]+ +/ /; s/com.apple.WebKit.WebContent: \(JavaScriptCore\) \[[A-Za-z.:]+\] //' | cut -c1-150`
+
+```text
+Timestamp                       Thread     Type        Activity             PID    TTL  
+22:59:11.660083 30692  0    Current memory footprint: 3762 MB
+22:59:41.670391 30692  0    Current memory footprint: 4375 MB
+23:00:11.660823 30692  0    Current memory footprint: 4600 MB
+23:00:41.649632 30692  0    Current memory footprint: 5147 MB
+23:01:11.659785 30692  0    Current memory footprint: 5850 MB
+23:01:41.664815 30692  0    Current memory footprint: 6649 MB
+23:02:11.658775 30692  0    Current memory footprint: 7141 MB
+23:02:41.642128 30692  0    Current memory footprint: 7473 MB
+23:03:11.660452 30692  0    Current memory footprint: 7551 MB
+23:03:41.652360 30692  0    Current memory footprint: 8560 MB
+23:03:41.838622 30692  0    Unable to shrink memory footprint of process (8558 MB) below the kill thresold (8192 MB). Killed
+23:04:40.125456 94432  0    Current memory footprint: 500 MB
+23:05:10.125213 94432  0    Current memory footprint: 6942 MB
+23:05:21.816787 33007  0    Current memory footprint: 584 MB
+23:05:51.845834 33007  0    Current memory footprint: 672 MB
+23:06:21.935468 33007  0    Current memory footprint: 165 MB
+23:06:51.840035 33007  0    Current memory footprint: 545 MB
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:07:33Z)**_
+
+Smallest build is clean: on a fresh page process it used about 0.6 GB, against 8–23 GB before. And nothing is lost on the GPU front, because the app has never used it.
+
+**The clean run (23:05 bookmark)**
+
+| Moment | Page memory |
+|---|---|
+| model loaded, waiting | 584 MB |
+| mid-transcription | 672 MB |
+| after the model was let go | 165 MB |
+| model loaded again | 545 MB |
+
+- The quote was found in 27.3 s for 60 s of audio, with no kill.
+- Letting the model go now really gives the memory back. With the other builds it didn't: the page left on Older version at 22:59 kept growing while hidden, from 3.8 GB to 8.6 GB, and was killed at 23:03:41.
+- One loose end: a second page process read 6.9 GB at 23:05:10 and then disappears from the log. I take it to be the tab's previous process, which had started an Older version load at 23:04:39 just before your switch took effect, but I can't prove that from the log.
+
+**On GPU**
+
+- The app always asks for the CPU path (`device: 'wasm'`), on iPhone as well, so what worked well on iOS was this same CPU code. The large build only adds what GPU use would need; for CPU work it is the same engine, bigger.
+- Safari 18.3 on your Mac has no WebGPU turned on anyway, so there was nothing to accelerate with.
+- GPU could be tried later on Safari 26 and Chrome, but it needs the large build, which is the one that blows up here, so I'd treat it as a separate experiment.
+- The likelier speed win is threads: the log says "no shared memory", so the model runs on one core in every browser. Turning that on needs page headers that GitHub Pages doesn't send, and the usual workaround can break Google's sign-in window, so it needs care.
+
+**What I'd do next:** make the plain build what the app always loads, in every browser, and keep the selector only as a way back to the old behaviour for comparison. That may also be what's behind the iPhone crashes in the first seconds after a load, if those phones get the large build — the new log line will show which build they load. It should go to the dev copy first, with a check on your iPhone and a `tests/run.sh speech` run on a machine with Playwright before `main`.
+
+Want me to make that change and push it to `develop`?
+
+---
+
+_**User (2026-11-30 04:08:50Z)**_
+
+<ide_opened_file>The user opened the file /Users/jasper/Documents/Projects/bork-mark/js/settings-sheet.js in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+lets make the plain build the default, but lets investigate ways to then improve performance again.
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:09:27Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Open a fresh copy of develop and read the current worker and selector code
+
+`git fetch -q origin develop && W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b plain-runtime "$W" origin/develop && cd "$W" && git log --oneline -3 | cut -c1-90 && sed -n 1,50p js/speech-worker.js && grep -n "speechRuntime" -r js index.html tests | cut -c1-200 && grep -n "MiniLM, in" CLAUDE.md | cut -c1-80; ls js/audio; grep -n "chunk_length\|stride" -r js | head`
+
+```text
+5d25f6f Settings → Diagnostics has a Speech model choice (Automatic, Smallest build, One
+6b856be The Bookmarks order control is the app's own menu, the order in use ticked; in a s
+0e8846f The Sharing sheet has Send link (the system's share sheet) and Copy link side by s
+// Runs the app's two models off the main thread so the page stays responsive:
+// Whisper, which turns audio into words, and a small sentence model, which
+// turns a quote into a list of numbers standing for its meaning (an
+// "embedding"), for finding bookmarks related by meaning. They share one copy
+// of the model runtime, and take turns: each request finishes before the next.
+
+// The library is imported when the first request names the runtime to use
+// (Settings → Diagnostics), since Safari has ended the page for memory soon
+// after the default one loads:
+//   auto    what the library picks for this browser
+//   plain   the smallest build of the runtime, whatever the library would pick
+//   single  the runtime on one thread
+//   older   the library's previous major version, with its older runtime
+const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@', NOW = '4.3.2', OLDER = '3.8.1';
+const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@', ALT = 'https://unpkg.com/onnxruntime-web@';
+let library = null, pipeline = null, env = null, using = '';
+const file = (url) => String(url).split('/').pop();
+function load(rt) {
+  if (!library) {
+    library = import(LIBRARY + (rt === 'older' ? OLDER : NOW)).then((m) => {
+      ({ pipeline, env } = m);
+      const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
+      if (rt === 'plain' && version) {
+        const base = CDN + version + '/dist/';
+        wasm.wasmPaths = { mjs: base + 'ort-wasm-simd-threaded.mjs', wasm: base + 'ort-wasm-simd-threaded.wasm' };
+      }
+      if (rt === 'single') wasm.numThreads = 1;
+      const paths = wasm.wasmPaths;
+      using = 'library ' + (env.version || (rt === 'older' ? OLDER : NOW)) + ', runtime ' + (version || '?')
+        + (paths && typeof paths === 'object' && paths.wasm ? ' ' + file(paths.wasm) : '')
+        + (rt === 'single' ? ', one thread' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
+    });
+  }
+  return library;
+}
+
+let asr = null;
+let loadedKey = '';
+
+// The runtime normally comes from jsDelivr. `alt` switches to a second host,
+// for when the first can't be reached (a content blocker, a bad cached copy).
+function useAltRuntime() {
+  const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
+  if (!version) return;
+  const base = ALT + version + '/dist/';
+  const paths = wasm.wasmPaths;
+  wasm.wasmPaths = paths && typeof paths === 'object'
+    ? { mjs: base + file(paths.mjs), wasm: base + file(paths.wasm) } : base;
+  env.useWasmCache = false;
+}
+js/settings-sheet.js:60:  $('speechRuntime').value = settings.speechRuntime;
+js/settings-sheet.js:85:  const was = JSON.stringify(settings.capture), runtime = settings.speechRuntime, heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVolume;
+js/settings-sheet.js:93:  settings.speechRuntime = $('speechRuntime').value || 'auto';
+js/settings-sheet.js:102:  if (settings.speechRuntime !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
+js/speech.js:46:    asrWorker.postMessage({ id, rt: settings.speechRuntime, ...message }, transfer);
+js/speech.js:111:      if (r.using) log('speech model: ' + r.using + (settings.speechRuntime === 'auto' ? '' : ' (chosen in Settings: ' + settings.speechRuntime + ')'));
+js/state.js:61:  speechRuntime: 'auto',         // which build of the speech model's runtime: auto | plain | single | older (speech-worker.js)
+index.html:1393:        <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
+index.html:1394:        <div class="select"><select id="speechRuntime"><option value="auto">Automatic</option><option value="plain">Smallest build</option><option value="single">One thread</option><op
+15:- Memory: iOS ends the app without warning when it uses too much memory, and 
+container.js
+listen.js
+js/speech-worker.js:124:      chunk_length_s: 30,
+js/speech-worker.js:125:      stride_length_s: 5,
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:09:49Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Make the plain build the default, reduce the selector to two choices, record the finding in CLAUDE.md, and lint
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='js/speech-worker.js'; s=open(p).read()
+a=s.index("// The library is imported when"); b=s.index("let asr = null;")
+new='''// The model runtime comes in several builds, and the library picks a large one
+// (27 MB, able to use the GPU) where it thinks the browser can take it. The app
+// only ever runs the models on the processor, and in Safari 18 on a Mac that
+// large build cost 8 to 23 GB of memory soon after loading (Safari ends a page
+// at 8 GB), against 0.6 GB for the plain build. So the plain build is used
+// everywhere. The first request says which to use: Settings → Diagnostics can
+// ask for the library's own choice ('library'), for comparing.
+const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@', ALT = 'https://unpkg.com/onnxruntime-web@';
+const PLAIN = 'ort-wasm-simd-threaded';
+let library = null, pipeline = null, env = null, using = '';
+const file = (url) => String(url).split('/').pop();
+function load(rt) {
+  if (!library) {
+    library = import(LIBRARY).then((m) => {
+      ({ pipeline, env } = m);
+      const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
+      if (rt !== 'library' && version) {
+        const base = CDN + version + '/dist/';
+        wasm.wasmPaths = { mjs: base + PLAIN + '.mjs', wasm: base + PLAIN + '.wasm' };
+      }
+      const paths = wasm.wasmPaths;
+      using = 'library ' + (env.version || '?') + ', runtime ' + (version || '?')
+        + (paths && typeof paths === 'object' && paths.wasm ? ' ' + file(paths.wasm) : '')
+        + (rt === 'library' ? ' (the library’s choice, from Settings)' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
+    });
+  }
+  return library;
+}
+
+'''
+s=s[:a]+new+s[b:]; open(p,'w').write(s)
+
+p='js/speech.js'; s=open(p).read()
+old="      if (r.using) log('speech model: ' + r.using + (settings.speechRuntime === 'auto' ? '' : ' (chosen in Settings: ' + settings.speechRuntime + ')'));"
+assert old in s; s=s.replace(old,"      if (r.using) log('speech model: ' + r.using);"); open(p,'w').write(s)
+
+p='js/state.js'; s=open(p).read()
+old="  speechRuntime: 'auto',         // which build of the speech model's runtime: auto | plain | single | older (speech-worker.js)"
+assert old in s; s=s.replace(old,"  speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js"); open(p,'w').write(s)
+
+p='js/settings-sheet.js'; s=open(p).read()
+old="  $('speechRuntime').value = settings.speechRuntime;"
+assert old in s; s=s.replace(old,"  $('speechRuntime').value = settings.speechRuntime === 'library' ? 'library' : 'auto';   // earlier choices (plain, single, older) are now auto")
+open(p,'w').write(s)
+
+p='index.html'; s=open(p).read()
+import re
+a=s.index('<div class="select"><select id="speechRuntime">'); b=s.index('</section>',a)
+new='''<div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+      </div>
+      <p class="muted">For testing: which build of the model that hears quotes is loaded. The library’s choice is larger and has made Safari reload the page for memory; the log records which one was used.</p>
+    '''
+s=s[:a]+new+s[b:]; open(p,'w').write(s)
+
+p='CLAUDE.md'; s=open(p).read()
+old="Why those seconds matter is not known."
+assert old in s
+s=s.replace(old,old+" A lead: the library's default build of the model runtime (`.asyncify`, 27 MB) took 8–23 GB within a minute of loading in Safari 18.3 on a Mac, even idle, and kept growing after the worker was ended (Safari ends a page at 8 GB; see WebKit bug 304810), while the plain build took 0.6 GB. `js/speech-worker.js` now always loads the plain build, and each load logs the build used (`speech model: …`); whether that also ends the iPhone crashes is not yet known. To see what Safari on a Mac did to a page: `log show --predicate 'process == \"com.apple.WebKit.WebContent\" AND eventMessage CONTAINS \"memory footprint\"'`.")
+open(p,'w').write(s)
+EOF
+sed -n 1388,1398p index.html | cut -c1-220; node --check js/speech-worker.js && npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; git diff --stat | tail -1
+```
+
+```text
+    <section>
+      <h3>Diagnostics</h3>
+      <p class="muted">A record of recent button presses and player events, kept on this device.</p>
+      <button id="logCopy">Copy log</button>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+      </div>
+      <p class="muted">For testing: which build of the model that hears quotes is loaded. The library’s choice is larger and has made Safari reload the page for memory; the log records which one was used.</p>
+    </section>
+
+ 6 files changed, 20 insertions(+), 20 deletions(-)
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>

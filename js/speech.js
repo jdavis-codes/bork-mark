@@ -108,7 +108,7 @@ async function loadModel() {
     try {
       const r = await asrRequest(null);
       log('speech model ready in ' + (r.loadMs / 1000).toFixed(1) + ' s' + (r.saved ? ', from the copy on this device' : ', downloaded') + (attempt ? ', on try ' + (attempt + 1) : '') + (altRuntime ? ', from the second host' : ''));
-      if (r.using) log('speech model: ' + r.using + (settings.speechRuntime === 'auto' ? '' : ' (chosen in Settings: ' + settings.speechRuntime + ')'));
+      if (r.using) log('speech model: ' + r.using);
       return;
     } catch (err) {
       log('speech model failed, try ' + (attempt + 1) + ': ' + err.message + ' | online ' + navigator.onLine
