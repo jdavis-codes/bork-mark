@@ -416,6 +416,10 @@
   #feedbackLink:active { color: var(--fg); }
   #feedbackDone { flex-basis: 100%; }
   #feedbackDone:empty { display: none; }
+  /* Sent: a tinted panel with a tick, and the link to the issue at its end. */
+  #feedbackDone.sent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 11px 12px; border-radius: 10px; background: var(--tint); color: var(--fg); font-size: 0.9rem; font-weight: 600; animation: fadein 0.25s; }
+  #feedbackDone.sent svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #feedbackDone.sent a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   #menu button .labelwhat { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
