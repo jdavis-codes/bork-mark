@@ -324,7 +324,7 @@ function drive() {
     await two.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     await two.page.evaluate(() => navigator.clipboard.writeText('supercalifragilisticexpialidocious'));
     await two.page.click('#addPaste'); await two.page.waitForTimeout(300);
-    check('with no link copied, it says to copy one', /Copy the link/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addDlg', (n) => n.open));
+    check('with no link copied, it says to copy one', /copy the one you were sent/.test(await two.page.textContent('#addStatus')) && await two.page.$eval('#addDlg', (n) => n.open));
     await two.page.evaluate((id) => navigator.clipboard.writeText('Here it is https://drive.google.com/drive/folders/' + id + '?usp=sharing'), folder.id);
     await two.page.click('#addPaste');
     await two.page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Fox Book');
