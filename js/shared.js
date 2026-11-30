@@ -646,7 +646,9 @@ const ago = (when) => {
 const chapterSays = (b, i) => (b.chapters.length > 1 ? (i + 1) + ' · ' : '') + ((b.chapters[i] && b.chapters[i].title) || b.title);
 function renderProgress(b, gone) {
   const on = !!b.drive && !gone && progressOn(b) && b.duration > 0;
-  $('shareMapOn').hidden = !b.drive || !b.drive.owner || gone;
+  // Its heading, for everyone who sees the map; the box beside it is the sharer's alone.
+  $('shareMapOn').hidden = !b.drive || gone || !(on || b.drive.owner);
+  $('shareMapCheck').hidden = !b.drive || !b.drive.owner;
   $('shareMapCheck').checked = progressOn(b);
   $('shareMap').hidden = !on;
   if (!on) return;
