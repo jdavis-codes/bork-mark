@@ -1,13 +1,16 @@
 // Feedback, in Settings: a message sent as an issue on GitHub, through the app's worker or by hand.
 
 import { log } from './log.js';
-import { $, toast } from './ui/dom.js';
+import { $, el, toast } from './ui/dom.js';
+import { showMenu } from './ui/menu.js';
 import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
-// The worker's address (worker/, and "The worker" in docs/development.md). It holds the GitHub token and
-// writes the issue, so no GitHub account is needed. Empty means there is no form, only the link
-// to GitHub. The copy run from the source files has a stand-in, which its tests answer.
-const WORKER = CHANNEL === 'local' ? 'https://worker.test' : 'https://bork-mark.jdavis-codes.workers.dev';
+// The worker's address (worker/, and "The worker" in docs/development.md). It holds the GitHub
+// token and writes the issue, so no GitHub account is needed. The development copy sends to the
+// worker built from develop, and the copy run from the source files to a stand-in its tests
+// answer. Empty would leave only the link to GitHub.
+const WORKER = CHANNEL === 'local' ? 'https://worker.test'
+  : 'https://' + (CHANNEL === 'dev' ? 'develop-' : '') + 'bork-mark.jdavis-codes.workers.dev';
 const MAX = 4000;   // the worker's limit too
 
 // What a report needs besides the message: which copy this is, and where it runs. The log is
@@ -17,6 +20,47 @@ const about = () => 'Bork Mark ' + (CHANNEL === 'local' ? 'local copy' : VERSION
   + ', ' + (home() ? 'Home Screen app' : 'in the browser');
 
 const text = $('feedbackText'), send = $('feedbackSend'), done = $('feedbackDone');
+
+// A label for the issue, chosen from those the worker offers (the repository's own, with GitHub's
+// colours). They are asked for at the first tap, so nothing is fetched until someone wants one.
+const labelBtn = $('feedbackLabel');
+let labels = null, label = null;   // [{ name, color, description }]; the one chosen
+function pill(l) {
+  const n = el('span', 'ghlabel', l.name);
+  const hex = /^[0-9a-f]{6}$/i.test(l.color) ? l.color : 'cccccc';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const bright = (r * 299 + g * 587 + b * 114) / 1000;
+  n.style.setProperty('--c', '#' + hex);
+  if (bright < 150) n.classList.add('deep'); else if (bright > 235) n.classList.add('pale');
+  return n;
+}
+function showLabel() { labelBtn.replaceChildren(label ? pill(label) : 'Label'); }
+labelBtn.addEventListener('click', async () => {
+  if (!labels) {
+    labelBtn.disabled = true;
+    try {
+      const res = await fetch(WORKER + '/labels');
+      const got = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(got.labels)) throw new Error(got.error || 'Could not read the labels');
+      labels = got.labels;
+    } catch (e) {
+      log('labels not read: ' + e.message);
+      toast(e instanceof TypeError ? 'Could not read the labels (offline?)' : e.message, 'warn');
+    }
+    labelBtn.disabled = false;
+    if (!labels) return;
+  }
+  const choose = (l) => () => { label = l; showLabel(); };
+  showMenu(labelBtn.getBoundingClientRect(), [
+    { label: 'No label', on: !label, run: choose(null) },
+    ...labels.map((l) => {
+      const row = el('span');
+      row.append(pill(l));
+      if (l.description) row.append(el('span', 'labelwhat', l.description));
+      return { label: row, on: !!label && label.name === l.name, run: choose(l) };
+    }),
+  ], { inside: $('settingsDlg') });
+});
 // The link opens a new issue on GitHub with the details already under the space for the message.
 function render() {
   $('feedbackLink').href = SOURCE + '/issues/new?body=' + encodeURIComponent('\n\n\n---\n' + about() + '\n' + navigator.userAgent);
@@ -40,11 +84,11 @@ send.addEventListener('click', async () => {
   send.disabled = true; done.textContent = 'Sending…';
   try {
     const res = await fetch(WORKER + '/feedback', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message, app: about(), agent: navigator.userAgent }) });
+      body: JSON.stringify({ message, label: label ? label.name : undefined, app: about(), agent: navigator.userAgent }) });
     const got = await res.json().catch(() => ({}));
     if (!res.ok || !got.ok) throw new Error(got.error || 'Could not send');
     log('feedback sent' + (got.number ? ': issue ' + got.number : ''));
-    text.value = '';
+    text.value = ''; label = null; showLabel();
     done.replaceChildren('Sent, thank you. ');
     if (got.url) {
       const a = document.createElement('a');

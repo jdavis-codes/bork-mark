@@ -395,6 +395,17 @@
   .noteedit { display: grid; gap: 8px; }
   .noteedit textarea { resize: none; line-height: 1.45; }
   #feedbackText { resize: none; line-height: 1.45; display: block; }
+  /* A label as GitHub draws it: a pill in the label's own colour (--c), with dark or light words
+     by how bright that is; in the dark, tinted instead of filled, as GitHub does there. */
+  .ghlabel { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: var(--c); color: #1c1b19; font-size: 0.78rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+  .ghlabel.deep { color: #fff; }
+  .ghlabel.pale { border-color: var(--line); }   /* nearly white: an edge, to be seen on the page */
+  @media (prefers-color-scheme: dark) {
+    .ghlabel, .ghlabel.deep { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 65%, #fff); }
+  }
+  #feedbackLabel { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; color: var(--muted); }
+  #feedbackLabel::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); color: var(--muted); }
+  #menu button .labelwhat { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
@@ -1441,7 +1452,7 @@
       <p id="feedbackNote" class="muted"></p>
       <div id="feedbackForm" class="field" hidden>
         <textarea id="feedbackText" class="textfield" rows="4" aria-label="Your feedback" placeholder="What happened, or what would you like?"></textarea>
-        <div class="row"><button id="feedbackSend" class="primary" disabled>Send</button><span id="feedbackDone" class="muted" role="status"></span></div>
+        <div class="row"><button id="feedbackLabel" type="button" aria-haspopup="menu" aria-label="Label">Label</button><button id="feedbackSend" class="primary" disabled>Send</button><span id="feedbackDone" class="muted" role="status"></span></div>
       </div>
       <a id="feedbackLink" class="filebtn" target="_blank" rel="noopener">Send feedback</a>
     </section>
