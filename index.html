@@ -355,6 +355,7 @@
   .marknote[role="button"] { cursor: pointer; }
   .noteedit { display: grid; gap: 8px; }
   .noteedit textarea { resize: none; line-height: 1.45; }
+  #feedbackText { resize: none; line-height: 1.45; display: block; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
@@ -1263,7 +1264,11 @@
 
     <section>
       <h3>Feedback</h3>
-      <p class="muted">Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a GitHub account is needed. The app’s version and your browser are filled in.</p>
+      <p id="feedbackNote" class="muted"></p>
+      <div id="feedbackForm" class="field" hidden>
+        <textarea id="feedbackText" class="textfield" rows="4" aria-label="Your feedback" placeholder="What happened, or what would you like?"></textarea>
+        <div class="row"><button id="feedbackSend" class="primary" disabled>Send</button><span id="feedbackDone" class="muted" role="status"></span></div>
+      </div>
       <a id="feedbackLink" class="filebtn" target="_blank" rel="noopener">Send feedback</a>
     </section>
 
