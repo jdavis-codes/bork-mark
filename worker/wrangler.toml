@@ -10,7 +10,7 @@ preview_urls = true
 [vars]
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
 REPO = "jdavis-codes/bork-mark"
-ORIGINS = "https://jdavis-codes.github.io"
+ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
 # The repository's labels a message may be given, in the order the app lists them.
 LABELS = "bug,enhancement,question,accessibility"
 
@@ -46,7 +46,7 @@ persist = true
 # GITHUB_TOKEN is a secret of its own too (Settings, Runtime variables and secrets, Previews Base).
 [previews.vars]
 REPO = "jdavis-codes/bork-mark"
-ORIGINS = "https://jdavis-codes.github.io"
+ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
 LABELS = "bug,enhancement,question,accessibility"
 
 [[previews.ratelimits]]
