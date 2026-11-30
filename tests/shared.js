@@ -231,7 +231,7 @@ function drive() {
   });
   await one.page.click('#shareBtn'); await one.page.waitForTimeout(400);
   await one.page.screenshot({ path: OUT + '/shared-sheet.png' });
-  check('a book of one’s own offers to be shared', await one.page.evaluate(() => !document.getElementById('shareBtn').classList.contains('on') && !document.getElementById('shareGo').hidden && document.getElementById('shareLink').hidden));
+  check('a book of one’s own offers to be shared', await one.page.evaluate(() => !document.getElementById('shareBtn').classList.contains('on') && !document.getElementById('shareGo').hidden && document.getElementById('shareLinks').hidden));
   await one.page.click('#shareGo'); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
   const made = (await saved(one.page)).books[0].drive, there = d.inFolder(made.folder).map((f) => f.name);
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
@@ -303,12 +303,12 @@ function drive() {
     d.files.get(made.folder).trashed = true;
     await two.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
     await two.page.click('#marksClose'); await two.page.waitForTimeout(300); await two.page.click('#shareBtn'); await two.page.waitForTimeout(400);
-    const lost = await two.page.evaluate(() => ({ text: document.getElementById('shareText').textContent, link: document.getElementById('shareLink').hidden, sync: document.getElementById('shareSync').hidden, stop: !document.getElementById('shareStop').hidden }));
+    const lost = await two.page.evaluate(() => ({ text: document.getElementById('shareText').textContent, link: document.getElementById('shareLinks').hidden, sync: document.getElementById('shareSync').hidden, stop: !document.getElementById('shareStop').hidden }));
     check('a folder that has gone is said to be gone, with only leaving offered', /can’t be found/.test(lost.text) && lost.link && lost.sync && lost.stop && (await saved(two.page)).books[0].drive.gone === true, JSON.stringify(lost));
     await two.page.screenshot({ path: OUT + '/shared-gone.png' });
     d.files.get(made.folder).trashed = false;
     await two.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
-    check('when the folder comes back, so does the sharing', !(await saved(two.page)).books[0].drive.gone && !(await two.page.$eval('#shareLink', (n) => n.hidden)));
+    check('when the folder comes back, so does the sharing', !(await saved(two.page)).books[0].drive.gone && !(await two.page.$eval('#shareLinks', (n) => n.hidden || n.querySelector('#shareCopy').hidden)));
     await two.page.click('#shareClose'); await two.page.waitForTimeout(300);
     await two.page.click('#backBtn'); await two.page.waitForTimeout(600);
   } else {
