@@ -44,9 +44,10 @@ export function renderSettings() {
   $('capTime').hidden = settings.capture.mode !== 'time';
   $('capParas').hidden = settings.capture.mode !== 'paras';
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
+  $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
-  $('keepLoop').checked = settings.keepLoop;
+  $('keepLoop').value = settings.keepLoop === false ? 'off' : ['short', 'off'].includes(settings.keepLoop) ? settings.keepLoop : 'long';
   $('audioPlayback').checked = settings.audioPlayback && !!navigator.audioSession; $('audioPlayback').disabled = !navigator.audioSession;
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
@@ -81,10 +82,11 @@ function readSettings() {
   settings.next.action = $('nextAction').value; settings.prev.action = $('prevAction').value;
   settings.capture.mode = $('capMode').value;
   settings.lockSeek = $('lockSeek').value === 'skip';
+  settings.lockBar = $('lockBar').value === 'chapter' ? 'chapter' : 'book';
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
-  settings.keepLoop = $('keepLoop').checked;
+  settings.keepLoop = $('keepLoop').value;
   if (!$('audioPlayback').disabled) settings.audioPlayback = $('audioPlayback').checked;
   settings.speechRuntime = $('speechRuntime').value || 'auto';
   settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
