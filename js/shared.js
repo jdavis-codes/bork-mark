@@ -19,6 +19,7 @@
 // names, and where in the text the audio has been heard to be (see infoOf).
 
 import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
+import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, readBookmarks, sameBook } from './exchange.js';
 import { detail, log, mb } from './log.js';
@@ -434,7 +435,7 @@ export function renderShare() {
   setAttr($('shareBtn'), 'aria-label', b.drive ? 'Sharing: this book is shared' : 'Share this book');
   const gone = !!b.drive && !!b.drive.gone;
   $('shareTitle').textContent = b.drive ? 'Shared book' : 'Share this book';
-  $('shareGo').hidden = !!b.drive; $('shareLink').hidden = !b.drive || gone;
+  $('shareGo').hidden = !!b.drive; $('shareLinks').hidden = !b.drive || gone; $('shareLink').hidden = !navigator.share;
   $('shareBeta').hidden = !drive.canWrite;
   $('shareFolder').hidden = !b.drive || gone;
   $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
@@ -470,6 +471,7 @@ function renderReaders(b, gone) {
   list.replaceChildren(face('You', mine), ...(others.length ? others.map((s) => face(s.who, s.marks.length)) : [face('Others show here', '', 'nobody')]));
   setAttr(list, 'aria-label', 'Readers: you, ' + mine + (mine === 1 ? ' bookmark' : ' bookmarks') + (others.length ? '; ' + others.map((s) => s.who + ', ' + s.marks.length).join('; ') : '; no one else yet'));
 }
+$('howBorky').append(newBorky());   // the link preview's Borky, as the app draws him
 $('shareBtn').addEventListener('click', () => { renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
 $('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
 // One step at a time, with the notice and the sheet both saying which.
@@ -532,11 +534,12 @@ export async function reconnect(look) {
   }
   return null;
 }
+// Send link opens the system's share sheet (where there is one); Copy link puts it on the clipboard.
 $('shareLink').addEventListener('click', async () => {
   if (!cur || !cur.book.drive) return;
-  const url = drive.linkTo(cur.book.drive.folder);
-  try {
-    if (navigator.share) await navigator.share({ title: cur.book.title, url });
-    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
-  } catch (e) { if (e.name !== 'AbortError') toast('Could not copy the link', 'warn'); }
+  try { await navigator.share({ title: cur.book.title, url: drive.linkTo(cur.book.drive.folder) }); } catch (e) { if (e.name !== 'AbortError') toast('Could not send the link', 'warn'); }
+});
+$('shareCopy').addEventListener('click', async () => {
+  if (!cur || !cur.book.drive) return;
+  try { await navigator.clipboard.writeText(drive.linkTo(cur.book.drive.folder)); toast('Link copied'); } catch (e) { toast('Could not copy the link', 'warn'); }
 });
