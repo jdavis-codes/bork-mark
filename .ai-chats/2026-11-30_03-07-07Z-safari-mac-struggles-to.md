@@ -3889,3 +3889,454 @@ sed -n 1388,1398p index.html | cut -c1-220; node --check js/speech-worker.js && 
 Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
 ```
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:09:59Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Normalise old stored choices, lint again, and bring the chat logs across
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='js/settings-sheet.js'; s=open(p).read()
+old="  $('speechRuntime').value = settings.speechRuntime === 'library' ? 'library' : 'auto';   // earlier choices (plain, single, older) are now auto"
+assert old in s; s=s.replace(old,"  $('speechRuntime').value = settings.speechRuntime;"); open(p,'w').write(s)
+p='js/state.js'; s=open(p).read()
+a=s.index("export const settings = state.settings = {"); b=s.index("};",a)+3
+s=s[:b]+"if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone\n"+s[b:]
+open(p,'w').write(s)
+EOF
+sed -n 63,72p js/state.js; npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5
+cp /Users/jasper/Documents/Projects/bork-mark/.ai-chats/*.md .ai-chats/ 2>/dev/null; git status --short | cut -c1-90
+```
+
+```text
+};
+export const settings = state.settings = {
+  ...DEFAULTS, ...(state.settings || {}),
+  next: { ...DEFAULTS.next, ...((state.settings || {}).next || {}) },
+  prev: { ...DEFAULTS.prev, ...((state.settings || {}).prev || {}) },
+  capture: { ...DEFAULTS.capture, ...((state.settings || {}).capture || {}) },
+};
+if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
+export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
+let saveTimer = null;
+ M .ai-chats/2026-11-30_00-29-29Z-i-think-the-dog.md
+ M .ai-chats/2026-11-30_03-07-07Z-safari-mac-struggles-to.md
+ M CLAUDE.md
+ M index.html
+ M js/speech-worker.js
+ M js/speech.js
+ M js/state.js
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:01Z)**_
+
+The plain build is now the default in a fresh copy of `develop` and lints clean; committing and pushing it, then on to the performance options.
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:07Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Commit the default change with the chat logs and push to develop
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git diff --numstat -- .ai-chats | cat && git add -A && git commit -q -m "The speech model's runtime is always the plain build: the library's own choice (27 MB, able to use the GPU) took 8 to 23 GB in Safari 18.3 on a Mac within a minute of loading and had the page ended, against 0.6 GB for the plain one. Settings → Diagnostics keeps the library's choice for comparing; the two choices that also failed are gone. CLAUDE.md records the finding and how to read a page's memory from the Mac's log
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -1
+```
+
+```text
+52	0	.ai-chats/2026-11-30_00-29-29Z-i-think-the-dog.md
+989	0	.ai-chats/2026-11-30_03-07-07Z-safari-mac-struggles-to.md
+   5d25f6f..dc531ec  HEAD -> develop
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:12Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read how audio is cut for listening and how Google sign-in opens, for the performance options
+
+`git worktree remove "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git branch -D plain-runtime | tail -1; cat js/audio/listen.js | head -90; grep -n "transcribed .* in\|runMs" tests/speech.js | head; grep -rn "accounts.google\|gsi\|initTokenClient\|window.open" js/drive.js | head -8; ls /Applications | grep -i -E "chrome|chromium" `
+
+```text
+Deleted branch plain-runtime (was dc531ec).
+// From a time in the audiobook to the words spoken there: decoding a clip, resampling it for
+// Whisper, and transcribing it.
+
+import { tokenize } from '../text/book.js';
+
+// Decodes compressed audio. The browser resamples it to `rate` as it decodes,
+// so asking for 16 kHz (what Whisper wants) never holds the clip at full
+// quality: a minute of stereo is about 8 MB instead of 21.
+export async function decode(arrayBuffer, rate = 44100) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = new Ctx(1, 1, rate);
+  return await new Promise((res, rej) => {
+    const p = ctx.decodeAudioData(arrayBuffer, res, rej);
+    if (p && p.catch) p.catch(rej);
+  });
+}
+
+// Mix to mono and average down to 16 kHz, which is what Whisper expects.
+// One pass per channel straight into the output, with no full-length mono
+// copy: this runs on the main thread while the book plays, so it is kept lean.
+export function to16kMono(ab) {
+  const n = ab.length, ch = ab.numberOfChannels, ratio = ab.sampleRate / 16000;
+  const out = new Float32Array(Math.floor(n / ratio));
+  for (let c = 0; c < ch; c++) {
+    const d = ab.getChannelData(c);
+    for (let i = 0; i < out.length; i++) {
+      const s = Math.floor(i * ratio), e = Math.max(s + 1, Math.min(n, Math.floor((i + 1) * ratio)));
+      let sum = 0;
+      for (let k = s; k < e; k++) sum += d[k];
+      out[i] += sum / ((e - s) * ch);
+    }
+  }
+  return out;
+}
+
+// ---------- one bookmark, end to end ----------
+// Cuts the audio around time T, transcribes it with the supplied function and
+// returns the spoken words plus the index of the word at T.
+export async function transcribeAround(source, T, before, after, transcribe, onStage = () => {}) {
+  onStage('cutting the audio clip');
+  const c = await source.clip(T - before, T + after);
+  onStage('decoding the audio clip');
+  const pcm = to16kMono(await decode(c.buffer, 16000));   // already 16 kHz: this only mixes to mono
+  onStage('transcribing');
+  const out = await transcribe(pcm);
+  const words = [], times = [];
+  for (const ch of out.chunks) {
+    const start = ch.timestamp && ch.timestamp[0] != null ? ch.timestamp[0] : 0;
+    for (const w of tokenize(ch.text).words) { words.push(w); times.push(start); }
+  }
+  let split = times.findIndex((t) => t >= T - c.startTime);
+  if (split < 0) split = words.length;
+  return { words, split, transcript: out.text.trim() };
+}
+js/drive.js:40:      s.src = 'https://accounts.google.com/gsi/client';
+js/drive.js:51:    const client = window.google.accounts.oauth2.initTokenClient({
+Google Chrome.app
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:18Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+See what test audio exists and how the speech test drives the model
+
+`ls -la tests/fixtures | head -30; sed -n 1,40p tests/speech.js | cut -c1-200`
+
+```text
+total 11280
+drwxr-xr-x  25 jasper  staff      800 Nov 29 02:24 .
+drwxr-xr-x  19 jasper  staff      608 Nov 29 21:54 ..
+-rw-r--r--   1 jasper  staff      277 Nov 27 01:12 book-meta.txt
+-rw-r--r--   1 jasper  staff    22015 Nov 29 02:24 book.epub
+-rw-r--r--   1 jasper  staff   766210 Nov 27 01:12 book.m4b
+-rw-r--r--   1 jasper  staff    13089 Nov 29 02:24 book.txt
+-rw-r--r--   1 jasper  staff    26921 Nov 27 01:12 browser-globals.json
+-rw-r--r--   1 jasper  staff      151 Nov 27 01:12 chapters-meta.txt
+-rw-r--r--   1 jasper  staff     4800 Nov 29 02:24 chapters.epub
+-rw-r--r--   1 jasper  staff   429533 Nov 27 01:12 chapters.m4b
+-rw-r--r--   1 jasper  staff     1675 Nov 29 02:24 extras.pdf
+-rw-r--r--   1 jasper  staff  1085612 Nov 29 02:24 long.m4b
+-rw-r--r--   1 jasper  staff     3819 Nov 29 02:24 long.txt
+-rw-r--r--   1 jasper  staff      167 Nov 27 01:22 opus-meta.txt
+-rw-r--r--   1 jasper  staff   113933 Nov 27 01:22 opus.m4b
+-rw-r--r--   1 jasper  staff   538014 Nov 27 01:12 osr.wav
+-rw-r--r--   1 jasper  staff   538014 Nov 29 02:23 osr10.wav
+-rw-r--r--   1 jasper  staff   524600 Nov 29 02:23 osr11.wav
+-rw-r--r--   1 jasper  staff   532338 Nov 29 02:24 osr12.wav
+-rw-r--r--   1 jasper  staff   520730 Nov 29 02:24 osr13.wav
+-rw-r--r--   1 jasper  staff     9141 Nov 27 01:12 pages.epub
+-rw-r--r--   1 jasper  staff    85848 Nov 27 01:12 plain.m4a
+-rw-r--r--   1 jasper  staff   419502 Nov 27 01:12 speech.m4b
+-rw-r--r--   1 jasper  staff     2548 Nov 29 02:24 speech.txt
+-rw-r--r--   1 jasper  staff    81239 Nov 27 01:12 tagged.mp3
+// The real speech model, end to end, about 2–3 minutes and needs the network
+// (the model downloads from the CDN and Hugging Face the first time):
+//   1. bookmarking a spoken book finds the right quote
+//   2. chapters are named from the EPUB by themselves, after a bookmark made
+//      straight away has its quote, and not again on reopening
+//   3. a naming run cut short carries on from the next chapter
+//   4. bookmarks related by meaning
+//   5. a long capture is quoted from its two ends
+const { BASE, open, addBook, saved, logLines, check, done } = require('./lib');
+
+const settled = (page) => page.waitForFunction(() => !JSON.parse(localStorage.getItem('borkmark.v1')).books[0].marks.some((m) => m.status === 'pending' || m.status === 'working'), null, { timeout: 120
+// Waits for the speech model. Leaving the page while it loads cuts the load short, which in
+// WebKit shows up as page errors or a navigation that never finishes.
+const modelReady = (page) => page.evaluate(() => import(new URL('js/speech.js', location.href).href).then((m) => m.warmModel()));
+const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStorage.getItem('borkmark.v1')).books[0].autoNaming === v, value, { timeout: 240000 });
+
+(async () => {
+  // 1. A bookmark at 0:25 of the spoken sentences.
+  let { browser, page } = await open({ model: true });
+  await addBook(page, 'speech.m4b', 'speech.txt');
+  await page.evaluate(() => { document.getElementById('audio').currentTime = 22; });
+  await page.click('#playBtn'); await page.waitForTimeout(3000);
+  await page.click('#markBtn');
+  await settled(page);
+  let m = (await saved(page)).books[0].marks[0];
+  check('quote found for a spoken bookmark', m.status === 'done' && /lemons makes fine punch/.test(m.before + m.after), m.status + ': ' + (m.after || '').slice(0, 40));
+  console.log('  info ' + (await logLines(page, /ready in|transcribed/)).map((l) => l.slice(13)).join(' | '));
+  // In the background the model is let go; the next quote loads it again.
+  await page.click('#playBtn');   // pause
+  const show = (state) => page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await show('hidden'); await page.waitForTimeout(300); await show('visible');   // back for under 1.5 s: the bookmark below loads it
+  check('model let go in the background', (await logLines(page, /speech model let go/)).length === 1);
+  // From a search result: bookmark it, then play from it.
+  await page.click('#searchBtn'); await page.keyboard.type('chopped corn'); await page.waitForTimeout(500);
+  await page.click('#searchResults .hit .acts button[aria-label="Bookmark this"]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('borkmark.v1')).books[0].marks.length === 2, null, { timeout: 120000 });
+  m = (await saved(page)).books[0].marks[0];
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:39Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Collect past transcription and model-load timings from the saved chat logs
+
+`grep -rhoE "transcribed [0-9]+ s of audio in [0-9.]+ s" .ai-chats tests/out 2>/dev/null | sort | uniq -c | sort -k3 -n | head -40; grep -rhoE "speech model ready in [0-9.]+ s[a-z ,]*" .ai-chats 2>/dev/null | sort | uniq -c | sort -rn | head -12; grep -rhoE "Mozilla/5.0 \(iPhone[^)]*\)[^\"\\\\]{0,80}" .ai-chats | sort | uniq -c | head -5`
+
+```text
+   1 transcribed 15 s of audio in 3.3 s
+   1 transcribed 60 s of audio in 27.3 s
+   2 transcribed 60 s of audio in 28.5 s
+   2 transcribed 60 s of audio in 34.9 s
+   7 speech model ready in 14.6 s, from the copy on this device
+   5 speech model ready in 14.5 s, from the copy on this device
+   4 speech model ready in 36.7 s, from the copy on this device
+   3 speech model ready in 18.3 s, from the copy on this device
+   3 speech model ready in 15.8 s, from the copy on this device
+   3 speech model ready in 14.9 s, from the copy on this device
+   3 speech model ready in 14.4 s, from the copy on this device
+   3 speech model ready in 14.2 s, from the copy on this device
+   3 speech model ready in 14.0 s, from the copy on this device
+   3 speech model ready in 13.4 s, from the copy on this device
+   3 speech model ready in 13.2 s, from the copy on this device
+   3 speech model ready in 13.0 s, from the copy on this device
+   1 Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.
+   2 Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Mobile/15E148 Safari/60
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:10:56Z)**_
+
+The plain build is now the default on `develop` (`dc531ec`, deploying). The selector keeps two choices, Smallest build and Library's choice, the second only for comparison; lint is clean, and it is still untested in a browser beyond your own runs.
+
+On performance, I have so far only read the code and your logs; nothing below is measured yet beyond the numbers quoted.
+
+**What the switch already bought**
+- The model loads from the device in about 1 s, where it took 13–15 s before.
+- Letting it go in the background now really frees the memory.
+
+**Options, in the order I'd take them**
+
+1. **Drop the 30 s wait after the model loads.** It is likely the biggest delay you feel: your 23:05 bookmark waited 29.8 s and then transcribed for 27 s. The wait exists because iPhone crashes came within seconds of a load. An iPhone log in the saved chats shows Safari 26.6, where the library picks the large build and where the WebKit bug is reported, so the plain build may have removed the cause. This needs a few days of iPhone use on the dev copy before I'd shorten it.
+
+2. **Hear a 60 s capture as two windows, not three.** The model works in 30 s windows with 5 s of overlap, so the default capture (45 s before, 15 s after) costs three passes. With the book's text, two side-by-side 30 s pieces are enough to place the quote, the way long captures are already placed from their ends. I'd expect roughly a third off; without the text it stays as it is.
+
+3. **Use several cores.** The log says "no shared memory", so the model runs on one core in every browser; four threads typically give 2–3×. The catch is that it needs page headers GitHub Pages can't send. The service-worker workaround cuts the page off from popup windows, which is how Google's sign-in for shared books opens, so that would need a different sign-in flow. This is the biggest gain and the biggest job.
+
+4. **Skip word-level timing where it isn't needed.** Per-word timestamps make the model do extra work, and they are only used to find where the bookmark falls in the quote. I don't know what share of the time this is.
+
+5. **A different model.** Moonshine tiny is built for short clips and is reported to be several times faster than Whisper tiny, but it has no word timings and the matching would need re-validating.
+
+6. **GPU.** I'd leave it: it needs the large build that caused all this, and Safari 18 has no WebGPU.
+
+**How to find out what's worth it:** the only speed figures I have are your three runs (60 s of audio in 27–35 s). I can't run a browser on this Mac, so I'd add a test page to the dev copy, next to the existing ones, that times these variants on a public-domain clip in whatever browser opens it. Running it on your Mac and iPhone would give real numbers for 2 and 4, and a baseline for 3 and 5.
+
+Shall I build that timing page next?
+
+---
+
+_**User (2026-11-30 04:15:43Z)**_
+
+it's honestly still pretty fast on iphone on build dev18. why do we need word level timings at all? don't we just need first word time? also let's drop the 30s wait now, i'll tell you if there are issues
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:15:51Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Find where word timings are used and every reference to the 30 s wait
+
+`grep -rn "split" js --include=*.js | grep -v "\.split(" | cut -c1-190 | head -40; grep -rn "SETTLE\|settling\|readyAt\|waiting .* after the model" js tests CLAUDE.md README.md | cut -c1-160`
+
+```text
+(eval):1: no matches found: --include=*.js
+js/trim.js:240:      if (settings.trimSnap && trim) { passage.classList.add('settling'); snapEdge(edge); paintTrim(); setTimeout(() => passage.classList.remove(
+js/chapter-names.js:51:// It also waits until the book has been open a little while (SETTLE), so it
+js/chapter-names.js:53:const SETTLE = 15000;
+js/chapter-names.js:59:  const wait = cur.openedAt + SETTLE - Date.now();
+js/speech.js:68:// transcription after a load waits until the model has been ready for SETTLE.
+js/speech.js:72:const SETTLE = CHANNEL === 'local' ? 3000 : 30000;
+js/speech.js:74:let readyAt = 0, settling = 0;
+js/speech.js:76:  settling++;
+js/speech.js:79:    const wait = readyAt + SETTLE - Date.now();
+js/speech.js:81:      detail('waiting ' + (wait / 1000).toFixed(1) + ' s after the model loaded before transcribing');
+js/speech.js:84:  } finally { settling--; }
+js/speech.js:86:  detail('transcribing ' + Math.round(pcm.length / 16000) + ' s of audio, ' + ago(readyAt) + ' after the model loaded, ' + ago(launchedAt) + ' a
+js/speech.js:146:    modelState = 'ready'; readyAt = Date.now();
+js/speech.js:166:// the time a bookmark is made (see SETTLE).
+js/speech.js:173:  if (document.visibilityState !== 'hidden' || !asrWorker || asrJobs.size || warming || settling) return;
+js/speech.js:194:  if (asrJobs.size || warming || settling) return false;
+tests/speech.js:43:  check('…and given time to settle before transcribing', (await logLines(page, /waiting .* s after the model loaded/)).length >= 1);
+tests/.browsers/webkit-2388/WebCore.framework/Versions/A/PrivateHeaders/InspectorResourceUtilities.h:164:    // own last-resort initiator before settling for a 
+CLAUDE.md:15:- Memory: iOS ends the app without warning when it uses too much memory, and the speech model is most of it (about 340 MB at rest, 600–770 MB whi
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:15:53Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+See how the bookmark's place among the heard words is used
+
+`grep -rn "split" js | grep -v "\.split(" | grep -v "^js/sources\|pdf" | cut -c1-200 | head -40; sed -n 36,48p tests/speech.js | cut -c1-220`
+
+```text
+js/trim.js:36:    m.loc = [loc.start, loc.split, loc.end];
+js/trim.js:55:  const q = quoteAt(text, { start: trim.m.loc[0], split: trim.m.loc[1], end: trim.m.loc[2] }, settings.capture);
+js/queue.js:36:    return findInBook(mine.text, r.words, r.split);
+js/queue.js:41:  const loc = tail && { start: head.start, split: mid.split, end: tail.end, confidence: Math.min(head.confidence, mid.confidence, tail.confidence) };
+js/queue.js:43:  if (!loc || loc.split < loc.start || loc.split > loc.end || rate < RATE[0] || rate > RATE[1]) {
+js/queue.js:75:          m.words = r.words; m.split = r.split; m.transcript = r.transcript;
+js/exchange.js:118:        if (loc) m.loc = [loc.start, loc.split, loc.end];
+js/quotes.js:13:  const loc = findInBook(text, m.words, m.split);
+js/quotes.js:20:  m.status = 'done'; m.loc = [loc.start, loc.split, loc.end]; m.confidence = loc.confidence;
+js/quotes.js:22:  delete m.words; delete m.split; delete m.transcript;
+js/quotes.js:29:    const q = quoteAt(text, { start: m.loc[0], split: m.loc[1], end: m.loc[2] }, settings.capture);
+js/book-files.js:60:        if (loc) m.loc = [loc.start, loc.split, loc.end];
+js/marks.js:79:// The text before the bookmark point, split where its last sentence begins.
+js/marks.js:80:function splitBefore(before) {
+js/marks.js:86:// The text after the point, split where that sentence ends.
+js/marks.js:87:function splitAfter(after) {
+js/marks.js:472:  const [lead, sentStart] = splitBefore(m.before), [sentEnd, rest] = splitAfter(m.after);
+js/figures.js:83:    const loc = findInBook(mine.text, r.words, r.split);
+js/figures.js:85:    const here = starts[Math.min(loc.split, starts.length - 1)];
+js/figures.js:241:    const loc = findInBook(mine.text, r.words, r.split);
+js/figures.js:243:      (b.anchors = b.anchors || []).push([Math.round(t), mine.text.starts[Math.min(loc.split, mine.text.starts.length - 1)]]);
+js/audio/listen.js:51:  let split = times.findIndex((t) => t >= T - c.startTime);
+js/audio/listen.js:52:  if (split < 0) split = words.length;
+js/audio/listen.js:53:  return { words, split, transcript: out.text.trim() };
+js/text/book.js:45:// `split` is the transcript word index at the bookmark moment.
+js/text/book.js:46:export function locate(book, tw, split) {
+js/text/book.js:73:  for (const pr of band) if (Math.abs(pr[0] - split) < Math.abs(anchor[0] - split)) anchor = pr;
+js/text/book.js:79:    split: Math.max(first[1], Math.min(last[1] + 3, clamp(anchor[1] + (split - anchor[0])))),
+js/text/book.js:82:    anchorGap: Math.abs(anchor[0] - split),
+js/text/book.js:88:export function findInBook(book, words, split) {
+js/text/book.js:89:  const loc = locate(book, words, split);
+js/text/book.js:91:  return { start: loc.start, split: loc.split, end: loc.end, confidence: loc.confidence };
+js/text/quote.js:11:  const mid = loc.split >= n ? text.length : starts[loc.split];
+js/text/quote.js:65:  if (capture && capture.mode === 'paras') return paragraphs(book, loc.split, capture.parasBefore, capture.parasAfter);
+js/text/search.js:11:// "wheal"; the words of a longer query may be split by any spacing or a line
+  // From a search result: bookmark it, then play from it.
+  await page.click('#searchBtn'); await page.keyboard.type('chopped corn'); await page.waitForTimeout(500);
+  await page.click('#searchResults .hit .acts button[aria-label="Bookmark this"]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('borkmark.v1')).books[0].marks.length === 2, null, { timeout: 120000 });
+  m = (await saved(page)).books[0].marks[0];
+  check('bookmark from search quotes that text', m.status === 'done' && /chopped corn/.test(m.after), (m.after || '').slice(0, 40));
+  check('…with the model loaded again from the device', (await logLines(page, /ready in .* from the copy on this device/)).length === 1, (await logLines(page, /ready in/)).map((l) => l.slice(13)).join(' | '));
+  check('…and given time to settle before transcribing', (await logLines(page, /waiting .* s after the model loaded/)).length >= 1);
+  check('…at the time it is read (about 0:22)', m.t > 16 && m.t < 30, m.t.toFixed(1));
+  await page.click('#searchResults .hit .acts button[aria-label="Play from here"]');
+  await page.waitForFunction(() => !document.getElementById('searchDlg').open, null, { timeout: 120000 });
+  const at = await page.$eval('#audio', (a) => ({ t: a.currentTime, paused: a.paused }));
+  check('play from search moves there and plays', !at.paused && at.t > 16 && at.t < 32, at.t.toFixed(1));
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:16:15Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Remove the 30 s wait before the first transcription, with its test check and notes, and lint
+
+```bash
+git fetch -q origin develop && W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b no-settle "$W" origin/develop && cd "$W" && python3 - <<'EOF'
+p='js/speech.js'; s=open(p).read()
+a=s.index("// Every crash on an iPhone so far (four)"); b=s.index("  const ago = (t) =>")
+new='''// Each transcription logs how long after the model's load and the launch it
+// began, so a crash log shows whether that matters. It once did: with the
+// library's large build of the runtime, every crash on an iPhone (four) came
+// in a transcription begun within 10 s of a load, and the first one after a
+// load was made to wait 30 s. That build is no longer used (speech-worker.js)
+// and the wait is gone; if such crashes return, it was `SETTLE` here.
+const launchedAt = Date.now();
+let readyAt = 0;
+export async function transcribe(pcm) {
+  if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
+'''
+s=s[:a]+new+s[b:]
+for old,newt in [(" || warming || settling) return;"," || warming) return;"),(" || warming || settling) return false;"," || warming) return false;")]:
+    assert old in s; s=s.replace(old,newt)
+old="""// the memory back. The model is read again from the copy on the device (a few
+// seconds) shortly after the app is back on screen, so that it has settled by
+// the time a bookmark is made (see SETTLE)."""
+assert old in s
+s=s.replace(old,"""// the memory back. The model is read again from the copy on the device (about
+// a second) shortly after the app is back on screen, so that it is there by
+// the time a bookmark is made.""")
+open(p,'w').write(s)
+
+p='tests/speech.js'; s=open(p).read()
+import re
+n=len(s); s=re.sub(r"  check\('…and given time to settle before transcribing'.*\n","",s); assert len(s)<n; open(p,'w').write(s)
+
+p='CLAUDE.md'; s=open(p).read()
+a=s.index("Every iPhone crash seen so far was a transcription"); b=s.index("A longer clip costs more")
+new="Every iPhone crash seen so far was a transcription started within 10 s of the model loading (none that started 26 s or more after), so for a while the first transcription after a load waited 30 s. That wait was removed on 2026-11-29, once the cause looked found: the library's default build of the model runtime (`.asyncify`, 27 MB) took 8–23 GB within a minute of loading in Safari 18.3 on a Mac, even idle, and kept growing after the worker was ended (Safari ends a page at 8 GB; see WebKit bug 304810), while the plain build took 0.6 GB. `js/speech-worker.js` now always loads the plain build, and each load logs the build used (`speech model: …`). If crashes soon after a load come back on an iPhone, the wait is the first thing to restore (see the note above `transcribe` in `js/speech.js`). To see what Safari on a Mac did to a page: `log show --predicate 'process == \"com.apple.WebKit.WebContent\" AND eventMessage CONTAINS \"memory footprint\"'`. "
+s=s[:a]+new+s[b:]; open(p,'w').write(s)
+EOF
+sed -n 60,82p js/speech.js; grep -n "settling\|SETTLE" js/speech.js; node --check js/speech.js && npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; grep -c "not yet known\|Why those seconds" CLAUDE.md
+```
+
+```text
+  return texts.map((_, i) => r.vectors.subarray(i * r.size, (i + 1) * r.size));
+}
+// Each transcription logs how long after the model's load and the launch it
+// began, so a crash log shows whether that matters. It once did: with the
+// library's large build of the runtime, every crash on an iPhone (four) came
+// in a transcription begun within 10 s of a load, and the first one after a
+// load was made to wait 30 s. That build is no longer used (speech-worker.js)
+// and the wait is gone; if such crashes return, it was `SETTLE` here.
+const launchedAt = Date.now();
+let readyAt = 0;
+export async function transcribe(pcm) {
+  if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
+  const ago = (t) => Math.round((Date.now() - t) / 1000) + ' s';
+  detail('transcribing ' + Math.round(pcm.length / 16000) + ' s of audio, ' + ago(readyAt) + ' after the model loaded, ' + ago(launchedAt) + ' after the app opened');
+  const secs = Math.round(pcm.length / 16000);   // read now: sending the audio to the worker empties it here
+  const r = await asrRequest(pcm);
+  log('transcribed ' + secs + ' s of audio in ' + (r.runMs / 1000).toFixed(1) + ' s');
+  return r;
+}
+
+// The model's runtime is a large download from a CDN, and on a phone that
+// sometimes fails part-way. A failed start can't be resumed, so each retry
+// begins again with a new worker and without any saved copy of the runtime,
+67:// and the wait is gone; if such crashes return, it was `SETTLE` here.
+/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt/js/speech.js
+  9:10  error  'CHANNEL' is defined but never used  no-unused-vars
+
+✖ 1 problem (1 error, 0 warnings)
+
+0
+```
+</details></tool-use>
