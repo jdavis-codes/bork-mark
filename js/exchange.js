@@ -1,4 +1,4 @@
-// Bookmarks out and in: a Markdown file that reads well on its own, and that Bork Mark on
+// Bookmarks out and in: a Markdown file that reads well on its own, and that BorkMark on
 // another device can take back in, for the same book.
 
 import { renderInfo } from './info.js';
@@ -31,7 +31,7 @@ export function bookmarksMarkdown(b, by, plain) {
   if (b.publisher) out.push('publisher: ' + yaml(b.publisher));
   if (b.year) out.push('year: ' + yaml(b.year));
   if (by) out.push('by: ' + yaml(by));
-  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('Bork Mark ' + VERSION), '---', '');
+  out.push('duration: ' + Math.round(b.duration), 'bookmarks: ' + marks.length, 'exported: ' + day(Date.now()), 'app: ' + yaml('BorkMark ' + VERSION), '---', '');
   if (plain) out.length = 0;
   const today = new Date().toLocaleDateString([], { dateStyle: 'long' });
   out.push('# ' + b.title, '', (plain ? [b.author, by && by + '’s bookmarks', marks.length + (marks.length === 1 ? ' bookmark' : ' bookmarks'), 'updated ' + today]
@@ -53,7 +53,7 @@ export function bookmarksMarkdown(b, by, plain) {
     if (m.note) out.push(plain && by ? '**' + by + ':** ' + m.note : m.note, '');
     if (!plain) out.push('<!-- bork ' + JSON.stringify(kept(m)).replace(/--/g, '-\\u002d') + ' -->', '');
   }
-  if (plain) out.push('---', '', '*Kept up to date by Bork Mark. Changes made here are written over.*', '');
+  if (plain) out.push('---', '', '*Kept up to date by BorkMark. Changes made here are written over.*', '');
   return out.join('\n');
 }
 const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !== '').map((k) => [k, m[k]]));
@@ -61,7 +61,7 @@ const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !
 // `who` is the reader as Google has them ({ name, email, photo }), for the others to tell readers apart by.
 // `more`: anything else to go with them (where the reader is in the book, in a shared one).
 export function bookmarksData(b, by, who, more) {
-  return JSON.stringify({ app: 'Bork Mark ' + VERSION, by: by || '', ...(who && who.name ? { name: who.name, email: who.email || '', photo: who.photo || '' } : {}), ...(more || {}), title: b.title, author: b.author, duration: Math.round(b.duration),
+  return JSON.stringify({ app: 'BorkMark ' + VERSION, by: by || '', ...(who && who.name ? { name: who.name, email: who.email || '', photo: who.photo || '' } : {}), ...(more || {}), title: b.title, author: b.author, duration: Math.round(b.duration),
     marks: [...b.marks].sort((x, y) => x.t - y.t).map(kept) });
 }
 

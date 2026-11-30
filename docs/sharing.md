@@ -13,7 +13,7 @@ Sharing is in beta. See [Current limits](#current-limits) before relying on it.
 
 ## Sharing a book of yours
 
-The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…**, then **Upload to Google Drive**, uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “Bork Mark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
+The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…**, then **Upload to Google Drive**, uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “BorkMark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
 
 You can also make the folder by hand: put in the audio, and the EPUB and PDFs if you have them, and share it with “Anyone with the link”.
 
@@ -26,7 +26,7 @@ Book Title/
   book.m4b, book-text.txt, pages.pdf, extras-….pdf, cover.jpg
   Notes/              each reader's bookmarks, to read (<name>.bork.md)
   Figures/            the book's pictures
-  Bork Mark data/     files only the app reads (bork.json, <name>.bork.json, …)
+  BorkMark data/     files only the app reads (bork.json, <name>.bork.json, …)
 ```
 
 - A folder from an earlier version, with everything at the top, is put in this order by the sharer's copy the next time it syncs.

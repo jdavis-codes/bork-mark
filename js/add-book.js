@@ -5,6 +5,7 @@ import { openAudio } from './audio/container.js';
 import { storeText } from './book-files.js';
 import { canRead, folderOf, linkTo } from './drive.js';
 import { storeExtras } from './extras.js';
+import { showHome } from './intro.js';
 import { freeHue } from './library.js';
 import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
@@ -99,6 +100,7 @@ async function openGot(folder) {
   // their own books. Safari can't tell whether the app is there, so anyone here in Safari is told,
   // with one tap to take the link along. (Tapping a link does not copy it, and a page may only
   // copy at a tap.) In the app, Add a book's chip takes it from there.
+  $('gotHomeHow').hidden = !onIOS || installed();
   $('gotHome').hidden = !onIOS || installed(); $('gotCopy').dataset.link = linkTo(folder); $('gotCopyText').textContent = 'Copy link';
   addSay('Looking at the shared folder…'); addBusy(false);
   if (!$('gotDlg').open) $('gotDlg').showModal();
@@ -115,6 +117,8 @@ async function openGot(folder) {
   } catch (err) { if (at === GOT) warn((err && err.message) || String(err)); }
 }
 $('gotClose').addEventListener('click', () => closeSheet($('gotDlg')));
+// For someone who has not put the app on their Home Screen: how to, and how to bring this book along.
+$('gotHomeHow').addEventListener('click', () => showHome($('gotCopy').dataset.link));
 $('gotCopy').addEventListener('click', async () => {
   let done = true;
   try { await navigator.clipboard.writeText($('gotCopy').dataset.link); } catch (e) { done = false; }
@@ -135,7 +139,7 @@ export async function openLink(guide) {
   if (!folder || !canRead) return false;
   history.replaceState(null, '', location.pathname + location.search);   // so reloading doesn't ask again
   const had = state.books.find((b) => b.drive && b.drive.folder === folder);
-  if (had) await openBook(had.id); else if (guide) guide(() => openGot(folder)); else openGot(folder);
+  if (had) await openBook(had.id); else if (guide) guide(() => openGot(folder), linkTo(folder)); else openGot(folder);
   return true;
 }
 $('addCancel').addEventListener('click', () => closeSheet($('addDlg')));
@@ -151,6 +155,9 @@ async function failed(id, err) {
   log('adding failed: ' + ((err && err.message) || err));
   await store('remove', id).catch(() => {});
   addBusy(false);
+  // No on-device file storage at all: an iPhone in Lockdown Mode switches it off for web pages
+  // (and the speech model's runtime with it), and so do some private windows.
+  if (!navigator.storage || !navigator.storage.getDirectory) { warn('This browser can’t keep books on the device here. On an iPhone in Lockdown Mode, turn Lockdown Mode off for this site (Settings → Privacy & Security → Lockdown Mode → Configure Web Browsing), then reload. A private window can cause this too.'); return; }
   warn('Could not add this book: ' + ((err && err.message) || err));
 }
 // Adds the book in a shared folder, from whichever sheet is open: `look` is the folder as already

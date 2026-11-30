@@ -22,10 +22,10 @@ const COVER = '#e6dfcc';   // the cover: a light cream, a little darker than the
 // subtext's lines; h1, p: font sizes in px, lift: the words' height above the page's foot, and folio: the page number's, for a
 // picture too short for the usual ones
 const CARDS = [
-  { file: 'og-book.png', title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
+  { file: 'og-book.png', title: 'BorkMark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
   { file: 'og-book-shared.png', title: 'Listen and take notes together on BorkMark', line: 'Someone shared an audiobook with you. Read each other’s <mark>bookmarks and notes</mark>, saved in Google Drive.' },
-  { file: '../docs/img/social.png', w: 1280, h: 640, balance: true, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
-  { file: '../docs/img/banner.png', w: 1280, h: 360, balance: true, h1: 66, p: 25, lift: 60, folio: 36, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
+  { file: '../docs/img/social.png', w: 1280, h: 640, balance: true, title: 'BorkMark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
+  { file: '../docs/img/banner.png', w: 1280, h: 360, balance: true, h1: 66, p: 25, lift: 60, folio: 36, title: 'BorkMark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
 ];
 
 const SLOPE = 0.5 * (283.932 - 281.53247) / (243.048 - 226.49595);   // half the lean of the page's bottom edge in js/borky.js

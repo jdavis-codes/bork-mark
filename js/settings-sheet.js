@@ -35,7 +35,7 @@ const soundChoice = (id) => (settings[id] === false ? 'none' : typeof settings[i
 function feedbackUrl() {
   const home = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const copy = CHANNEL === 'local' ? 'local copy' : VERSION + (COMMIT ? ' (' + COMMIT.slice(0, 7) + ')' : '');
-  const body = '\n\n\n---\nBork Mark ' + copy + ', ' + (home ? 'Home Screen app' : 'in the browser') + '\n' + navigator.userAgent;
+  const body = '\n\n\n---\nBorkMark ' + copy + ', ' + (home ? 'Home Screen app' : 'in the browser') + '\n' + navigator.userAgent;
   return SOURCE + '/issues/new?body=' + encodeURIComponent(body);
 }
 export function renderSettings() {

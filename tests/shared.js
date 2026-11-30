@@ -97,13 +97,20 @@ function drive() {
   await page.waitForSelector('dialog.welcome', { state: 'detached' }); await page.screenshot({ path: OUT + '/shared-guide.png' });
   await page.click('#introNext');
   check('the note is only on the first step', await page.$eval('#introShared', (n) => n.hidden));
-  // The step on adding a book gives way to a last one on what a book is made of.
-  const titles = [await page.textContent('#introTitle')];
-  while (await page.textContent('#introNext') === 'Next') { await page.click('#introNext'); titles.push(await page.textContent('#introTitle')); }
-  const kinds = await page.evaluate(() => ({ shown: !document.getElementById('introKinds').hidden, rows: [...document.querySelectorAll('#introKinds b')].map((n) => n.textContent).join(','), next: document.getElementById('introNext').textContent }));
-  check('the guide ends on what a book is made of, in place of the step on adding one', kinds.shown && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.next === 'See the book' && !titles.includes('Add a book') && titles[titles.length - 1] === 'What a book is made of',
-    JSON.stringify({ kinds, titles }));
-  await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' });
+  // The step on adding a book gives way to one on what a book is made of, just before the steps about the Home Screen.
+  const seen = [];
+  for (;;) {
+    const at = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, body: document.getElementById('introBody').textContent, kinds: !document.getElementById('introKinds').hidden, rows: [...document.querySelectorAll('#introKinds b')].map((n) => n.textContent).join(','), fits: document.getElementById('introDlg').scrollHeight <= document.getElementById('introDlg').clientHeight + 1 }));
+    seen.push(at);
+    if (at.kinds) { await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' }); }
+    if (await page.textContent('#introNext') !== 'Next') break;
+    await page.click('#introNext');
+  }
+  const titles = seen.map((x) => x.title), k = seen.findIndex((x) => x.kinds), kinds = seen[k] || {};
+  check('the guide says what a book is made of, in place of the step on adding one, and it fits without scrolling', !titles.includes('Add a book') && kinds.title === 'BorkMark merges multiple formats' && kinds.body === 'Just an audio file is required.' && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.fits, JSON.stringify({ titles, kinds }));
+  check('…just before the two steps about the app: what it is to have it as one, then how to add it',
+    /^It works best as an app/.test(titles[k + 1] || '') && k + 2 === titles.length - 1 && (ENGINE !== 'webkit' || titles[k + 2] === 'Add it to your Home Screen'), JSON.stringify(titles));
+  check('…its last button says so', await page.textContent('#introNext') === 'See the book');
   await page.click('#introNext');
   await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
   const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));
@@ -112,6 +119,19 @@ function drive() {
   const handoff = await page.evaluate(() => ({ shown: !document.getElementById('gotHome').hidden, link: document.getElementById('gotCopy').dataset.link }));
   check(ENGINE === 'webkit' ? 'on an iPhone in Safari the sheet says to take the link to the Home Screen app, with a button to copy it' : 'the note about the Home Screen app is only for an iPhone in Safari',
     handoff.shown === (ENGINE === 'webkit') && handoff.link === BASE + 'shared.html#drive=' + folder.id, JSON.stringify(handoff));
+  if (ENGINE === 'webkit') {
+    // Someone without the app on their Home Screen: the sheet leads to how to add it, and how to bring the book along.
+    await page.click('#gotHomeHow'); await page.waitForSelector('#introDlg[open]'); await page.waitForTimeout(400);
+    const take = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: !document.getElementById('introCopy').hidden, label: document.getElementById('introCopy').textContent, how: document.getElementById('introHow').hidden, next: document.getElementById('introNext').textContent, back: document.getElementById('introSkip').textContent, dots: document.querySelectorAll('#introDots span').length, top: document.getElementById('introDlg').scrollTop }));
+    await page.screenshot({ path: OUT + '/shared-take.png' });
+    check('the sheet of a shared book leads to two steps: first the link is copied', take.title === 'It works best as an app' && take.label === 'Copy your shared book link' && take.copy && take.how && take.next === 'Next' && take.back === 'Back' && take.dots === 2 && take.top === 0, JSON.stringify(take));
+    await page.click('#introNext'); await page.waitForTimeout(400);
+    const home = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: document.getElementById('introCopy').hidden, colors: !document.getElementById('introIcon').hidden, steps: [...document.querySelectorAll('#introHow > li')].filter((n) => !n.hidden).map((n) => n.innerText.replace(/\s+/g, ' ').trim().slice(0, 28)), next: document.getElementById('introNext').textContent, top: document.getElementById('introDlg').scrollTop }));
+    await page.screenshot({ path: OUT + '/shared-home.png' });
+    check('…then the Home Screen step as it always is, its icon and colours too, ending with where the link goes', home.title === 'Add it to your Home Screen' && home.copy && home.colors && home.steps.length === 3 && /^Open BorkMark from your Hom/.test(home.steps[2]) && home.next === 'Done' && home.top === 0, JSON.stringify(home));
+    await page.click('#introNext'); await page.waitForTimeout(500);
+    check('…and back to the book’s sheet, not to Add a book', await page.evaluate(() => document.getElementById('gotDlg').open && !document.getElementById('introDlg').open && !document.getElementById('addDlg').open));
+  }
   check('what the folder holds shows as chips; the link and the button say what they are', card.chips === 'Audiobook, Book text' && card.link === 'Google Drive folder' && card.go === 'Download to library', JSON.stringify(card));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
@@ -309,8 +329,8 @@ function drive() {
   await one.page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Start here.'; save(true); });
   await one.page.waitForFunction(() => document.getElementById('shareAccess').hidden, null, { timeout: 15000 }).catch(() => {});
   check('once Notes is “Anyone with the link: Editor”, the reminder goes', await one.page.$eval('#shareAccess', (n) => n.hidden) && (await saved(one.page)).books[0].drive.open === true);
-  const home = d.files.get(d.files.get(made.folder).parent), homes = [...d.files.values()].filter((f) => f.name === 'Bork Mark');
-  check('the book’s folder is named for the book, inside a private “Bork Mark” folder', !!home && home.name === 'Bork Mark' && home.parent === 'root' && !home.open && homes.length === 1 && d.files.get(made.folder).name === made.name, JSON.stringify({ home: home && home.name, open: home && home.open, book: d.files.get(made.folder).name }));
+  const home = d.files.get(d.files.get(made.folder).parent), homes = [...d.files.values()].filter((f) => f.name === 'BorkMark');
+  check('the book’s folder is named for the book, inside a private “BorkMark” folder', !!home && home.name === 'BorkMark' && home.parent === 'root' && !home.open && homes.length === 1 && d.files.get(made.folder).name === made.name, JSON.stringify({ home: home && home.name, open: home && home.open, book: d.files.get(made.folder).name }));
   // The map of where everyone is: the chapters as marks, the readers as dots. The sharer can turn it off.
   const bea = d.put('Bea-0001.bork.json', JSON.stringify({ by: 'Bea', name: 'Bea B', email: 'bea@example.com', at: 95, atWhen: Date.now() - 600000, marks: [{ t: 5, created: 5, status: 'transcribed', transcript: 'heard' }] }), notesDir.id, 'application/json');
   await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared, renderShare } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); renderShare(); document.getElementById('shareMap').scrollIntoView({ block: 'center' }); });
@@ -332,10 +352,10 @@ function drive() {
   d.files.delete(bea.id);
   await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
   // Another device, which remembers nothing: the folder is found by its name and used again.
-  const again = await one.page.evaluate(async () => { const { settings } = await import('./js/state.js'), drive = await import('./js/drive.js'); const had = settings.driveHome; return { had, found: await drive.findFolder('Bork Mark'), there: await drive.exists(had), gone: await drive.exists('nosuchfolder1234567890') }; });
-  check('the “Bork Mark” folder is found again by name, and a deleted one is known to be gone', again.found === home.id && again.had === home.id && again.there && !again.gone, JSON.stringify(again));
+  const again = await one.page.evaluate(async () => { const { settings } = await import('./js/state.js'), drive = await import('./js/drive.js'); const had = settings.driveHome; return { had, found: await drive.findFolder('BorkMark'), there: await drive.exists(had), gone: await drive.exists('nosuchfolder1234567890') }; });
+  check('the “BorkMark” folder is found again by name, and a deleted one is known to be gone', again.found === home.id && again.had === home.id && again.there && !again.gone, JSON.stringify(again));
   const tidyNow = (lay) => lay['book.m4b'] === made.name && lay['book-text.txt'] === made.name && lay['Jo.bork.md'] === 'Notes' && lay['figure-0'] === 'Figures'
-    && lay['Jo.bork.json'] === 'Bork Mark data' && lay['bork.json'] === 'Bork Mark data' && lay['book-text.json'] === 'Bork Mark data';
+    && lay['Jo.bork.json'] === 'BorkMark data' && lay['bork.json'] === 'BorkMark data' && lay['book-text.json'] === 'BorkMark data';
   check('the folder is laid out for people: the book at the top, then Notes, Figures and the app’s own files in folders', tidyNow(d.layout(made.folder)) && d.inFolder(made.folder).some((f) => /^figure-0\.(png|jpg|gif|svg|webp)$/.test(f.name)), JSON.stringify(d.layout(made.folder)));
   const audio = d.inFolder(made.folder).find((f) => f.name === 'book.m4b');
   check('the audio arrives whole', BYTES ? audio.body.equals(fs.readFileSync(FIX + '/book.m4b')) : audio.sent === fs.statSync(FIX + '/book.m4b').size, 'sent ' + audio.sent);
@@ -439,7 +459,7 @@ function drive() {
   check('the sharer is offered to stop sharing', await one.page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Stop sharing');
   await one.page.click('#shareStop'); await one.page.click('#shareStop'); await one.page.waitForFunction(() => !document.getElementById('shareGo').hidden);
   const stopped = (await saved(one.page)).books[0];
-  check('stopping moves the book’s folder to the bin, not the “Bork Mark” folder, and keeps the book and its bookmarks', d.files.get(made.folder).trashed === true && !home.trashed && !stopped.drive && stopped.marks.length === 1 && stopped.hasText,
+  check('stopping moves the book’s folder to the bin, not the “BorkMark” folder, and keeps the book and its bookmarks', d.files.get(made.folder).trashed === true && !home.trashed && !stopped.drive && stopped.marks.length === 1 && stopped.hasText,
     JSON.stringify({ folder: d.files.get(made.folder).trashed, home: home.trashed, drive: stopped.drive }));
   done(one.page); await one.browser.close();
 })();

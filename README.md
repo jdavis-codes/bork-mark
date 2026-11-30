@@ -1,12 +1,12 @@
-<img src="docs/img/banner.png" alt="Borky, Bork Mark’s dog, barking at an open book whose page reads: Bork Mark, a browser-based audiobook player that transcribes bookmarks into quotes, on the go" width="100%">
+<img src="docs/img/banner.png" alt="Borky, BorkMark’s dog, barking at an open book whose page reads: BorkMark, a browser-based audiobook player that transcribes bookmarks into quotes, on the go" width="100%">
 
-# Bork Mark
+# BorkMark
 
 **An audiobook player that turns bookmarks into quotes.**
 
-Press a button while you listen and Bork Mark saves the place. It then finds the words you just heard in the book's text, so each bookmark becomes a quote you can trim, cite and share. It runs entirely in the browser, and your books stay on your device.
+Press a button while you listen and BorkMark saves the place. It then finds the words you just heard in the book's text, so each bookmark becomes a quote you can trim, cite and share. It runs entirely in the browser, and your books stay on your device.
 
-**[Open Bork Mark](https://bork.fyi)** · built for Safari on iPhone, installed to the Home Screen
+**[Open BorkMark](https://bork.fyi)** · built for Safari on iPhone, installed to the Home Screen
 
 <table>
   <tr>

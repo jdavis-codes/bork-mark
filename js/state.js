@@ -40,7 +40,7 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
-  bgQuotes: false,               // find quotes while the phone is locked
+  bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
   // The sound for each event: chime | soft | bell | click | none.
@@ -69,6 +69,9 @@ export const settings = state.settings = {
   prev: { ...DEFAULTS.prev, ...((state.settings || {}).prev || {}) },
   capture: { ...DEFAULTS.capture, ...((state.settings || {}).capture || {}) },
 };
+// Finding quotes while locked began as off. It is now on for everyone, once: a copy that had it
+// off had never been asked, and may turn it off again in Settings.
+if (!settings.bgOn) { settings.bgOn = 1; settings.bgQuotes = true; }
 if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
 export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;

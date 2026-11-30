@@ -1,4 +1,4 @@
-// Bork Mark: starts the app. Each part lives in its own module under js/;
+// BorkMark: starts the app. Each part lives in its own module under js/;
 // importing them wires up their buttons. What runs at launch is below.
 
 import { openLink } from './js/add-book.js';
