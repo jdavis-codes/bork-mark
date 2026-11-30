@@ -3,6 +3,8 @@
 name = "bork-mark"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+# Only the one address: no separate address for each version.
+preview_urls = false
 
 [vars]
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
