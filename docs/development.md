@@ -24,7 +24,29 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `js/store-worker.js` | Saving files to the browser's private storage |
 | `sw.js` | Service worker, so the app opens without signal. Its list of app files needs updating when a module is added |
 | `shared.html` | The page a shared book's link points at: it carries the link preview and passes on to the app |
+| `worker/` | The Cloudflare Worker that passes feedback on to GitHub (see [The worker](#the-worker)); not part of the published site |
 | `buttons.html`, `tests.html`, `stream.html` | Test pages: media buttons; alignment and which audio formats the browser plays; playing straight from a Drive folder |
+
+## The worker
+
+The app has no server, with one exception: `worker/`, a small Cloudflare Worker. It exists to hold a secret that the app cannot, because everything in the app is public. So far it does one thing: **feedback**. Settings, Feedback sends a message to the worker, and the worker writes it as an issue on GitHub, so nobody needs a GitHub account to send one. Until the worker's address is set in the app, Settings only links to GitHub's own new-issue page.
+
+Setting it up, once:
+
+1. Make a GitHub token for the issues to be written with: Settings, Developer settings, Fine-grained tokens. Give it access to this repository only, with **Issues: Read and write** and nothing else. Issues are written in the name of whoever owns the token, so a separate account for the bot keeps them out of yours.
+2. With a free Cloudflare account, from `worker/`:
+   ```sh
+   npx wrangler login
+   npx wrangler secret put GITHUB_TOKEN   # paste the token
+   npx wrangler deploy                    # prints the worker's address
+   ```
+3. Put that address (no trailing slash) in `WORKER` at the top of `js/feedback.js`.
+
+`worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. `LABELS` there names the repository's labels a message may be given; the app lists them, drawn as GitHub draws them, under the Label button. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
+
+Without a terminal, Cloudflare can build it from the repository instead: Workers & Pages, Create, import the repository, with the root directory `worker` and the deploy command `npx wrangler deploy`; then add `GITHUB_TOKEN` as a secret under the worker's Settings, Runtime variables and secrets (not under Build, and as a Secret, not a variable: a variable's value is printed in build logs), and deploy. That is how the running worker is set up, so a push to the production branch chosen there (Settings, Build) publishes it.
+
+Every other branch is built as a preview, a second copy of the worker with an address named after the branch. The one for `develop` is `https://develop-bork-mark.jdavis-codes.workers.dev`, and the development copy of the app sends its feedback there. A preview takes nothing from the worker's own settings: its variables and rate limit are the `previews` part of `wrangler.toml`, and its `GITHUB_TOKEN` is a second secret, under Previews Base. The preview command (Settings, Build, Previews Base) is `npx wrangler preview --cwd worker`, because preview builds start at the top of the repository whatever their root directory says.
 
 ## Tests
 
