@@ -228,20 +228,18 @@ function drive() {
   await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'One more thought'; save(true); });
   await page.waitForTimeout(4500);
   await page.click('#shareBtn'); await page.waitForTimeout(400);
-  const shut = await page.evaluate(() => ({ text: document.getElementById('shareAccess').hidden ? '' : document.getElementById('shareAccessText').textContent, ask: !document.getElementById('shareAsk').hidden, retry: !document.getElementById('shareRetry').hidden, sync: document.getElementById('shareSync').dataset.state, pill: document.getElementById('marksSync').hidden, beta: document.getElementById('shareBeta').textContent }));
-  check('a folder that refuses a reader’s bookmarks: said in the Sharing sheet, and sending is no longer offered', /isn’t taking your bookmarks yet/.test(shut.text) && /edit access/.test(shut.text) && shut.ask && shut.retry && shut.sync === 'closed' && shut.pill && (await saved(page)).books[0].drive.closed === true
+  const shut = await page.evaluate(() => ({ text: document.getElementById('shareAccess').hidden ? '' : document.getElementById('shareAccessText').textContent, link: (document.querySelector('#shareAccessText a') || {}).href, retry: !document.getElementById('shareRetry').hidden && document.getElementById('shareRetry').textContent, sync: document.getElementById('shareSync').dataset.state, pill: document.getElementById('marksSync').hidden, beta: document.getElementById('shareBeta').textContent }));
+  check('a folder that refuses a reader’s bookmarks: said in the Sharing sheet, and sending is no longer offered', shut.text === 'Sharing permissions are disabled. Request edit permission from the user at the Google Drive link.' && shut.link === 'https://drive.google.com/drive/folders/' + folder.id && shut.retry === 'Check edit access' && shut.sync === 'closed' && shut.pill && (await saved(page)).books[0].drive.closed === true
     && d.inFolder(folder.id).filter((f) => /^Jo-/.test(f.name) && !f.trashed).length === 0, JSON.stringify(shut));
   check('the Sharing sheet says sign-in is for beta testers, and whom to write to', /beta testers/.test(shut.beta) && /james@jdavis\.dog/.test(shut.beta) && await page.$eval('#shareBeta a', (a) => a.href) === 'mailto:james@jdavis.dog');
   await page.screenshot({ path: OUT + '/shared-closed.png' });
-  const ask = await page.evaluate(async () => { const { accessRequest } = await import('./js/shared.js'), { cur } = await import('./js/player.js'); return accessRequest(cur.book); });
-  check('the request to send says what to do in Drive, who is asking, and where the folder is', /Anyone with the link” → Editor/.test(ask.text) && /jo@example\.com/.test(ask.text) && ask.text.includes('https://drive.google.com/drive/folders/' + folder.id) && /Fox Book|Epub Title/.test(ask.subject), JSON.stringify(ask));
   // Still refused: trying again says so and stays as it was. Once the sharer has given access, it goes through.
   await page.click('#shareRetry'); await page.waitForTimeout(2500);
-  check('trying again while still refused changes nothing', (await saved(page)).books[0].drive.closed === true && !(await page.$eval('#shareAccess', (n) => n.hidden)));
+  check('checking while still refused changes nothing', (await saved(page)).books[0].drive.closed === true && !(await page.$eval('#shareAccess', (n) => n.hidden)));
   d.refuses.delete(folder.id);
   await page.click('#shareRetry'); await page.waitForFunction(() => document.getElementById('shareAccess').hidden, null, { timeout: 15000 });
   const through = (await saved(page)).books[0].drive;
-  check('once edit access is given, trying again sends the bookmarks and the note goes', !through.closed && !!through.data && d.inFolder(folder.id).filter((f) => /^Jo-/.test(f.name) && !f.trashed).length === 2 && await page.$eval('#shareSync', (n) => n.dataset.state) === 'synced');
+  check('once edit access is given, checking sends the bookmarks and the note goes', !through.closed && !!through.data && d.inFolder(folder.id).filter((f) => /^Jo-/.test(f.name) && !f.trashed).length === 2 && await page.$eval('#shareSync', (n) => n.dataset.state) === 'synced');
   await page.click('#shareClose');
   done(page); await browser.close();
 
@@ -265,9 +263,9 @@ function drive() {
   await one.page.click('#shareGo'); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
   const made = (await saved(one.page)).books[0].drive, there = d.inFolder(made.folder).map((f) => f.name);
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
-  const note = await one.page.evaluate(() => ({ shown: !document.getElementById('shareAccess').hidden, text: document.getElementById('shareAccessText').textContent, link: document.getElementById('shareNotes').href, linkShown: !document.getElementById('shareNotes').hidden, ask: document.getElementById('shareAsk').hidden }));
+  const note = await one.page.evaluate(() => ({ shown: !document.getElementById('shareAccess').hidden, text: document.getElementById('shareAccessText').textContent, link: document.getElementById('shareNotes').href, linkShown: !document.getElementById('shareNotes').hidden, check: document.getElementById('shareRetry').hidden }));
   const notesDir = [...d.files.values()].find((f) => f.parent === made.folder && f.name === 'Notes');
-  check('the sharer is told how to let readers add bookmarks, with a link to the Notes folder', note.shown && /Readers can’t add their bookmarks yet/.test(note.text) && /Anyone with the link” → Editor/.test(note.text) && note.linkShown && note.link === 'https://drive.google.com/drive/folders/' + notesDir.id && note.ask, JSON.stringify(note));
+  check('the sharer is told how to let readers add bookmarks, with a link to the Notes folder', note.shown && /Readers can’t add their bookmarks yet/.test(note.text) && /Anyone with the link” → Editor/.test(note.text) && note.linkShown && note.link === 'https://drive.google.com/drive/folders/' + notesDir.id && note.check, JSON.stringify(note));
   await one.page.screenshot({ path: OUT + '/shared-access.png' });
   // Set in Drive: the reminder goes the next time the sharer's copy looks.
   notesDir.linkRole = 'writer';

@@ -28,7 +28,7 @@ import { cur } from './player.js';
 import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
-import { $, setAttr, setText, toast } from './ui/dom.js';
+import { $, el, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
@@ -270,7 +270,7 @@ export async function publishMarks(b) {
     save(true);
     log('the shared folder refused this reader’s bookmarks: ' + said(err));
     if (cur && cur.book === b) { renderShare(); renderSync(); }
-    throw new Error('This folder isn’t taking your bookmarks yet. Sharing (the people button) has a way to ask for edit access. Yours stay on this device.');
+    throw new Error('Sharing permissions are disabled: request edit permission from the user at the Google Drive link (in Sharing). Your bookmarks stay on this device.');
   }
   b.drive.sum = sum; b.drive.pushed = Date.now();
   save(true);
@@ -304,8 +304,8 @@ async function send(b) {
 // A reader's bookmarks go into the book's Notes folder, and Drive only lets them in when that
 // folder is shared as “Anyone with the link: Editor”. That is the sharer's to set, in Google
 // Drive. So the sharer's copy says how, and keeps saying so until it sees that it is done (it
-// looks whenever it is signed in); and a reader whose bookmarks were refused can ask the sharer
-// for it, and try again once it is given.
+// looks whenever it is signed in); and a reader whose bookmarks were refused is pointed at the
+// folder in Drive to ask for it there, with a button to check whether it has been given.
 const notesUrl = (b) => 'https://drive.google.com/drive/folders/' + ((b.drive.dirs && b.drive.dirs.notes) || b.drive.notes || b.drive.folder);
 const HOW_TO_OPEN = 'In Google Drive, open this book’s Notes folder, then Share → General access → “Anyone with the link” → Editor.';
 let looked = 0;   // when the sharer's copy last looked at how Notes is shared
@@ -317,35 +317,20 @@ async function checkAccess(b) {
     if (open !== !!b.drive.open) { b.drive.open = open; save(true); log(open ? 'readers can add their bookmarks to the shared folder' : 'readers can’t add bookmarks to the shared folder yet'); if (cur && cur.book === b) renderShare(); }
   } catch (err) { detail('could not see how the Notes folder is shared: ' + said(err)); }
 }
-// What a reader sends the sharer to ask for it: { to, subject, text }. `to` is the sharer's address, when the folder says who shared it.
-export function accessRequest(b) {
-  const me = settings.shareWho || {}, sharer = (b.drive && b.drive.sharer) || {};
-  return { to: sharer.email || '', subject: 'Edit access for “' + b.title + '” on Bork Mark',
-    text: (sharer.name ? 'Hi ' + sharer.name.split(/\s+/)[0] + ',\n\n' : '') + 'Could you let me add my bookmarks to “' + b.title + '” on Bork Mark?\n\n'
-      + 'In Google Drive, open the book’s Notes folder, then Share → General access → “Anyone with the link” → Editor'
-      + (me.email ? ' (or add me as an editor: ' + me.email + ')' : '') + '.\n\n' + notesUrl(b) + (me.name ? '\n\nThanks,\n' + me.name.split(/\s+/)[0] : '') };
-}
 function renderAccess(b, gone) {
   const d = b.drive, mine = !!d && !!d.owner && !gone && !d.open, refused = !!d && !d.owner && !gone && !!d.closed;
   $('shareAccess').hidden = !mine && !refused;
   if (!mine && !refused) return;
-  const who = d.sharer && d.sharer.name ? d.sharer.name.split(/\s+/)[0] : 'whoever shared it';
-  $('shareAccessText').textContent = mine ? 'Readers can’t add their bookmarks yet. ' + HOW_TO_OPEN
-    : 'This folder isn’t taking your bookmarks yet. Ask ' + who + ' for edit access to its Notes folder, then try again. Yours stay safe on this device meanwhile.';
+  if (mine) $('shareAccessText').textContent = 'Readers can’t add their bookmarks yet. ' + HOW_TO_OPEN;
+  else {
+    // One sentence, the folder's link in it: asking is done in Google Drive, by whatever means the reader has.
+    const link = el('a', '', 'Google Drive link');
+    link.href = notesUrl(b); link.target = '_blank'; link.rel = 'noopener';
+    $('shareAccessText').replaceChildren('Sharing permissions are disabled. Request edit permission from the user at the ', link, '.');
+  }
   $('shareNotes').hidden = !mine; $('shareNotes').href = notesUrl(b);
-  $('shareAsk').hidden = $('shareRetry').hidden = !refused;
-  $('shareAsk').disabled = $('shareRetry').disabled = !!working;
+  $('shareRetry').hidden = !refused; $('shareRetry').disabled = !!working;
 }
-$('shareAsk').addEventListener('click', async () => {
-  const b = cur && cur.book;
-  if (!b || !b.drive) return;
-  const ask = accessRequest(b);
-  try {
-    if (ask.to) location.href = 'mailto:' + encodeURIComponent(ask.to) + '?subject=' + encodeURIComponent(ask.subject) + '&body=' + encodeURIComponent(ask.text);
-    else if (navigator.share) await navigator.share({ title: ask.subject, text: ask.text });
-    else { await navigator.clipboard.writeText(ask.text); toast('Request copied: send it to whoever shared the book'); }
-  } catch (e) { if (e.name !== 'AbortError') toast('Could not write the request', 'warn'); }
-});
 $('shareRetry').addEventListener('click', () => {
   const b = cur && cur.book;
   if (!b || !b.drive) return;
@@ -403,7 +388,7 @@ $('shareSync').addEventListener('click', () => {
   const b = cur && cur.book, now = syncState(b);
   if (now === 'stale') return syncNow();
   if (now === 'synced' && b.drive.pushed) toast('Synced · last sent ' + new Date(b.drive.pushed).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
-  else if (now === 'closed') toast('This folder isn’t taking your bookmarks yet: ask for edit access below');
+  else if (now === 'closed') toast('Sharing permissions are disabled: request edit permission at the Google Drive link');
   else if (now) toast(SYNC_SAYS[now]);
 });
 
