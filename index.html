@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Bork Mark</title>
+<title>BorkMark</title>
 <!-- What Messages, Slack and the like show for a link to the app (the picture is drawn by icons/make-og.js). -->
 <meta name="description" content="An audiobook player that turns bookmarks into quotes.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Bork Mark">
-<meta property="og:title" content="Bork Mark">
+<meta property="og:site_name" content="BorkMark">
+<meta property="og:title" content="BorkMark">
 <meta property="og:description" content="An audiobook player that turns bookmarks into quotes.">
 <meta property="og:image" content="https://bork.fyi/icons/og-book.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Borky, Bork Mark’s dog, barking at an open book whose page reads: Bork Mark, a browser-based audiobook player that transcribes bookmarks into quotes, on the go">
+<meta property="og:image:alt" content="Borky, BorkMark’s dog, barking at an open book whose page reads: BorkMark, a browser-based audiobook player that transcribes bookmarks into quotes, on the go">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="borky.css">
@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bork Mark">
+<meta name="apple-mobile-web-app-title" content="BorkMark">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
@@ -1125,7 +1125,7 @@
 
 <main id="library">
   <div class="libhead">
-    <div class="row spread"><h1 aria-label="Bork Mark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
+    <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
     <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span></p>
     <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>
@@ -1249,8 +1249,8 @@
     <div><div id="gotTitle"></div><div id="gotAuthor" class="muted"></div><div id="gotHolds" class="muted small"></div></div>
   </div>
   <div class="chips"><span id="gotKinds"></span><a id="gotLink" class="chip" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l6.500 11-3 5.500h-13l-3-5.500zM15 3L8.500 14l-3 5.500M8.500 14h13M9 3l6.500 11"/></svg>Google Drive folder</a></div>
-  <div id="gotHome" class="muted small" hidden><span>Have Bork Mark on your Home Screen? Copy the link, open the app, then tap Add a book and <b>Add shared book from clipboard</b>.</span><button id="gotCopy" class="small primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="gotCopyText">Copy link</span></button></div>
-  <button id="gotHomeHow" class="plain" type="button" hidden>Don’t have it yet? Add Bork Mark to your Home Screen</button>
+  <div id="gotHome" class="muted small" hidden><span>Have BorkMark on your Home Screen? Copy the link, open the app, then tap Add a book and <b>Add shared book from clipboard</b>.</span><button id="gotCopy" class="small primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="gotCopyText">Copy link</span></button></div>
+  <button id="gotHomeHow" class="plain" type="button" hidden>Don’t have it yet? Add BorkMark to your Home Screen</button>
   <div id="gotProgress" class="bar" style="visibility:hidden"><div id="gotFill"></div></div>
   <p id="gotStatus" class="muted"></p>
   <button id="gotGo" class="primary" disabled>Download to library</button>
@@ -1479,7 +1479,7 @@
       <li><span>Tap <b>View More</b>, then:</span>
         <div class="sheetrow" aria-label="Add to Home Screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>Add to Home Screen</div></li>
       <!-- with a shared book's link in hand (renderIntro): where the copied link goes -->
-      <li class="forlink" hidden><span>Open <b>Bork Mark</b> from your Home Screen, tap <b>Add a book</b>, then <b>Add shared book from clipboard</b>.</span></li>
+      <li class="forlink" hidden><span>Open <b>BorkMark</b> from your Home Screen, tap <b>Add a book</b>, then <b>Add shared book from clipboard</b>.</span></li>
     </ol>
     <ul id="introKinds" hidden>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z"/></svg><span><b>Audiobook</b> M4B, M4A or MP3, free of copy protection. It plays, and bookmarks listen to it.</span></li>
@@ -1488,7 +1488,7 @@
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12H8zM16 4v4h4M8 8H4v12h12M11 16v-3M14 16v-5M17 16v-2"/></svg><span><b>Extras</b> The PDF that came with the audiobook. If added, its figures, tables and notes are a tap away.</span></li>
     </ul>
     <p id="introNote" class="muted" hidden>Look for Install or Add to Home Screen in your browser’s menu.</p>
-    <button id="introInstall" class="primary" hidden>Install Bork Mark</button>
+    <button id="introInstall" class="primary" hidden>Install BorkMark</button>
   </div>
   <div id="introDots" aria-hidden="true"></div>
   <div class="introrow"><button id="introSkip">Skip</button><button id="introNext" class="primary">Next</button></div>
@@ -1581,13 +1581,13 @@
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       <div><b>A folder in Google Drive</b><span>The sharer’s Drive holds the book, and one file of bookmarks per reader.</span>
         <div class="howshow drivelist" aria-hidden="true">
-          <div class="dpath">Bork Mark › <span id="howFolder">This book</span></div>
+          <div class="dpath">BorkMark › <span id="howFolder">This book</span></div>
           <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z"/></svg>Audiobook</div>
           <div><svg viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6"/></svg>Book text</div>
           <div><svg viewBox="0 0 24 24"><path d="M5 5h14v10h-8l-4 4v-4H5z"/></svg>Notes <span class="muted">· one per reader</span></div>
         </div></div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>
-      <div><b>The link is all they need</b><span>It opens the book in Bork Mark on their own phone. No Google account needed to listen.</span>
+      <div><b>The link is all they need</b><span>It opens the book in BorkMark on their own phone. No Google account needed to listen.</span>
         <div class="howshow linkcard" aria-hidden="true"><span id="howBorky" class="tile"></span><div><b>Listen and take notes together on BorkMark</b><span class="muted">Someone shared an audiobook with you.</span></div></div></div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.400"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
       <div><b>Bookmarks side by side</b><span>Each reader’s show in Bookmarks under their name and Google picture. Those, and the reader’s email address, are kept with their bookmarks in the folder, where anyone with the link can see them.</span>

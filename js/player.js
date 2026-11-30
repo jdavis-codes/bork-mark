@@ -327,7 +327,7 @@ export function setMediaSession() {
   const ms = navigator.mediaSession, b = cur.book;
   if (window.MediaMetadata) {
     ms.metadata = new MediaMetadata({
-      title: b.title, artist: b.author, album: 'Bork Mark',
+      title: b.title, artist: b.author, album: 'BorkMark',
       artwork: cur.coverUrl ? [{ src: cur.coverUrl, sizes: '512x512' }] : [],
     });
   }

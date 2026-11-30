@@ -4,7 +4,7 @@
 //
 // A folder made here is laid out for whoever opens it in Drive: the book itself at the top (the
 // audio, its text, the PDFs, the cover), each reader's bookmarks to read in Notes, the book's
-// pictures in Figures, and what only the app reads in “Bork Mark data” (see DIRS). Where a
+// pictures in Figures, and what only the app reads in “BorkMark data” (see DIRS). Where a
 // file sits makes no difference to reading it: the folder is listed one level down, and files
 // are told apart by name, so a folder made by hand, or laid out flat by an older version, works too.
 //
@@ -38,7 +38,8 @@ const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|a
 const MANIFEST = 'bork.json';
 const said = (err) => (err && err.message) || String(err);
 // ---------- how a folder made here is laid out ----------
-const DIRS = { notes: 'Notes', figures: 'Figures', data: 'Bork Mark data' };
+const DIRS = { notes: 'Notes', figures: 'Figures', data: 'BorkMark data' };
+const DIRS_WERE = { data: 'Bork Mark data' };   // as folders made before the name lost its space call it: still found
 // Which of those a file belongs in, by its name: '' for the top of the folder.
 const dirFor = (name) => (MARKS.test(name) ? 'notes' : /^figure-\d+/.test(name) ? 'figures' : DATA.test(name) || name === MANIFEST || name === 'book-text.json' ? 'data' : '');
 // The folder a file of that name goes in: one of the three, made the first time it is needed by
@@ -48,7 +49,7 @@ async function placeFor(b, name, listing) {
   if (!key) return b.drive.folder;
   if (!dirs[key]) {
     const f = listing || await drive.folder(b.drive.folder);
-    dirs[key] = f.dirs[DIRS[key]] || (b.drive.owner ? await drive.makeFolder(DIRS[key], b.drive.folder) : '');
+    dirs[key] = f.dirs[DIRS[key]] || f.dirs[DIRS_WERE[key]] || (b.drive.owner ? await drive.makeFolder(DIRS[key], b.drive.folder) : '');
   }
   return dirs[key] || b.drive.folder;
 }
@@ -533,7 +534,7 @@ $('shareSync').addEventListener('click', () => {
 // anchors, moments where audio time and a place in the text are known to meet, from listening
 // now and then while the book plays (figures.js). Both take a copy of the app a while to gather.
 function infoOf(b, files) {
-  return { app: 'Bork Mark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
+  return { app: 'BorkMark', ...Object.fromEntries(META.map((k) => [k, b[k] || ''])), duration: Math.round(b.duration), textName: b.textName || '',
     chapters: b.chapters.map((c) => ({ start: c.start, title: c.title, src: c.src })), named: b.autoNaming, anchors: b.anchors || [],
     sharer: settings.shareWho && settings.shareWho.name ? { name: settings.shareWho.name, email: settings.shareWho.email || '' } : undefined,
     progress: b.drive && b.drive.progress === false ? false : undefined, files };
@@ -579,14 +580,14 @@ async function publishInfo(b) {
 }
 
 // ---------- sharing a book of one's own ----------
-// Shared books are kept together in one "Bork Mark" folder at the top of the reader's Drive. It
+// Shared books are kept together in one "BorkMark" folder at the top of the reader's Drive. It
 // stays private: each book's own folder inside it is what a link opens. The one made before is
 // used again, on this device (its ID is remembered) or another (found by its name); if it has
 // been deleted, or renamed and this is another device, a new one is made.
-const HOME = 'Bork Mark';
+const HOME = 'BorkMark', HOME_WAS = 'Bork Mark';   // a folder made under the earlier name is still used
 async function homeFolder() {
   if (settings.driveHome && await drive.exists(settings.driveHome)) return settings.driveHome;
-  settings.driveHome = await drive.findFolder(HOME) || await drive.makeFolder(HOME);
+  settings.driveHome = await drive.findFolder(HOME) || await drive.findFolder(HOME_WAS) || await drive.makeFolder(HOME);
   save(true);
   return settings.driveHome;
 }
@@ -867,7 +868,7 @@ export async function reconnect(look) {
 // Send link opens the system's share sheet (where there is one); Copy link puts it on the clipboard.
 // The link's preview is the same for every book (it is read from shared.html by the app it is sent
 // in, which is told nothing of the folder), so the book is named in words sent with the link.
-const sendText = (b) => '“' + b.title + '”' + (b.author ? ' by ' + b.author : '') + ': listen and take notes with me on Bork Mark';
+const sendText = (b) => '“' + b.title + '”' + (b.author ? ' by ' + b.author : '') + ': listen and take notes with me on BorkMark';
 $('shareLink').addEventListener('click', async () => {
   if (!cur || !cur.book.drive) return;
   try { await navigator.share({ title: cur.book.title, text: sendText(cur.book), url: drive.linkTo(cur.book.drive.folder) }); } catch (e) { if (e.name !== 'AbortError') toast('Could not send the link', 'warn'); }

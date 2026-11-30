@@ -1,4 +1,4 @@
-// Draws the earlier pictures for when a link to Bork Mark is sent in Messages, Slack and the like
+// Draws the earlier pictures for when a link to BorkMark is sent in Messages, Slack and the like
 // (Open Graph images, 1200 × 630): og.png for the app itself and og-shared.png for a link to a
 // shared book (shared.html). They are kept, but the pages point at og-book.png and
 // og-book-shared.png, drawn by make-og-book.js. Run after changing the wording, Borky or the Sharing picture:
@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..');
 const BARK_AT = 650;
 // A line's \n is where it breaks.
 const CARDS = [
-  { file: 'og.png', art: 'borky', title: 'Bork Mark', line: 'A browser-based audiobook player\nthat transcribes bookmarks into\nquotes, on the go.' },
+  { file: 'og.png', art: 'borky', title: 'BorkMark', line: 'A browser-based audiobook player\nthat transcribes bookmarks into\nquotes, on the go.' },
   { file: 'og-shared.png', art: 'pair', title: 'Listen and take notes together on BorkMark', line: 'Someone shared an audiobook with you.\nRead each other’s bookmarks and notes,\nsaved in Google Drive.' },
 ];
 // The Sharing button's picture, as in index.html (#shareBtn)
