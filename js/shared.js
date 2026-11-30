@@ -21,12 +21,15 @@
 import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
 import { newBorky } from './borky.js';
 import * as drive from './drive.js';
-import { bookmarksData, bookmarksMarkdown, readBookmarks, sameBook } from './exchange.js';
+import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
 import { crumb, detail, log, mb } from './log.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
+import { runQueue } from './queue.js';
+import { rematch } from './quotes.js';
 import { META, onSave, save, settings, state } from './state.js';
 import { download, store, stored } from './storage.js';
+import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
 import { $, el, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
@@ -144,12 +147,12 @@ export async function fetchBook(look, bookId, say) {
 // A copy stays on the device so they are there offline.
 const AGAIN = 60000;   // not asked for more often than this
 function theirMarks(file, source) {
-  let meta = {}, marks = [];
-  if (DATA.test(file.name)) { try { const j = JSON.parse(source); meta = j || {}; marks = (Array.isArray(meta.marks) ? meta.marks : []).filter((k) => k && typeof k.t === 'number' && k.t >= 0); } catch (e) { /* unreadable: nothing from this reader */ } }
+  let meta = {}, marks = [], whole = true;   // whole: read as written (an unreadable file is not an empty one)
+  if (DATA.test(file.name)) { try { const j = JSON.parse(source); meta = j || {}; whole = Array.isArray(meta.marks); marks = (Array.isArray(meta.marks) ? meta.marks : []).filter((k) => k && typeof k.t === 'number' && k.t >= 0); } catch (e) { whole = false; /* unreadable: nothing from this reader */ } }
   else ({ meta, marks } = readBookmarks(source));
   const who = String(meta.by || file.name.replace(MARKS, '').replace(DATA, '').replace(/-[0-9a-f]{4}$/, '') || 'A reader').slice(0, 40);
   const person = { by: who, name: String(meta.name || who).slice(0, 80), email: String(meta.email || '').slice(0, 120), photo: /^https:\/\//.test(meta.photo || '') ? String(meta.photo).slice(0, 400) : '' };
-  return { person, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
+  return { person, raw: whole ? marks : null, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
     id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
     status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',
     before: k.before || '', after: k.after || '', transcript: k.transcript || '', page: k.page || '', section: k.section || '', note: k.note ? String(k.note) : '',
@@ -179,14 +182,18 @@ export async function refreshShared(mine) {
       b.drive.infoSeen = manifest.modified;
       if (applyInfo(b, info)) { detail('chapter names taken from the shared folder'); chaptersChanged(); } else save(true);
     }
-    for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine && x.id !== b.drive.data)) {
+    const own = [], me = myEmail();
+    for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine)) {
       const same = had.get(file.id);
       if (same && same.modified === file.modified) { now.push(same); continue; }
-      const { person, marks } = theirMarks(file, await (await drive.fetchFile(file)).text());
-      now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
+      if (file.id === b.drive.data && file.modified === b.drive.dataSeen) { own.push({ file }); continue; }   // one's own, as it was last read
+      const { person, marks, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
+      if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw });
+      else now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
     }
     relabel(now);
     if (cur !== mine) return;
+    takeOwn(mine, own, f.files);
     const changed = JSON.stringify(now) !== JSON.stringify(mine.shared || []);
     mine.shared = now;
     detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
@@ -213,6 +220,66 @@ function folderGone(b) {
   save(true);
   log('the shared folder can’t be found');
   renderShare(); renderSync();
+}
+
+// ---------- one account, several devices ----------
+// A reader file that carries one's own email address is one's own, whichever device wrote it:
+// every copy of the app signed in to that account reads and writes the same pair of files (the
+// one whose ID sorts first, so that all of them choose alike), and the others are put in the bin
+// the next time bookmarks are sent. Nothing checks the address beyond its being in the file.
+// The bookmarks are merged one by one. A bookmark is the same on every device by when it was
+// made (`created`); what can differ is its quote and its note (`sig`). `drive.known` holds each
+// one as this device last saw it in the file, which tells who changed what: in the file and
+// unknown here is new, and added; known but no longer in the file was deleted on another device,
+// and goes to Recently deleted here; known and no longer here was deleted here, and is not
+// brought back; changed only in the file is taken, changed here is kept (and sent).
+const myEmail = () => ((settings.shareWho && settings.shareWho.email) || '').toLowerCase();
+const keyOf = (m) => String(Number(m.created) || 0);
+const sig = (m) => (m.status === 'done' ? (m.before || '') + '¦' + (m.after || '') : '') + '|' + (m.note || '');
+const stemOf = (name) => name.replace(DATA, '').replace(MARKS, '');
+// own: [{ file, raw }] for each of one's files in the folder (raw: its bookmarks, or nothing when
+// it has not changed since it was read); all: the folder's files.
+function takeOwn(mine, own, all) {
+  const b = mine.book, d = b.drive;
+  if (!own.length) return;
+  const first = own.map((o) => o.file).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
+  if (first.id !== d.data) {
+    // Another device's file is the one to use: this device has seen none of it yet.
+    const md = all.find((x) => x.name === stemOf(first.name) + '.bork.md');
+    Object.assign(d, { data: first.id, mine: md ? md.id : '', stem: stemOf(first.name), known: {}, dataSeen: '', sum: '' });
+    log('bookmarks from another device signed in to the same account: using its file, ' + first.name);
+  }
+  d.spare = own.filter((o) => o.file.id !== d.data).flatMap((o) => [o.file.id, (all.find((x) => x.name === stemOf(o.file.name) + '.bork.md') || {}).id]).filter(Boolean);
+  const known = d.known || (d.known = {}), here = new Map(b.marks.map((m) => [keyOf(m), m]));
+  let added = 0, taken = 0, gone = 0;
+  const add = (k) => { const m = markFrom(k); b.marks.push(m); here.set(keyOf(m), m); added++; };
+  for (const o of own) {
+    if (!o.raw) continue;
+    const main = o.file.id === d.data, there = new Map(o.raw.filter((k) => k.t <= b.duration + 1).map((k) => [keyOf(k), k]));
+    for (const [key, k] of there) {
+      const m = here.get(key);
+      if (!m) { if (!(key in known)) add(k); if (main && !(key in known)) known[key] = sig(k); continue; }
+      if (!main) continue;
+      if (sig(m) !== sig(k) && sig(m) === known[key] && !(m.status === 'done' && k.status !== 'done')) {
+        b.marks[b.marks.indexOf(m)] = { ...markFrom(k), id: m.id }; taken++;
+      }
+      known[key] = sig(k);
+    }
+    if (!main) continue;
+    for (const key of Object.keys(known)) {
+      if (there.has(key)) continue;
+      const m = here.get(key);
+      if (m) { b.marks = b.marks.filter((x) => x !== m); trashMark(b, m); here.delete(key); gone++; }
+      delete known[key];
+    }
+    d.dataSeen = o.file.modified;
+  }
+  if (added || taken || gone) {
+    b.marks.sort((x, y) => y.created - x.created);
+    log('bookmarks from another device: ' + added + ' added, ' + taken + ' changed, ' + gone + ' deleted');
+    renderMarks(); rematch(); runQueue();
+  }
+  save(true);
 }
 
 // ---------- publishing one's own ----------
@@ -251,7 +318,22 @@ const fileSafe = (s) => s.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ /g, 
 // Writes this reader's bookmarks into the book's folder, as the app's file and the one for reading:
 // new ones the first time, the same ones after.
 export async function publishMarks(b) {
-  const by = await myName(), sum = marksSum(b);
+  const by = await myName();
+  // First, what another device signed in to this account has sent: read by a copy that is
+  // about to write, so that nothing of it is written over.
+  if (cur && cur.book === b && myEmail()) {
+    const mine = cur;
+    try {
+      const f = await drive.folder(b.drive.folder), own = [];
+      for (const file of readerFiles(f.files).filter((x) => DATA.test(x.name))) {
+        if (file.id === b.drive.data && file.modified === b.drive.dataSeen) { own.push({ file }); continue; }
+        const { person, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
+        if (file.id === b.drive.data || person.email.toLowerCase() === myEmail()) own.push({ file, raw });
+      }
+      if (cur === mine) takeOwn(mine, own, f.files);
+    } catch (err) { detail('own bookmarks not read before sending: ' + said(err)); }
+  }
+  const sum = marksSum(b);
   if (!b.drive.stem) b.drive.stem = fileSafe(by) + '-' + crypto.randomUUID().slice(0, 4);
   // A file that has since been deleted from the folder is made again.
   const put = (key, ext, text, type) => {
@@ -273,6 +355,10 @@ export async function publishMarks(b) {
     throw new Error('Sharing permissions are disabled: request edit permission from the user at the Google Drive link (in Sharing). Your bookmarks stay on this device.');
   }
   b.drive.sum = sum; b.drive.pushed = Date.now();
+  b.drive.known = Object.fromEntries(b.marks.map((m) => [keyOf(m), sig(m)]));
+  // The files this account's other devices wrote before: everything in them is in this one now.
+  for (const id of b.drive.spare || []) await drive.trash(id).catch(() => {});
+  delete b.drive.spare;
   save(true);
   log('published ' + b.marks.length + ' bookmarks to the shared folder');
   if (cur && cur.book === b) renderShare();

@@ -97,6 +97,22 @@ export function readBookmarks(source) {
   }
   return { meta, marks };
 }
+// A bookmark for the open book from one as it was written out (`kept`).
+export function markFrom(k) {
+  const m = { id: crypto.randomUUID(), t: k.t, created: Number(k.created) || Date.now() };
+  if (k.status === 'done' && (k.before || k.after)) {
+    Object.assign(m, { status: 'done', before: k.before || '', after: k.after || '', page: k.page || '', section: k.section || '' });
+    // Found again in this device's text, so it can be trimmed and counted on here.
+    if (cur.text) {
+      const before = tokenize(m.before).words, loc = findInBook(cur.text, before.concat(tokenize(m.after).words), before.length);
+      if (loc) m.loc = [loc.start, loc.split, loc.end];
+    }
+  } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
+  else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
+  else m.status = 'pending';
+  if (k.note) m.note = String(k.note);
+  return m;
+}
 // Adds a file's bookmarks to the open book, leaving out any it already has.
 function importBookmarks(source) {
   const b = cur.book, { meta, marks } = readBookmarks(source);
@@ -110,19 +126,7 @@ function importBookmarks(source) {
   let added = 0;
   for (const k of marks) {
     if (k.t > b.duration + 1 || b.marks.some((m) => Math.abs(m.t - k.t) < 1.5)) continue;
-    const m = { id: crypto.randomUUID(), t: k.t, created: Number(k.created) || Date.now() };
-    if (k.status === 'done' && (k.before || k.after)) {
-      Object.assign(m, { status: 'done', before: k.before || '', after: k.after || '', page: k.page || '', section: k.section || '' });
-      // Found again in this device's text, so it can be trimmed and counted on here.
-      if (cur.text) {
-        const before = tokenize(m.before).words, loc = findInBook(cur.text, before.concat(tokenize(m.after).words), before.length);
-        if (loc) m.loc = [loc.start, loc.split, loc.end];
-      }
-    } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
-    else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
-    else m.status = 'pending';
-    if (k.note) m.note = String(k.note);
-    b.marks.push(m);
+    b.marks.push(markFrom(k));
     added++;
   }
   b.marks.sort((x, y) => y.created - x.created);

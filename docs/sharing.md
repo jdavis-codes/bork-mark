@@ -80,6 +80,6 @@ The preview is the same for every book. It cannot name the book or the person, b
 ## Current limits
 
 - **Sign-in is limited to beta testers** while the app's Google consent screen is unpublished.
-- **One account on two devices is two readers.** Each copy of the app writes its own bookmark files, so bookmarks made on one device can be seen on the other but not changed there.
+- **One account on several devices** shares one set of bookmarks: a device takes in what the others sent once it has signed in (make a bookmark and tap **Not synced**, on a new device). This is new. Two devices sending at the same moment can undo each other's last change; a bookmark removed that way is in **Settings → Recently deleted**.
 - **A share that is cut short** leaves a part-filled folder in your Drive. Sharing again makes a new one; delete the old one in Google Drive.
 - **A copy of the app needs its own Google keys** for any of this to appear. See [Development](development.md#google-keys).
