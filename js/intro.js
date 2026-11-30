@@ -26,8 +26,9 @@ let introAt = 0;
 // Someone arriving by a link to a shared book sees the guide first, with a note on its first step
 // saying so; `after` then opens Add a book with that link, however the guide is closed.
 let after = null;
-// For them the step on adding a book gives way to one, at the start, on what a book is made of:
-// they have a book coming, and this is what its folder may hold and what they can add to their own.
+// For them the step on adding a book gives way to one on what a book is made of, just before
+// the steps about the Home Screen: they have a book coming, and this is what its folder may hold
+// and what they can add to their own.
 const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'Bork Mark merges multiple formats', kinds: true,
   body: 'Just an audio file is required.' };
 // A shared book's link, when there is one: on an iPhone the Home Screen step then says how to
@@ -36,12 +37,13 @@ const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2
 let link = '', only = false;
 // It takes two steps, in this order because the first has to happen before Safari is left: the
 // link is copied (TAKE), then the app is put on the Home Screen, whose own step ends with where
-// the link goes.
-const TAKE = { art: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.500 1.500M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.500-1.500', title: 'Take the book with you', take: true,
-  body: 'This link opened in Safari, but books are best kept in the Home Screen app, which has a library of its own. Copy the link now, then add the book there.' };
+// the link goes. TAKE is also where the Home Screen app is first spoken of, so it says what one
+// is. Its picture: an arrow into a phone with apps on it.
+const TAKE = { art: 'M2 12h6M5.500 9l3 3-3 3M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14.500 7.800h.010M17.500 7.800h.010M14.500 11h.010M17.500 11h.010', title: 'It works best as a Home Screen app', take: true,
+  body: 'Bork Mark is a website you can add to your Home Screen. There it opens like any other app, works offline and keeps your books. That app has a library of its own, apart from Safari’s, so copy this book’s link to add it there.' };
 const along = () => onIOS && !!link && !installed();
 const withTake = (list) => (along() ? list.flatMap((s) => (s.home ? [TAKE, s] : [s])) : list);
-const steps = () => withTake(only ? INTRO.filter((s) => s.home) : after ? [KINDS, ...INTRO.filter((s) => !s.adds)] : INTRO);
+const steps = () => withTake(only ? INTRO.filter((s) => s.home) : after ? INTRO.filter((s) => !s.adds).flatMap((s) => (s.home ? [KINDS, s] : [s])) : INTRO);
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
