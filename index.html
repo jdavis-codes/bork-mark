@@ -769,6 +769,12 @@
   /* the Sharing sheet: how it works as numbered steps, then how this book stands and what can be done */
   /* the Sharing sheet: who is reading and the link at the top, then how it works, each step shown with a piece of the app */
   .sharebox { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; }
+  .accessnote { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--warn); display: grid; gap: 8px; font-size: 0.88rem; }
+  .accessnote[hidden] { display: none; }
+  .accessnote p { margin: 0; }
+  .accessnote .row { gap: 8px; }
+  .accessnote a { color: var(--accent); font-weight: 600; }
+  .accessnote a[hidden], .accessnote button[hidden] { display: none; }
   .sharebox p { margin: 0; font-size: 0.9rem; }
   .sharebox p:empty { display: none; }
   .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
@@ -1497,6 +1503,15 @@
   <div class="sharebox">
     <ul id="shareWho" class="readers" aria-label="Readers" hidden></ul>
     <p id="shareText" class="muted"></p>
+    <!-- who may add bookmarks: the sharer is told how to let readers, a refused reader how to ask (renderAccess) -->
+    <div id="shareAccess" class="accessnote" hidden>
+      <p id="shareAccessText"></p>
+      <div class="row">
+        <a id="shareNotes" target="_blank" rel="noopener" hidden>Open Notes in Google Drive</a>
+        <button id="shareAsk" class="small primary" hidden>Request edit access</button>
+        <button id="shareRetry" class="small" hidden>Try again</button>
+      </div>
+    </div>
     <button id="shareGo" class="primary">Share this book…</button>
     <div id="shareLinks" class="linkpair">
       <button id="shareLink" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Send link</button>
@@ -1532,7 +1547,7 @@
           <svg class="then" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           <span class="syncpill"><svg viewBox="0 0 24 24"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></svg>Not synced</span>
         </div>
-        <span id="howOwnerOnly" class="hownote">For now, only the sharer’s bookmarks are sent. Other readers’ stay on their devices.</span></div></li>
+        <span id="howOwnerOnly" class="hownote">Yours are sent once the sharer gives edit access to the folder’s Notes. Until then they stay on this device.</span></div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
       <div><b>Anyone with the link can see it</b><span>The book and every reader’s bookmarks, so share only what you may share.</span></div></li>
   </ul>

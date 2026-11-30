@@ -153,6 +153,12 @@ export async function move(id, to, from) {
 export async function trash(id) {
   try { await send('PATCH', API + 'files/' + id + '?supportsAllDrives=true', ...json({ trashed: true })); } catch (err) { if (err.status !== 404) throw err; }
 }
+// What anyone with the link may do with a folder or file the app made: 'writer', 'reader', or '' when it isn't shared by link.
+export async function linkRole(id) {
+  const r = await (await send('GET', API + 'files/' + id + '/permissions?fields=permissions(type,role)&supportsAllDrives=true')).json();
+  const anyone = (r.permissions || []).filter((p) => p.type === 'anyone').map((p) => p.role);
+  return anyone.includes('writer') ? 'writer' : anyone.length ? 'reader' : '';
+}
 // Whether a folder or file the app made is still there, and not in the bin.
 export async function exists(id) {
   try { return !(await (await send('GET', API + 'files/' + id + '?fields=id,trashed')).json()).trashed; } catch (err) { if (err.status === 404) return false; throw err; }
