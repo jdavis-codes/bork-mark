@@ -1,6 +1,6 @@
 {
-  "name": "Bork Mark",
-  "short_name": "Bork Mark",
+  "name": "BorkMark",
+  "short_name": "BorkMark",
   "description": "Bookmark audiobooks hands-free",
   "start_url": ".",
   "display": "standalone",

@@ -26,6 +26,6 @@ if [ "$C" = dev ]; then
   for f in index.html shared.html; do
     if [ -f "$f" ]; then sed -i 's#https://bork.fyi/icons/og#https://bork.fyi/dev/icons/og#' "$f"; fi
   done
-  sed -i 's/"name": "Bork Mark"/"name": "Bork Mark (dev)"/; s/"short_name": "Bork Mark"/"short_name": "Bork dev"/' manifest.webmanifest
+  sed -i 's/"name": "BorkMark"/"name": "BorkMark (dev)"/; s/"short_name": "BorkMark"/"short_name": "Bork dev"/' manifest.webmanifest
 fi
 echo "build $B, version $V, channel $C, commit $H"
