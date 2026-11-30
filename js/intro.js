@@ -14,8 +14,10 @@ const INTRO = [
   { art: 'M7 4h10v16l-5-4-5 4z', title: 'Bookmarks you can read',
     body: 'BorkMark is an audiobook catalogue, player and bookmarking tool. When a bookmark is added, the app transcribes the audio locally and matches it with text sources to provide readable and citable quotations.' },
   { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
-    // {marks}: the Bookmarks tab's own picture, set in the line beside its name (renderIntro)
+    // {marks}, {search}: a tab's own picture, set in the line beside its name; *word*: stressed (renderIntro)
     body: 'The {marks} Bookmarks tab lets you view, comment on and edit quotes. In Settings you can choose how much text is captured automatically, by time or by paragraphs. Drag or tap to trim quickly, then copy or share: a custom citation comes with it.' },
+  { art: 'M10.500 16.500a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 15l5 5', title: 'Real text search',
+    body: 'The {search} Search tab lets you search the full text, then jump there in the audio or bookmark directly. Bookmarks are searchable with text *and* fuzzy, meaning-based matching.' },
   { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark with your phone stowed',
     body: 'By default, the skip-forward command your headphones send, often a double tap, makes a bookmark instead. Change what the forward and back commands do in Settings at any time, for fast, phone-free shortcuts.' },
   { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Local storage, first',
@@ -28,7 +30,7 @@ const INTRO = [
     other: 'BorkMark is designed as a full app: it works best if you install it. Then it loads offline and keeps your books. It can also be used in a browser tab, but its data may be deleted.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true, body: '', other: '' },
 ];
-const MARKS_ICON = 'M7 4h10v16l-5-4-5 4z';   // as on the Bookmarks tab
+const INLINE = { marks: 'M7 4h10v16l-5-4-5 4z', search: 'M10.500 16.500a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 15l5 5' };   // as on the tabs
 let introAt = 0;
 // Someone arriving by a link to a shared book sees the guide first, with a note on its first step
 // saying so; `after` then opens that book's sheet, however the guide is closed.
@@ -68,8 +70,7 @@ function renderIntro() {
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
   $('introBody').hidden = !!step.home && !done;   // the step before has said why
   const says = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : (step.home || step.app) && !onIOS ? step.other : step.body;
-  const [lead, rest] = says.split('{marks}');
-  $('introBody').replaceChildren(lead, ...(rest === undefined ? [] : [icon(MARKS_ICON, 'inline'), rest]));
+  $('introBody').replaceChildren(...says.split(/(\{\w+\}|\*[^*]+\*)/).map((part) => (/^\{\w+\}$/.test(part) && INLINE[part.slice(1, -1)] ? icon(INLINE[part.slice(1, -1)], 'inline') : /^\*.+\*$/.test(part) ? el('em', '', part.slice(1, -1)) : part)));
   for (const li of $('introHow').querySelectorAll('.forlink')) li.hidden = !along();
   $('introCopy').hidden = !step.app || !along();
   if (step.app) $('introCopy').textContent = 'Copy your shared book link';
