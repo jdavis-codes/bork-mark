@@ -259,14 +259,28 @@ $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('ma
 const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
 const readers = () => (cur.shared || []).filter((s) => s.marks.length);
 const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
+// A reader's picture: their Google one when their bookmarks came with it, else their initial in a circle.
+const CROSS = 'M6 6l12 12M18 6L6 18';
+function avatar(person, label) {
+  const blank = () => { const a = el('span', 'avatar'); a.dataset.initial = (label || '?').slice(0, 1).toUpperCase(); a.setAttribute('aria-hidden', 'true'); return a; };
+  if (!person || !person.photo) return blank();
+  const img = el('img', 'avatar');
+  img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = person.photo;
+  img.addEventListener('error', () => img.replaceWith(blank()));
+  return img;
+}
+// The reader a bookmark of someone else's came from (cur.shared's entry): its id begins with theirs.
+const personOf = (m) => (cur.shared || []).find((s) => m.id.startsWith(s.id + ':')) || {};
 function peopleRow() {
   const b = cur.book, others = readers();
   if (!b.drive || !others.length) return null;
   const row = el('div', 'menupeople');
   row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Whose bookmarks are shown');
-  for (const [key, name] of [['me', 'Mine'], ...others.map((x) => [x.id, x.who])]) {
+  for (const [key, name, person] of [['me', 'Mine', settings.shareWho || {}], ...others.map((x) => [x.id, x.who, x])]) {
+    // Its picture, the name, then a tick or a cross: the same width either way, so nothing shifts at a tap.
     const chip = el('button', '', name);
-    chip.type = 'button'; chip.prepend(icon(TICK));
+    chip.type = 'button'; chip.prepend(avatar(person, name)); chip.append(icon(TICK, 'yes'), icon(CROSS, 'no'));
+    if (person.email || person.name) chip.title = person.email || person.name;   // on hover; a tap shows or hides
     chip.setAttribute('aria-pressed', String(!hiddenWho(b).has(key)));
     chip.addEventListener('click', () => {
       const hide = hiddenWho(b);
@@ -397,7 +411,10 @@ function noteButton(m) {
 function theirCard(b, m, showChapter) {
   const card = el('div', 'mark theirs'), c = chapterAt(b, m.t), top = el('div', 'marktop'), where = el('span', 'where');
   card.dataset.id = m.id;
-  where.append(el('b', 'who', m.who), document.createTextNode(showChapter && c.count > 1 ? ' · ' + c.title : ''));
+  // Whose it is: their picture and name. Their email address shows on hover, and at a tap.
+  const person = personOf(m), who = el('b', 'who', m.who), hint = [person.name && person.name !== m.who ? person.name : '', person.email].filter(Boolean).join(' · ');
+  if (hint) { who.title = hint; who.setAttribute('role', 'button'); who.addEventListener('click', () => toast(hint)); }
+  where.append(avatar(person, m.who), who, document.createTextNode(showChapter && c.count > 1 ? ' · ' + c.title : ''));
   top.append(where, playPill(m));
   card.append(top);
   const said = m.status === 'done' ? (m.before + m.after).trim() : m.transcript;

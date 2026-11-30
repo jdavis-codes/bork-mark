@@ -148,11 +148,12 @@ function theirMarks(file, source) {
   if (DATA.test(file.name)) { try { const j = JSON.parse(source); meta = j || {}; marks = (Array.isArray(meta.marks) ? meta.marks : []).filter((k) => k && typeof k.t === 'number' && k.t >= 0); } catch (e) { /* unreadable: nothing from this reader */ } }
   else ({ meta, marks } = readBookmarks(source));
   const who = String(meta.by || file.name.replace(MARKS, '').replace(DATA, '').replace(/-[0-9a-f]{4}$/, '') || 'A reader').slice(0, 40);
-  return marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
+  const person = { by: who, name: String(meta.name || who).slice(0, 80), email: String(meta.email || '').slice(0, 120), photo: /^https:\/\//.test(meta.photo || '') ? String(meta.photo).slice(0, 400) : '' };
+  return { person, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
     id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
     status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',
     before: k.before || '', after: k.after || '', transcript: k.transcript || '', page: k.page || '', section: k.section || '', note: k.note ? String(k.note) : '',
-  }));
+  })) };
 }
 export async function loadShared(mine) {
   if (!mine.book.drive) return;
@@ -180,9 +181,10 @@ export async function refreshShared(mine) {
     for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine && x.id !== b.drive.data)) {
       const same = had.get(file.id);
       if (same && same.modified === file.modified) { now.push(same); continue; }
-      const marks = theirMarks(file, await (await drive.fetchFile(file)).text());
-      now.push({ id: file.id, modified: file.modified, who: marks.length ? marks[0].who : '', marks });
+      const { person, marks } = theirMarks(file, await (await drive.fetchFile(file)).text());
+      now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
     }
+    relabel(now);
     if (cur !== mine) return;
     const changed = JSON.stringify(now) !== JSON.stringify(mine.shared || []);
     mine.shared = now;
@@ -219,10 +221,30 @@ function marksSum(b) {
   for (const m of b.marks) for (const c of m.t + '|' + m.status + '|' + (m.before || '') + (m.after || '') + (m.transcript || '') + '|' + (m.note || '')) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
   return b.marks.length + ':' + h;
 }
-// The name the others see: the first name of the Google account, asked for once.
+// Who one is to the others: the Google account's name, email address and picture, asked for once
+// and sent with one's bookmarks. The first name is what shows; the rest tells readers apart (nameLabels).
 async function myName() {
-  if (!settings.shareName) { settings.shareName = ((await drive.me().catch(() => '')).split(/\s+/)[0] || 'A reader').slice(0, 40); save(true); }
-  return settings.shareName;
+  if (!settings.shareWho || !settings.shareWho.name) {
+    const u = await drive.me().catch(() => ({}));
+    if (u.name) { settings.shareWho = { name: u.name.slice(0, 80), email: u.email || '', photo: u.photo || '' }; settings.shareName = (u.name.split(/\s+/)[0] || 'A reader').slice(0, 40); save(true); }
+  }
+  return settings.shareName || 'A reader';
+}
+// What each reader is called, so that no two are called the same: the first name; with the last
+// name's initial where two share a first name (“James D.”); the whole last name where they share
+// that initial too. people: [{ key, name }]. Resolves to a Map of key to label.
+export function nameLabels(people) {
+  const parts = people.map((p) => { const w = String(p.name || '').trim().split(/\s+/).filter(Boolean); return { key: p.key, first: w[0] || 'A reader', last: w.length > 1 ? w[w.length - 1] : '' }; });
+  const tally = (of) => { const n = new Map(); for (const p of parts) n.set(of(p), (n.get(of(p)) || 0) + 1); return n; };
+  const first = (p) => p.first.toLowerCase(), initial = (p) => first(p) + ' ' + p.last.slice(0, 1).toLowerCase();
+  const firsts = tally(first), initials = tally(initial);
+  return new Map(parts.map((p) => [p.key, firsts.get(first(p)) < 2 || !p.last ? p.first : initials.get(initial(p)) < 2 ? p.first + ' ' + p.last.slice(0, 1).toUpperCase() + '.' : p.first + ' ' + p.last]));
+}
+// Gives each reader in the list, and each of their bookmarks, the label they go by here (one's own name counts among them).
+function relabel(list) {
+  const mine = settings.shareWho && settings.shareWho.name;
+  const labels = nameLabels([...(mine ? [{ key: 'me', name: mine }] : []), ...list.map((s) => ({ key: s.id, name: s.name || s.by || s.who }))]);
+  for (const s of list) { s.who = labels.get(s.id) || s.who; for (const m of s.marks) m.who = s.who; }
 }
 const fileSafe = (s) => s.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ /g, '-').slice(0, 40) || 'reader';
 // Writes this reader's bookmarks into the book's folder, as the app's file and the one for reading:
@@ -236,7 +258,7 @@ export async function publishMarks(b) {
     return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
   };
   try {
-    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by), 'application/json');
+    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by, settings.shareWho), 'application/json');
     b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');
   } catch (err) {
     // Google lets this app write only where it made the folder itself, so in a folder someone

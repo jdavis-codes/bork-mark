@@ -125,9 +125,10 @@ export function source(f) {
 }
 
 // ---------- writing ----------
+// The signed-in reader, as Google has them: { name, email, photo }.
 export async function me() {
-  const r = await (await send('GET', API + 'about?fields=user(displayName)')).json();
-  return (r.user && r.user.displayName) || '';
+  const u = (await (await send('GET', API + 'about?fields=user(displayName,emailAddress,photoLink)')).json()).user || {};
+  return { name: u.displayName || '', email: u.emailAddress || '', photo: u.photoLink || '' };
 }
 // A new folder, at the top of the reader's Drive or inside `parent`. `open` lets anyone with
 // the link read it; otherwise it is the reader's alone. Resolves to its ID.
