@@ -336,7 +336,7 @@ function transcribe(pcm, model, device) {
   }
   return new Promise((resolve, reject) => {
     pending = { id: ++runId, resolve, reject };
-    worker.postMessage({ id: pending.id, audio: pcm, model, device }, [pcm.buffer]);
+    worker.postMessage({ id: pending.id, audio: pcm, words: true, model, device }, [pcm.buffer]);   // this page reads each word’s time
   });
 }
 
