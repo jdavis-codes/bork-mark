@@ -87,5 +87,21 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
   }
   check('every sheet opens and closes', (await page.$$('dialog[open]')).length === 0);
+  // Feedback through the worker, which the test answers. (Not in features: its service worker
+  // keeps WebKit's requests out of the test's reach.)
+  let posted = null;
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+  const answer = (reply) => (r) => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : reply(r));
+  await page.route('https://worker.test/feedback', answer((r) => { posted = r.request().postDataJSON(); r.fulfill({ json: { ok: true, url: 'https://github.com/jdavis-codes/bork-mark/issues/7', number: 7 }, headers: cors }); }));
+  await page.click('#settingsBtn2'); await page.waitForTimeout(400);
+  check('feedback: the form is there and Send waits for words', await page.$eval('#feedbackForm', (n) => !n.hidden) && await page.$eval('#feedbackSend', (n) => n.disabled));
+  await page.fill('#feedbackText', 'The sleep timer skips a beat'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: the message and the copy it came from are sent', !!posted && posted.message === 'The sleep timer skips a beat' && /^Bork Mark local copy, /.test(posted.app) && !!posted.agent, JSON.stringify(posted));
+  check('feedback: thanked, with a link to the issue, and the field emptied', await page.textContent('#feedbackDone') === 'Sent, thank you. See it on GitHub' && await page.getAttribute('#feedbackDone a', 'href') === 'https://github.com/jdavis-codes/bork-mark/issues/7' && await page.inputValue('#feedbackText') === '');
+  await page.unroute('https://worker.test/feedback');
+  await page.route('https://worker.test/feedback', answer((r) => r.fulfill({ status: 429, json: { error: 'Too many at once. Try again in a minute.' }, headers: cors })));
+  await page.fill('#feedbackText', 'Again'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: a refusal is said, and the words are kept', await page.textContent('#toast') === 'Too many at once. Try again in a minute.' && await page.inputValue('#feedbackText') === 'Again' && !(await page.$eval('#feedbackSend', (n) => n.disabled)));
+  await page.click('#settingsClose'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();
