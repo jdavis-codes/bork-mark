@@ -2,6 +2,7 @@
 
 import { applyIcon, ICON_COLORS, iconColor, setIconColor } from './app-icon.js';
 import { welcome } from './logo.js';
+import { detail } from './log.js';
 import { save, state } from './state.js';
 import { $, el, icon, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
@@ -12,22 +13,23 @@ import { closeSheet } from './ui/sheets.js';
 // to add it (`home`).
 const INTRO = [
   { art: 'M7 4h10v16l-5-4-5 4z', title: 'Bookmarks you can read',
-    body: 'BorkMark is an audiobook catalogue, player and bookmarking tool. When a bookmark is added, the app transcribes the audio locally and matches it with text sources to provide readable and citable quotations.' },
+    body: 'BorkMark is an audio|book cata|logue, player and book|mark|ing tool. When a book|mark is added, the app tran|scribes the audio locally and matches it with text sources to pro|vide read|able and citable quo|ta|tions.' },
   { art: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12', title: 'Trim, cite and share',
-    // {marks}, {search}: a tab's own picture, set in the line beside its name; *word*: stressed (renderIntro)
-    body: 'The {marks} Bookmarks tab lets you view, comment on and edit quotes. In Settings you can choose how much text is captured automatically, by time or by paragraphs. Drag or tap to trim quickly, then copy or share: a custom citation comes with it.' },
+    // {marks}, {search}: a tab's own picture, set in the line beside its name; *word*: stressed; |: where a word may be
+    // broken at a line's end, with a hyphen (renderIntro). The text is set justified, like a book's, and breaks only there.
+    body: 'The {marks} Book|marks tab lets you view, com|ment on and edit quotes. In Set|tings you can choose how much text is cap|tured auto|mat|i|cally, by time or by para|graphs. Drag or tap to trim quickly, then copy or share: a cus|tom cita|tion comes with it.' },
   { art: 'M10.500 16.500a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 15l5 5', title: 'Real text search',
-    body: 'The {search} Search tab lets you search the full text, then jump there in the audio or bookmark directly. Bookmarks are searchable with text *and* fuzzy, meaning-based matching.' },
+    body: 'The {search} Search tab lets you search the full text, then jump there in the audio or book|mark di|rectly. Book|marks are search|able with text *and* fuzzy, meaning-based match|ing.' },
   { art: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z', title: 'Bookmark with your phone stowed',
-    body: 'By default, the skip-forward command your headphones send, often a double tap, makes a bookmark instead. Change what the forward and back commands do in Settings at any time, for fast, phone-free shortcuts.' },
+    body: 'By default, the skip-forward com|mand your head|phones send, often a dou|ble tap, makes a book|mark in|stead. Change what the for|ward and back com|mands do in Set|tings at any time, for fast, phone-free short|cuts.' },
   { art: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9.500 13.500v-2a2.500 2.500 0 0 1 5 0v2M8.500 13.500h7V17.500h-7z', title: 'Local storage, first',
-    body: 'Shared features are optional. By default all books and data are stored locally, in this browser’s own storage on your phone, like an app’s files. Even audio processing and transcription happen here, with a small model that is downloaded once.' },
+    body: 'Shared fea|tures are op|tional. By default all books and data are stored locally, in this browser’s own stor|age on your phone, like an app’s files. Even audio pro|cess|ing and tran|scrip|tion hap|pen here, with a small model that is down|loaded once.' },
   { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'BorkMark merges multiple formats', kinds: true,
     body: 'Just an audio file is required.' },
   // Its picture: an arrow into a phone with apps on it.
   { art: 'M2 12h6M5.500 9l3 3-3 3M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14.500 7.800h.010M17.500 7.800h.010M14.500 11h.010M17.500 11h.010', title: 'It works best as an app', app: true,
-    body: 'BorkMark is designed as a full app: it works best if you add the page to your Home Screen. There it loads offline and keeps your books. It can also be used in a browser, but its data may be deleted.',
-    other: 'BorkMark is designed as a full app: it works best if you install it. Then it loads offline and keeps your books. It can also be used in a browser tab, but its data may be deleted.' },
+    body: 'BorkMark is de|signed as a full app: it works best if you add the page to your Home Screen. There it loads off|line and keeps your books. It can also be used in a browser, but its data may be de|leted.',
+    other: 'BorkMark is de|signed as a full app: it works best if you in|stall it. Then it loads off|line and keeps your books. It can also be used in a browser tab, but its data may be de|leted.' },
   { art: 'M12 15V3M8 7l4-4 4 4M5 11v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8', title: 'Add it to your Home Screen', home: true, body: '', other: '' },
 ];
 const INLINE = { marks: 'M7 4h10v16l-5-4-5 4z', search: 'M10.500 16.500a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 15l5 5' };   // as on the tabs
@@ -70,7 +72,7 @@ function renderIntro() {
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
   $('introBody').hidden = !!step.home && !done;   // the step before has said why
   const says = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : (step.home || step.app) && !onIOS ? step.other : step.body;
-  $('introBody').replaceChildren(...says.split(/(\{\w+\}|\*[^*]+\*)/).map((part) => (/^\{\w+\}$/.test(part) && INLINE[part.slice(1, -1)] ? icon(INLINE[part.slice(1, -1)], 'inline') : /^\*.+\*$/.test(part) ? el('em', '', part.slice(1, -1)) : part)));
+  $('introBody').replaceChildren(...says.replace(/\|/g, '\u00ad').split(/(\{\w+\}|\*[^*]+\*)/).map((part) => (/^\{\w+\}$/.test(part) && INLINE[part.slice(1, -1)] ? icon(INLINE[part.slice(1, -1)], 'inline') : /^\*.+\*$/.test(part) ? el('em', '', part.slice(1, -1)) : part)));
   for (const li of $('introHow').querySelectorAll('.forlink')) li.hidden = !along();
   $('introCopy').hidden = !step.app || !along();
   if (step.app) $('introCopy').textContent = 'Copy your shared book link';
@@ -116,20 +118,36 @@ $('introCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(link); } catch (e) { done = false; }
   $('introCopy').textContent = done ? 'Copied' : 'Couldn’t copy';
 });
-// The short steps (a picture, a title, a paragraph) are all as tall as the one with the most
-// text, so the sheet keeps its height and the title its place from one to the next. Measured
-// once the sheet is open, since it depends on the width and the type.
+// The short steps (a picture, a title, a paragraph) are set like a page of a book: justified, in
+// one column width, and all as tall as the one with the most text, so the sheet keeps its height
+// and the title its place from one to the next. Justified lines open gaps between words where a
+// line falls short, and how short depends on the width and on the device's own type. So the width
+// is chosen here, once the sheet is open: of the widths that fit, the one whose worst line falls
+// least short (then whose lines fall least short in all).
 function sizeBody() {
-  const body = $('introBody'), was = [...body.childNodes];
-  body.style.minHeight = '0';
-  let most = 0;
-  for (const s of steps()) {
-    if (s.kinds || s.home || !s.body) continue;
-    body.textContent = (!onIOS && s.other ? s.other : s.body).replace(/\{\w+\}/g, '▢').replace(/\*/g, '');
-    most = Math.max(most, body.offsetHeight);
+  const body = $('introBody'), was = [...body.childNodes], box = $('introStep');
+  const texts = steps().filter((s) => !s.kinds && !s.home && s.body).map((s) => (!onIOS && s.other ? s.other : s.body).replace(/\{\w+\}/g, '▢').replace(/\*/g, '').replace(/\|/g, '\u00ad'));
+  if (!texts.length) return;
+  body.style.minHeight = '0'; body.style.textAlign = 'left';
+  box.style.removeProperty('--measure');
+  const room = box.clientWidth, range = document.createRange();
+  let best = null;
+  for (let w = Math.min(room, 250); w <= room; w += 3) {
+    body.style.maxWidth = w + 'px';
+    let worst = 0, sum = 0, tall = 0;
+    for (const t of texts) {
+      body.textContent = t;
+      range.selectNodeContents(body);
+      const lines = [...range.getClientRects()];
+      lines.slice(0, -1).forEach((r) => { const short = (w - r.width) / w; worst = Math.max(worst, short); sum += short; });
+      tall = Math.max(tall, body.offsetHeight);
+    }
+    if (!best || worst < best.worst - 0.004 || (Math.abs(worst - best.worst) <= 0.004 && sum < best.sum)) best = { w, worst, sum, tall };
   }
-  body.replaceChildren(...was); body.style.minHeight = '';
-  if (most) $('introStep').style.setProperty('--tallest', most + 'px');
+  body.replaceChildren(...was);
+  body.style.minHeight = ''; body.style.textAlign = ''; body.style.maxWidth = '';
+  box.style.setProperty('--measure', best.w + 'px'); box.style.setProperty('--tallest', best.tall + 'px');
+  detail('guide: text set ' + best.w + ' px wide of ' + room + ', its shortest line ' + Math.round(best.worst * 100) + '% short');
 }
 // The Home Screen step by itself, over the sheet of a shared book whose link is `shared`.
 export function showHome(shared) { after = null; only = true; link = shared || ''; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); sizeBody(); }
