@@ -412,7 +412,7 @@ export async function publishMarks(b) {
 
 // ---------- keeping one's own in step ----------
 // In a shared book every change to one's bookmarks goes up a moment later, for as long as the
-// Google sign-in lasts (about an hour; see drive.js). Once it has lapsed, the Bookmarks sheet's
+// Google sign-in lasts (about an hour, or as long as it is kept; see drive.js). Once it has lapsed, the Bookmarks sheet's
 // heading shows a pill, “Not synced”, that signs in again and sends what has changed: only a tap
 // can do that.
 const SOON = 2500;
@@ -511,6 +511,7 @@ async function sync() {
 }
 function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
 onSave(() => { if (cur && cur.book.drive) { stampEdits(cur.book); later(); } });
+drive.onSignIn(() => { renderSync(); later(); });   // signed in again by itself (a kept sign-in): what is waiting goes
 $('marksBtn').addEventListener('click', renderSync);
 const syncNow = () => work('Syncing', async (mine) => {
   renderSync();
