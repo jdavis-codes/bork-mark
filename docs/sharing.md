@@ -79,7 +79,7 @@ The preview is the same for every book. It cannot name the book or the person, b
 
 ## Where everyone is
 
-The Sharing sheet has a small map of the book: a line with a numbered mark for each chapter and a dot for each reader, where they last were. Tap a dot to see who it is, where they are and how long ago; tap a number, or anywhere on the line, for that chapter's name.
+The Sharing sheet has a small map of the book under its card: a line with a numbered mark for each chapter and a dot for each reader, where they last were. Slide a finger along it (or move a pointer over it) and a bubble names what is under it: the chapter, or on a dot, who it is, where they are and how long ago.
 
 - **A reader's place goes up with their bookmarks**, and by itself after every five minutes or so of listening while they are signed in. A reader who has sent no bookmarks is not on the map.
 - **The sharer can turn it off for everyone** with **Show where everyone is in the book**, in their Sharing sheet. Nobody's place is sent or shown after that. A place already in a reader's file stays there until that reader next sends bookmarks.

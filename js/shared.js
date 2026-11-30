@@ -635,7 +635,7 @@ async function shareBook(mine, say) {
 
 // ---------- where everyone is in the book ----------
 // A small map in the Sharing sheet: the book as a line, its chapters as numbered marks (as many
-// numbers as fit; a tap or a hover gives a chapter's name), and each reader as a dot where they
+// numbers as fit; a finger slid along it names the chapter under it), and each reader as a dot where they
 // last were. A reader's place rides in their bookmarks file (`at`, `atWhen`), so it is known only
 // for readers who send bookmarks. The sharer can turn the map off for everyone (`drive.progress`,
 // carried in bork.json): then no place is sent and none is shown.
@@ -666,22 +666,53 @@ function renderProgress(b, gone) {
   const people = [...(cur.shared || []).filter((s) => typeof s.at === 'number').map((s) => ({ who: s.who, at: s.at, when: s.atWhen })), { who: 'You', at: b.position || 0, me: true }];
   for (const p of people) {
     const n = el('button', 'who' + (p.me ? ' me' : ''), p.who.slice(0, 1).toUpperCase()), i = chapterAt(b, p.at).i;
-    p.says = (p.me ? 'You are' : p.who + ' is') + ' at ' + fmt(p.at) + ', in ' + chapterSays(b, i) + (p.when && ago(p.when) ? ' (' + ago(p.when) + ')' : '');
-    n.type = 'button'; n.style.left = left(p.at); n.title = p.says; n.dataset.says = p.says; n.setAttribute('aria-label', p.says);
+    const where = fmt(p.at) + ' · ' + chapterSays(b, i) + (p.when && ago(p.when) ? ' · ' + ago(p.when) : '');
+    n.type = 'button'; n.style.left = left(p.at); n.dataset.who = p.who; n.dataset.where = where; n.setAttribute('aria-label', p.who + ': ' + where);
     n.style.setProperty('--hue', [...p.who].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7));
     kids.push(n);
   }
   $('shareMapTrack').replaceChildren(...kids);
-  $('shareMapSays').textContent = people.length > 1 ? 'Tap a dot or a chapter' : 'Others show here once they send bookmarks. Tap a chapter for its name';
+  $('shareMapTip').hidden = true;
 }
-// A tap anywhere on the map: on a dot, who it is and where; otherwise the chapter under the finger.
-$('shareMapTrack').addEventListener('click', (e) => {
-  const b = cur && cur.book, dot = e.target.closest('.who'), mark = e.target.closest('.ch'), box = $('shareMapTrack').getBoundingClientRect();
-  if (!b) return;
-  const i = dot ? -1 : mark ? Number(mark.dataset.ch) : chapterAt(b, Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * b.duration).i;
-  for (const n of $('shareMapTrack').querySelectorAll('.ch')) n.classList.toggle('on', Number(n.dataset.ch) === i);
-  $('shareMapSays').textContent = dot ? dot.dataset.says : chapterSays(b, i);
-});
+// A finger slid along the map (or a pointer over it) names what is under it in a bubble above:
+// a reader, when it is on or beside their dot, and otherwise the chapter there. The marks and
+// dots take no taps of their own, so the whole line answers as one.
+let tipTimer = null;
+function mapTip(x) {
+  const b = cur && cur.book, track = $('shareMapTrack'), tip = $('shareMapTip'), box = track.getBoundingClientRect();
+  if (!b || !box.width) return;
+  let dot = null, near = 11;
+  for (const n of track.querySelectorAll('.who')) {
+    const r = n.getBoundingClientRect(), dx = Math.abs(x - (r.left + r.width / 2));
+    if (dx < near || (dx === near && n.classList.contains('me'))) { near = dx; dot = n; }
+  }
+  const i = dot ? -1 : chapterAt(b, Math.max(0, Math.min(1, (x - box.left) / box.width)) * b.duration).i;
+  for (const n of track.querySelectorAll('.ch')) n.classList.toggle('on', Number(n.dataset.ch) === i);
+  for (const n of track.querySelectorAll('.who')) n.classList.toggle('on', n === dot);
+  tip.replaceChildren(el('b', '', dot ? dot.dataset.who : chapterSays(b, i)), ...(dot ? [el('span', '', dot.dataset.where)] : []));
+  tip.hidden = false;
+  clearTimeout(tipTimer);
+  // Over the finger, kept inside the sheet.
+  const wrap = $('shareMap').getBoundingClientRect(), half = tip.offsetWidth / 2;
+  tip.style.left = Math.max(half, Math.min(wrap.width - half, x - wrap.left)) + 'px';
+}
+function mapTipOff(after) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    $('shareMapTip').hidden = true;
+    for (const n of $('shareMapTrack').querySelectorAll('.on')) n.classList.remove('on');
+  }, after);
+}
+{
+  const track = $('shareMapTrack');
+  let down = false;
+  track.addEventListener('pointerdown', (e) => { down = true; try { track.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } mapTip(e.clientX); });
+  track.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') mapTip(e.clientX); });
+  const up = (e) => { down = false; mapTipOff(e.pointerType === 'mouse' ? 0 : 1800); };
+  track.addEventListener('pointerup', up);
+  track.addEventListener('pointercancel', up);
+  track.addEventListener('pointerleave', (e) => { if (!down) mapTipOff(e.pointerType === 'mouse' ? 0 : 1800); });
+}
 $('shareMapCheck').addEventListener('change', () => {
   const b = cur && cur.book;
   if (!b || !b.drive || !b.drive.owner) return;

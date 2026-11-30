@@ -312,16 +312,16 @@ function drive() {
   check('the book’s folder is named for the book, inside a private “Bork Mark” folder', !!home && home.name === 'Bork Mark' && home.parent === 'root' && !home.open && homes.length === 1 && d.files.get(made.folder).name === made.name, JSON.stringify({ home: home && home.name, open: home && home.open, book: d.files.get(made.folder).name }));
   // The map of where everyone is: the chapters as marks, the readers as dots. The sharer can turn it off.
   const bea = d.put('Bea-0001.bork.json', JSON.stringify({ by: 'Bea', name: 'Bea B', email: 'bea@example.com', at: 95, atWhen: Date.now() - 600000, marks: [{ t: 5, created: 5, status: 'transcribed', transcript: 'heard' }] }), notesDir.id, 'application/json');
-  const map = await one.page.evaluate(async () => {
-    const { cur } = await import('./js/player.js'), { refreshShared, renderShare } = await import('./js/shared.js');
-    cur.sharedAt = 0; await refreshShared(cur); renderShare();
-    const t = document.getElementById('shareMapTrack'), says = () => document.getElementById('shareMapSays').textContent;
-    t.querySelector('.who:not(.me)').click(); const who = says();
-    t.querySelector('.ch').click();
-    return { shown: !document.getElementById('shareMap').hidden, marks: t.querySelectorAll('.ch').length, chapters: cur.book.chapters.length, dots: t.querySelectorAll('.who').length, who, chapter: says(), sw: !document.getElementById('shareMapOn').hidden };
-  });
-  check('the Sharing sheet maps where everyone is: a mark for each chapter, a dot for each reader, and a tap says which', map.shown && map.marks === map.chapters && map.dots === 2 && /^Bea is at 1:35, in /.test(map.who) && /10 min ago/.test(map.who) && /^1 · /.test(map.chapter) && map.sw, JSON.stringify(map));
-  await one.page.$eval('#shareMap', (n) => n.scrollIntoView({ block: 'center' })); await one.page.screenshot({ path: OUT + '/shared-map.png' });
+  await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared, renderShare } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); renderShare(); document.getElementById('shareMap').scrollIntoView({ block: 'center' }); });
+  const spot = (sel) => one.page.$eval(sel, (n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 6 }; });
+  const tipAt = async (p) => { await one.page.mouse.move(p.x, p.y); return one.page.$eval('#shareMapTip', (n) => (n.hidden ? '' : n.innerText.replace(/\n+/g, ' | '))); };
+  const beaAt = await spot('#shareMapTrack .who:not(.me)'), who = await tipAt(beaAt);
+  await one.page.screenshot({ path: OUT + '/shared-map.png' });
+  const end = await one.page.$eval('#shareMapTrack', (n) => { const r = n.getBoundingClientRect(); return { x: r.right - 2, y: r.top + 20 }; }), last = await tipAt(end);
+  const map = await one.page.evaluate(async () => { const { cur } = await import('./js/player.js'); const t = document.getElementById('shareMapTrack'), card = document.querySelector('#shareDlg .sharebox'); return { shown: !document.getElementById('shareMap').hidden, below: t.getBoundingClientRect().top > card.getBoundingClientRect().bottom, marks: t.querySelectorAll('.ch').length, chapters: cur.book.chapters.length, last: cur.book.chapters.length + ' · ' + cur.book.chapters[cur.book.chapters.length - 1].title, dots: t.querySelectorAll('.who').length, sw: !document.getElementById('shareMapOn').hidden }; });
+  check('the Sharing sheet maps where everyone is, under the card: a mark for each chapter and a dot for each reader', map.shown && map.below && map.marks === map.chapters && map.dots === 2 && map.sw, JSON.stringify(map));
+  check('a pointer over the map names the reader or the chapter under it, in a bubble', /^Bea \| 1:35 · 2 · .* · 10 min ago$/.test(who) && last === map.last, who + ' / ' + last);
+  await one.page.mouse.move(5, 5);
   await one.page.click('#shareMapCheck'); await one.page.waitForTimeout(4500);
   const manifest = () => JSON.parse(d.inFolder(made.folder).find((f) => f.name === 'bork.json').body.toString());
   check('the sharer can turn the map off for everyone', await one.page.$eval('#shareMap', (n) => n.hidden) && (!BYTES || manifest().progress === false), BYTES ? String(manifest().progress) : '');
