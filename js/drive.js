@@ -106,12 +106,12 @@ export async function folder(id) {
   const files = [], dirs = {};
   const keep = (f, dir) => files.push({ id: f.id, name: f.name, type: f.mimeType || '', size: Number(f.size) || 0, modified: f.modifiedTime || '', dir });
   for (const f of await list("'" + id + "' in parents")) if (f.mimeType === FOLDER) dirs[f.name] = f.id; else keep(f, '');
-  // What is inside those folders, in one more request.
-  const inside = Object.entries(dirs).slice(0, 8);
-  if (inside.length) {
-    const named = new Map(inside.map(([name, dir]) => [dir, name]));
-    for (const f of await list('(' + inside.map(([, dir]) => "'" + dir + "' in parents").join(' or ') + ')')) if (f.mimeType !== FOLDER) keep(f, named.get((f.parents || [])[0]) || '');
-  }
+  // What is inside those folders: a request for each, side by side. (One request naming several
+  // folders, "a in parents or b in parents", is refused without a sign-in: 403, "The user does not
+  // have sufficient permissions for this file", though each folder alone is public.)
+  await Promise.all(Object.entries(dirs).slice(0, 8).map(async ([name, dir]) => {
+    for (const f of await list("'" + dir + "' in parents")) if (f.mimeType !== FOLDER) keep(f, name);
+  }));
   return { id, name: info.name, files, dirs };
 }
 // A small file, in memory.
