@@ -1015,6 +1015,16 @@
   .swatch.custom { background: conic-gradient(#e11d48, #ea580c, #eab308, #16a34a, #0d9488, #2563eb, #7c3aed, #e11d48); display: block; }
   .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* A setting whose explanation is long keeps it behind an ⓘ beside its name: a tap shows it over the sheet, a tap anywhere puts it away. */
+  .fieldhead:has(.tipbtn) { justify-content: flex-start; align-items: center; gap: 2px; }
+  .fieldhead:has(.tipbtn) output { margin-left: auto; }
+  .tipbtn { border: none; background: none; padding: 8px; margin: -8px 0; line-height: 0; border-radius: 50%; color: var(--muted); flex: none; }
+  .tipbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .tip[popover] {
+    width: min(340px, calc(100vw - 48px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--fg); font-size: 0.9rem; font-weight: 400; line-height: 1.45; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  }
+  .tip::backdrop { background: rgba(0, 0, 0, 0.25); }
   .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
   .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
@@ -1390,18 +1400,17 @@
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <button id="logCopy">Copy log</button>
       <div class="field beside">
-        <div class="fieldhead"><label for="speechModel">Speech model</label></div>
+        <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
       </div>
       <div class="field beside">
-        <div class="fieldhead"><label for="speechRuntime">Its runtime</label></div>
+        <div class="fieldhead"><label for="speechRuntime">Its runtime</label><button type="button" class="tipbtn" popovertarget="tipSpeechRuntime" aria-label="About the runtime"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechRuntime" class="tip" popover>The program the speech model runs in comes in several builds. The smallest is all the app needs. The library’s own choice is larger, and in Safari it has used so much memory that the page was reloaded; it is here only for comparing.</div></div>
         <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
       </div>
       <div class="field beside">
-        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label></div>
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipMarkPlace" class="tip" popover>How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).</div></div>
         <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
       </div>
-      <p class="muted">For testing; the log records each. Speech model: what hears the quotes. Moonshine is a second, smaller model being tried for speed (a 28 MB download the first time). Its runtime: the library’s choice is larger and has made Safari reload the page for memory. Bookmark’s place: how the word you tapped at is found, by hearing the audio before and after the tap separately (faster), or by having the model time every word (Whisper only).</p>
     </section>
 
     <section>

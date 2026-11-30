@@ -5183,3 +5183,453 @@ README.md:38:| **Exact quotes** | A small speech model (Whisper, running on the 
 Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
 ```
 </details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:27:35Z)**_
+
+Moonshine is wired in as a second choice and lints clean; adding one safeguard for switching models mid-session, then pushing.
+
+_**Agent (claude-fable-5-2 2026-11-30 04:27:44Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Free the first model when another is chosen, lint, commit with the chat logs, push to develop
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='js/speech-worker.js'; s=open(p).read()
+old="  asr = null; loadedKey = '';\n"
+assert old in s
+s=s.replace(old,"  if (asr && asr.dispose) await asr.dispose().catch(() => {});   // a different model was chosen: give the first one's memory back\n"+old)
+open(p,'w').write(s)
+EOF
+node --check js/speech-worker.js && npx -y eslint@9 --no-config-lookup -c /Users/jasper/Documents/Projects/bork-mark/tests/eslint.config.mjs app.js js 2>&1 | grep -v "npm warn" | tail -5; cp /Users/jasper/Documents/Projects/bork-mark/.ai-chats/*.md .ai-chats/ && git add -A && git commit -q -m "Settings → Diagnostics: Speech model chooses between Whisper tiny and Moonshine tiny, a smaller model tried for speed (in Node, a minute of audio in 1.1 s against 1.6 s); the runtime's build has a row of its own. Moonshine hears audio in pieces of 30 s or less and gives no word timings, so with it a bookmark is always placed by cutting at the tap
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git fetch -q origin develop && git merge -q origin/develop 2>&1 | tail -1; git push origin HEAD:develop 2>&1 | tail -1; cd /Users/jasper/Documents/Projects/bork-mark && git worktree remove "$OLDPWD" && git branch -D moonshine | tail -1
+```
+
+```text
+   828ef8d..9b79c6b  HEAD -> develop
+Deleted branch moonshine (was 9b79c6b).
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:27:51Z)**_
+
+Pushed to `develop` (`9b79c6b`, deploying): Settings → Diagnostics → **Speech model** now offers **Whisper tiny** (the default, as before) and **Moonshine tiny**. Lint is clean; it hasn't run in a browser yet.
+
+I read "a small model" as the lighter non-Whisper model I'd mentioned, Moonshine, not Whisper's "small" size, which is about six times larger than tiny and wouldn't fit an iPhone's memory. Say if you meant the other.
+
+- **The dropdowns:** the old "Speech model" row was really the runtime build, so it is now labelled **Its runtime** (Smallest build / Library's choice), and the model has its own row above it.
+- **Switching:** the model loads again straight away, or on the next launch if a quote is being found. The first use of Moonshine downloads about 28 MB.
+- **Bookmark's place with Moonshine:** it gives no word timings, so that row is greyed out and bookmarks are always placed by cutting at the tap.
+- **Long audio:** Moonshine takes at most 30 s at a time, so longer pieces are heard in equal parts and joined (the 45 s before a tap becomes two of 22.5 s).
+- **In the log:** the `speech model:` line now names the model, so runs can be told apart.
+
+What I measured in Node on the 60 s test clip, to set expectations:
+
+| | Time | Notes |
+|---|---|---|
+| Whisper tiny, cut at the tap | 1.6 s | |
+| Moonshine tiny | 1.1 s | a few more misheard words ("birch canoes slid" → "birds can use lid") |
+
+So the speed gain there was about a third, with slightly rougher hearing; that clip is low-quality telephone audio, so a real audiobook may fare better. The browser is what counts: compare the `transcribed N s of audio in X s` lines for the same bookmark under each model, and watch whether quotes still land with high confidence.
+
+---
+
+_**User (2026-11-30 04:29:06Z)**_
+
+ong explainers for settings shoild be popups shown on an (i) icon how are we handling paragraph bounds if no text is uploaded? l
+
+---
+
+_**Agent (claude-fable-5-2 2026-11-30 04:29:15Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Look for an existing info-popup pattern, and how paragraph capture behaves without the book's text
+
+`git fetch -q origin develop && git show origin/develop:index.html > /tmp/claude-501/idx.html 2>/dev/null || git show origin/develop:index.html > "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/idx.html"; I="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/idx.html"; [ -s "$I" ] || cp /tmp/claude-501/idx.html "$I"; grep -n -i "popover\|infobtn\|class=\"info\|tipbtn\|aria-describedby\|ⓘ\|hint" "$I" | cut -c1-170 | head -20; grep -n "capMode\|capParas\|capTime" "$I" | cut -c1-260 | head; grep -n "transcribed\|paras" js/marks.js js/quotes.js js/text/quote.js js/trim.js | cut -c1-170 | head -30`
+
+```text
+89:  #backBtn, #infoBtn, #shareBtn, #settingsBtn { padding: 6px; }
+90:  #backBtn svg, #infoBtn svg, #shareBtn svg, #settingsBtn svg { width: 30px; height: 30px; }
+1054:  #toast[popover] { bottom: auto; right: auto; margin: 0; border: none; overflow: visible; }
+1055:  #toast[popover]:not(:popover-open) { display: none; }
+1105:    <button id="infoBtn" class="iconbtn" aria-label="About this book">
+1297:        <input id="citeTimeText" type="text" class="textfield" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="audiobook, {time}">
+1461:      <input id="marksSearchInput" type="search" placeholder="Search bookmarks" aria-label="Search bookmarks" autocomplete="off" autocapitalize="off" spellcheck="fal
+1582:    <input id="searchInput" type="search" placeholder="In this book" aria-label="Search the book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkey
+1624:<div id="toast" role="status" popover="manual"></div>
+1251:        <div class="fieldhead"><label for="capMode">Measure by</label></div>
+1252:        <div class="select"><select id="capMode"><option value="time">Time</option><option value="paras">Paragraphs</option></select></div>
+1254:      <div id="capTime" class="stack">
+1265:      <div id="capParas" class="stack">
+js/quotes.js:79:// Bookmarks transcribed before the book text was available can be matched
+js/quotes.js:85:    if ((m.status === 'transcribed' || m.status === 'nomatch') && m.words) { applyQuote(m, cur.text); changed = true; }
+js/marks.js:58:  pending: 'Waiting to find the quote', working: 'Finding the quote…', transcribed: 'Heard, no book text yet',
+js/marks.js:143:const ATTENTION = { error: 0, nomatch: 1, transcribed: 2, pending: 3, working: 3, done: 4 };
+js/marks.js:345:  const label = matched ? 'Text matched from ebook' : 'Text transcribed from audio', chip = el('button', 'chip source');
+js/text/quote.js:63:// (capture.mode "time") or whole paragraphs around the bookmark ("paras").
+js/text/quote.js:65:  if (capture && capture.mode === 'paras') return paragraphs(book, loc.split, capture.parasBefore, capture.parasAfter);
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:29:19Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read the capture settings markup, how a no-text bookmark is shown, and the lengths of the Settings explainers
+
+`I="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/idx.html"; sed -n 1245,1275p "$I" | cut -c1-330; grep -n "transcript" js/marks.js | cut -c1-200 | head -12; grep -n "<p class=\"muted\">" "$I" | awk -F: '$1>1190 && $1<1420' | awk '{ print length($0) ": " substr($0,1,150) }'; grep -n "\.fieldhead\|\.switchrow\b" "$I" | head -8 | cut -c1-200; grep -n "showPopover\|popover" js/*.js js/ui/*.js | cut -c1-140 | head`
+
+```text
+      </div>
+    </section>
+
+    <section>
+      <h3>What a bookmark captures</h3>
+      <div class="field beside">
+        <div class="fieldhead"><label for="capMode">Measure by</label></div>
+        <div class="select"><select id="capMode"><option value="time">Time</option><option value="paras">Paragraphs</option></select></div>
+      </div>
+      <div id="capTime" class="stack">
+        <p class="muted">Longer captures take longer to turn into quotes. Applies to new bookmarks.</p>
+        <div class="field">
+        <div class="fieldhead"><label for="capBefore">Before the bookmark</label><output id="capBeforeOut" for="capBefore"></output></div>
+        <input id="capBefore" type="range" min="10" max="180" step="5">
+      </div>
+        <div class="field">
+        <div class="fieldhead"><label for="capAfter">After the bookmark</label><output id="capAfterOut" for="capAfter"></output></div>
+        <input id="capAfter" type="range" min="0" max="60" step="5">
+      </div>
+      </div>
+      <div id="capParas" class="stack">
+        <p class="muted">The paragraph you bookmarked is always included. Needs the book text; existing quotes update too.</p>
+        <div class="field">
+        <div class="fieldhead"><label for="parasBefore">Extra paragraphs before</label><output id="parasBeforeOut" for="parasBefore"></output></div>
+        <input id="parasBefore" type="range" min="0" max="5" step="1">
+      </div>
+        <div class="field">
+        <div class="fieldhead"><label for="parasAfter">Extra paragraphs after</label><output id="parasAfterOut" for="parasAfter"></output></div>
+        <input id="parasAfter" type="range" min="0" max="5" step="1">
+      </div>
+      </div>
+106:  const c = chapterAt(b, m.t), hay = fold([m.before, m.after, m.transcript, c.count > 1 ? c.title : '', m.section, m.note, m.who].filter(Boolean).join(' '));
+141:const quoteLength = (m) => ((m.before || '') + (m.after || '') || m.transcript || '').length;
+403:  const said = m.status === 'done' ? (m.before + m.after).trim() : m.transcript;
+458:    card.append(el('p', 'quote heard', '“' + (m.transcript || '') + '”'));
+54: 1218:        <p class="muted">Often a double-press</p>
+54: 1227:        <p class="muted">Often a triple-press</p>
+112: 1237:      <p class="muted">The round buttons in the player, and the lock screen when it shows skip buttons.</p>
+108: 1255:        <p class="muted">Longer captures take longer to turn into quotes. Applies to new bookmarks.</p>
+131: 1266:        <p class="muted">The paragraph you bookmarked is always included. Needs the book text; existing quotes update too.</p>
+159: 1282:        <p class="muted">When you let go of a handle, the quote's end settles on the nearest whole sentence. Off, it stays on the word you left i
+94: 1298:        <p class="muted">{time} is replaced with the bookmark’s place in the audio.</p>
+175: 1303:        <p class="muted">Added under a quote when you copy or share it. Publisher and year come from About this book. Styles are plain text, so t
+104: 1311:        <p class="muted">Short tones that confirm what happened when the phone is out of sight.</p>
+60: 1325:          <p class="muted">Headphones / lock screen</p>
+62: 1330:          <p class="muted">Choosing a sound plays it.</p>
+247: 1335:        <p class="muted">When the reading reaches one in the book text, the app chimes and shows it. To keep track of the place, it listens to a 
+154: 1350:        <p class="muted">Experimental. Only works while audio is playing, and if iOS runs short of memory it may close the app and stop playback.
+160: 1361:        <p class="muted">Used for the progress bar, buttons and highlights. Very light or dark picks are adjusted so they stay readable in both t
+228: 1384:      <p class="muted">Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a Git
+105: 1390:      <p class="muted">A record of recent button presses and player events, kept on this device.</p>
+470: 1404:      <p class="muted">For testing; the log records each. Speech model: what hears the quotes. Moonshine is a second, smaller model being tried f
+128: 1415:      <p class="muted">Test pages: <a href="buttons.html">buttons</a> · <a href="tests.html">alignment and formats</a></p>
+995:  .field.beside > .fieldhead { grid-column: 1; }
+997:  .field.beside > .fieldhead:nth-last-child(2) { grid-row: 1 / span 2; align-self: center; }
+1007:  .fieldhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+1008:  .fieldhead label, .fieldname, .switchrow span { font-weight: 500; }
+1017:  .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }
+1018:  .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+js/ui/dom.js:48:  // Shown as a popover so it sits above any open sheet rather than behind it.
+js/ui/dom.js:49:  if (t.showPopover) { try { t.hidePopover(); } catch (e) {} try { t.showPopover(); } catch (e) {} }
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:29:45Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Read the markup of the other long Settings explainers and the related styles
+
+`I="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/idx.html"; for r in 1278,1283 1299,1304 1332,1336 1346,1351 1355,1362; do sed -n "${r}p" "$I" | cut -c1-420; echo ---; done; sed -n 990,1020p "$I"; grep -n "iconbtn {" -A4 "$I" | head -12; grep -n "id=\"infoBtn\"" -A3 "$I" | cut -c1-300`
+
+```text
+    <section>
+      <h3>Trimming quotes</h3>
+      <div class="field">
+        <label class="switchrow" for="trimSnap"><span>Snap to sentences</span><input id="trimSnap" type="checkbox" class="switch"></label>
+        <p class="muted">When you let go of a handle, the quote's end settles on the nearest whole sentence. Off, it stays on the word you left it at.</p>
+      </div>
+---
+      </div>
+      <div class="field">
+        <span class="fieldname">Preview</span>
+        <p id="citePreview" class="citepreview"></p>
+        <p class="muted">Added under a quote when you copy or share it. Publisher and year come from About this book. Styles are plain text, so titles are not italic.</p>
+      </div>
+---
+      </div>
+      <div class="field">
+        <label class="switchrow" for="figAlert"><span>Notice pictures and tables</span><input id="figAlert" type="checkbox" class="switch"></label>
+        <p class="muted">When the reading reaches one in the book text, the app chimes and shows it. To keep track of the place, it listens to a few seconds of the book every few minutes. Locked, that needs “Find quotes while locked”.</p>
+      </div>
+---
+        <div class="select"><select id="lockSeek"><option value="skip">Skip back / forward</option><option value="track">Previous / next track</option></select></div>
+      </div>
+      <div class="field">
+        <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
+        <p class="muted">Experimental. Only works while audio is playing, and if iOS runs short of memory it may close the app and stop playback.</p>
+      </div>
+---
+      <h3>Appearance</h3>
+      <div class="field">
+        <div class="fieldhead"><span id="accentLabel" class="fieldname">Accent color</span><output id="accentOut"></output></div>
+        <div id="swatches" class="swatches" role="group" aria-labelledby="accentLabel">
+          <label class="swatch custom" aria-label="Choose any color"><input id="accentPick" type="color" value="#16a34a"></label>
+        </div>
+        <p class="muted">Used for the progress bar, buttons and highlights. Very light or dark picks are adjusted so they stay readable in both themes.</p>
+      </div>
+---
+  .sheet h3 { margin-bottom: -16px; }
+  .field { display: grid; gap: 8px; min-width: 0; }
+  .field > .muted { margin-top: -2px; }
+  /* A setting chosen from a short list: its name and note on the left, the list beside them, no wider than it needs. */
+  .field.beside { grid-template-columns: minmax(0, 1fr) fit-content(54%); column-gap: 14px; row-gap: 0; align-items: center; }
+  .field.beside > .fieldhead { grid-column: 1; }
+  /* with no note under it, the name is centred on the list */
+  .field.beside > .fieldhead:nth-last-child(2) { grid-row: 1 / span 2; align-self: center; }
+  .field.beside > .select { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
+  .field.beside > .muted { grid-column: 1; margin-top: 3px; }
+  .field.beside select { width: 100%; padding: 9px 34px 9px 12px; font-size: 0.95rem; }
+  .field.beside .select::after { right: 13px; }
+  .sheet .muted { font-size: 0.82rem; line-height: 1.4; margin: 0; }
+  .sheet section > p, .sheet section > button, .sheet section > .row { margin: 0; }
+  .sheet section > h3 + p.muted, .stack > p.muted:first-child { margin-bottom: -12px; }
+  /* A field brought into view above the keyboard keeps a little room around it, clear of the heading that stays in place. */
+  dialog input, dialog textarea { scroll-margin: 112px 0 16px; }
+  .fieldhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .fieldhead label, .fieldname, .switchrow span { font-weight: 500; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .swatch {
+    width: 40px; height: 40px; border-radius: 50%; padding: 0; border: 3px solid var(--bg); cursor: pointer;
+    background: var(--c); box-shadow: 0 0 0 1.5px var(--line); position: relative; overflow: hidden;
+  }
+  .swatch[aria-pressed=true], .swatch.custom.on { box-shadow: 0 0 0 2.5px var(--fg); }
+  .swatch.custom { background: conic-gradient(#e11d48, #ea580c, #eab308, #16a34a, #0d9488, #2563eb, #7c3aed, #e11d48); display: block; }
+  .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
+  .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
+182:  #library .iconbtn { margin-right: -6px; }
+183-  .note { margin-top: 14px; padding: 12px; border: 1px solid var(--warn); border-radius: 12px; font-size: 0.9rem; }
+184-  #modelNote:empty { display: none; }
+185-  /* the Bookmark button */
+186-  #markBtn { width: 100%; height: 58px; padding: 0 16px; font-size: 1.1rem; }
+--
+276:  .iconbtn { border: none; padding: 8px; line-height: 0; border-radius: 50%; color: var(--muted); }
+277-  .iconbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+278-  #title, #author { text-align: center; }
+279-  #author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.3em; }
+280-  #title { font-size: 1.2rem; }
+--
+1105:    <button id="infoBtn" class="iconbtn" aria-label="About this book">
+1106-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
+1107-    </button>
+1108-    </span>
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:29:59Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Check the base button and sheet styles and the colour variables
+
+`I="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/idx.html"; grep -n "^  button {\|^  button,\|  dialog {\|dialog.bottom {\|--panel\|--card\|--sheet" "$I" | head -12; grep -n "^  button {" -A6 "$I" | head -14; grep -n ":root {" -A8 "$I" | head -14 | cut -c1-200`
+
+```text
+34:    --bg: #f6f5f1; --fg: #1c1b19; --muted: #6b6860; --card: #ffffff;
+41:      --bg: #151614; --fg: #ecebe6; --muted: #9c998f; --card: #1f201d;
+80:  button, select, .filebtn {
+104:    text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+127:    position: fixed; z-index: 8; min-width: 200px; padding: 6px; border-radius: 14px; background: var(--card);
+152:  .tileicon .badge { position: absolute; right: -5px; top: -5px; width: 18px; height: 18px; border-radius: 50%; stroke-width: 2.4; background: var(--muted); color: var(--card); box-shadow: 0 0 0 2px var(--card); }
+312:    margin: -16px -16px 0; padding: 16px 16px 10px; height: 64px; background: var(--card);   /* a fixed height, so the chapter headings below can pin at exactly its bottom edge */
+321:    background: linear-gradient(var(--card), color-mix(in srgb, var(--card) 0%, transparent));
+356:  .seg button[aria-pressed="true"] { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+363:    padding: 12px 0 8px; background: var(--card); border-bottom: 1px solid var(--line);
+466:  .trimbar button:not(.primary) { background: var(--card); }
+470:  dialog {
+31:  :root {
+32-    color-scheme: light dark;
+33-    --bar: 60px;
+34-    --bg: #f6f5f1; --fg: #1c1b19; --muted: #6b6860; --card: #ffffff;
+35-    --line: #dddad2; --accent: var(--accent-light, #14532d); --accent-fg: var(--accent-fg-light, #ffffff); --warn: #9a3412;
+36-    --mark: #fde68a; --soft: #eceae3;
+37-    --nocover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1.0001 -0.9872 40.3776 32.1055'%3E%3Cdefs%3E%3Cmask id='k' maskUnits='userSpaceOnUse'%3E%3Crect x='-999' y
+38-  }
+39-  @media (prefers-color-scheme: dark) {
+40:    :root {
+41-      --bg: #151614; --fg: #ecebe6; --muted: #9c998f; --card: #1f201d;
+42-      --line: #34352f; --accent: var(--accent-dark, #4ade80); --accent-fg: var(--accent-fg-dark, #0b2212); --warn: #fdba74;
+43-      --mark: #854d0e; --soft: #292a26;
+44-      --nocover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1.0001 -0.9872 40.3776 32.1055'%3E%3Cdefs%3E%3Cmask id='k' maskUnits='userSpaceOnUse'%3E%3Crect x='-999'
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:14Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Move the Diagnostics explanations behind ⓘ buttons that open a popup, and note the rule in CLAUDE.md
+
+```bash
+W="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && git worktree add -q -b tips "$W" origin/develop && cd "$W" && python3 - <<'EOF'
+p='index.html'; s=open(p).read()
+I='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>'
+def tip(id_, name, text):
+    return f'<button type="button" class="tipbtn" popovertarget="{id_}" aria-label="About {name}">{I}</button><div id="{id_}" class="tip" popover>{text}</div>'
+rows=[('speechModel','Speech model','tipSpeechModel','What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.'),
+ ('speechRuntime','Its runtime','tipSpeechRuntime','The program the speech model runs in comes in several builds. The smallest is all the app needs. The library’s own choice is larger, and in Safari it has used so much memory that the page was reloaded; it is here only for comparing.'),
+ ('markPlace','Bookmark’s place','tipMarkPlace','How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).')]
+for fid,name,tid,text in rows:
+    old=f'<div class="fieldhead"><label for="{fid}">{name}</label></div>'
+    assert old in s, fid
+    s=s.replace(old,f'<div class="fieldhead"><label for="{fid}">{name}</label>{tip(tid,name,text)}</div>')
+a=s.index('<p class="muted">For testing; the log records each.'); b=s.index('</p>',a)+4
+s=s[:a]+'<p class="muted">For testing.</p>'+s[b:]
+old="  .fieldhead output { color: var(--muted); font-variant-numeric: tabular-nums; }\n"
+assert old in s
+s=s.replace(old,old+'''  /* A setting whose explanation is long keeps it behind an ⓘ beside its name: a tap shows it over the sheet, a tap anywhere puts it away. */
+  .fieldhead:has(.tipbtn) { justify-content: flex-start; align-items: center; gap: 2px; }
+  .fieldhead:has(.tipbtn) output { margin-left: auto; }
+  .tipbtn { border: none; background: none; padding: 8px; margin: -8px 0; line-height: 0; border-radius: 50%; color: var(--muted); flex: none; }
+  .tipbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .tip[popover] {
+    width: min(340px, calc(100vw - 48px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--fg); font-size: 0.9rem; font-weight: 400; line-height: 1.45; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  }
+  .tip::backdrop { background: rgba(0, 0, 0, 0.25); }
+''')
+open(p,'w').write(s)
+p='CLAUDE.md'; s=open(p).read()
+old="- The on-screen keyboard:"
+assert old in s
+s=s.replace(old,"- Settings: a note under a setting is a line or so. A longer explanation goes behind an ⓘ beside the setting's name (`.tipbtn` with `popovertarget`, and a `.tip` popover inside the same `.fieldhead`, so it is inside the dialog and can be read by a screen reader); the Diagnostics rows show how.\n"+old,1)
+open(p,'w').write(s)
+EOF
+sed -n '/<h3>Diagnostics<\/h3>/,/<\/section>/p' index.html | cut -c1-200
+```
+
+```text
+      <h3>Diagnostics</h3>
+      <p class="muted">A record of recent button presses and player events, kept on this device.</p>
+      <button id="logCopy">Copy log</button>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24"
+        <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Its runtime</label><button type="button" class="tipbtn" popovertarget="tipSpeechRuntime" aria-label="About Its runtime"><svg viewBox="0 0 24 2
+        <div class="select"><select id="speechRuntime"><option value="auto">Smallest build</option><option value="library">Library’s choice</option></select></div>
+      </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 
+        <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
+      </div>
+      <p class="muted">For testing.</p>
+    </section>
+Shell cwd was reset to /Users/jasper/Documents/Projects/bork-mark
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:17Z)**_
+
+The Diagnostics explanations now sit behind ⓘ buttons; I'm tidying two labels and then trying a screenshot check in headless Chrome before pushing.
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:23Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Tidy the labels and serve this copy of the app locally for a screenshot check
+
+```bash
+cd "/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/dev-wt" && python3 - <<'EOF'
+p='index.html'; s=open(p).read()
+old='      <p class="muted">For testing.</p>\n'; assert old in s; s=s.replace(old,'')
+old='aria-label="About Its runtime"'; assert old in s; s=s.replace(old,'aria-label="About the runtime"')
+open(p,'w').write(s)
+EOF
+python3 -m http.server 8793 --directory . >/dev/null 2>&1
+```
+
+```text
+Command running in background with ID: br0r5zet8. Output is being written to: /private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/tasks/br0r5zet8.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.
+Session cwd remains /Users/jasper/Documents/Projects/bork-mark; directory changes made by the backgrounded command do not apply to subsequent commands.
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:42Z)**_
+
+<tool-use data-tool-type="shell" data-tool-name="Bash"><details>
+<summary>Tool use: **Bash**</summary>
+Open Settings → Diagnostics in headless Chrome and screenshot the rows and one popup
+
+```bash
+S="/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad"; cat > "$S/shot.mjs" <<'EOF'
+// Opens the app in headless Chrome, opens Settings → Diagnostics and one ⓘ popup, and saves screenshots.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+const out = process.argv[2], port = 9333;
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/chrome-profile', '--window-size=390,844', '--force-dark-mode', 'about:blank'], { stdio: 'ignore' });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+try {
+  let target;
+  for (let i = 0; i < 40 && !target; i++) { await wait(250); try { target = (await (await fetch('http://127.0.0.1:' + port + '/json')).json()).find((t) => t.type === 'page'); } catch (e) {} }
+  const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
+  let seq = 0; const waiting = new Map();
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m.result || m); waiting.delete(m.id); } };
+  const send = (method, params = {}) => new Promise((r) => { const id = ++seq; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const js = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value;
+  const shot = async (name) => fs.writeFileSync(out + '/' + name, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*transformers*', '*huggingface*', '*onnxruntime*'] });
+  await send('Page.navigate', { url: 'http://localhost:8793/' }); await wait(2500);
+  console.log('intro open:', await js(`(() => { const d = document.getElementById('introDlg'); if (d.open) document.getElementById('introSkip').click(); return d.open; })()`));
+  await wait(500);
+  await js(`document.getElementById('settingsBtn').click()`); await wait(500);
+  await js(`document.getElementById('speechModel').scrollIntoView({ block: 'center' })`); await wait(400);
+  await shot('tips-closed.png');
+  console.log('rows:', await js(`JSON.stringify(['speechModel','speechRuntime','markPlace'].map((id) => { const h = document.querySelector('label[for=' + id + ']').parentElement.getBoundingClientRect(), b = document.querySelector('label[for=' + id + '] + .tipbtn').getBoundingClientRect(), s = document.getElementById(id).getBoundingClientRect(); return [Math.round(h.top), Math.round(h.height), Math.round(b.width) + 'x' + Math.round(b.height), Math.round(s.top), Math.round(s.height)]; }))`));
+  await js(`document.querySelector('[popovertarget=tipMarkPlace]').click()`); await wait(400);
+  console.log('popup open:', await js(`document.getElementById('tipMarkPlace').matches(':popover-open')`), await js(`JSON.stringify(document.getElementById('tipMarkPlace').getBoundingClientRect())`));
+  await shot('tips-open.png');
+  ws.close();
+} finally { chrome.kill(); }
+EOF
+node "$S/shot.mjs" "$S" 2>&1 | tail -6
+```
+
+```text
+intro open: true
+rows: [[410,23,"34x34",401,42],[478,23,"34x34",469,42],[546,23,"34x34",537,42]]
+popup open: true {"x":25,"y":344.375,"width":340,"height":155.25,"top":344.375,"right":365,"bottom":499.625,"left":25}
+```
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:44Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/tips-closed.png`
+</details></tool-use>
+
+_**Agent (claude-fable-5-2 2026-11-30 04:30:46Z)**_
+
+<tool-use data-tool-type="read" data-tool-name="Read"><details>
+<summary>Tool use: **Read**</summary>
+ `/private/tmp/claude-501/-Users-jasper-Documents-Projects-bork-mark/f5e23b1a-5a4a-4d88-bf63-31db0d95d0fc/scratchpad/tips-open.png`
+</details></tool-use>
