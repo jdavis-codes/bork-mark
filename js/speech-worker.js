@@ -4,7 +4,35 @@
 // "embedding"), for finding bookmarks related by meaning. They share one copy
 // of the model runtime, and take turns: each request finishes before the next.
 
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+// The library is imported when the first request names the runtime to use
+// (Settings → Diagnostics), since Safari has ended the page for memory soon
+// after the default one loads:
+//   auto    what the library picks for this browser
+//   plain   the smallest build of the runtime, whatever the library would pick
+//   single  the runtime on one thread
+//   older   the library's previous major version, with its older runtime
+const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@', NOW = '4.3.2', OLDER = '3.8.1';
+const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@', ALT = 'https://unpkg.com/onnxruntime-web@';
+let library = null, pipeline = null, env = null, using = '';
+const file = (url) => String(url).split('/').pop();
+function load(rt) {
+  if (!library) {
+    library = import(LIBRARY + (rt === 'older' ? OLDER : NOW)).then((m) => {
+      ({ pipeline, env } = m);
+      const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
+      if (rt === 'plain' && version) {
+        const base = CDN + version + '/dist/';
+        wasm.wasmPaths = { mjs: base + 'ort-wasm-simd-threaded.mjs', wasm: base + 'ort-wasm-simd-threaded.wasm' };
+      }
+      if (rt === 'single') wasm.numThreads = 1;
+      const paths = wasm.wasmPaths;
+      using = 'library ' + (env.version || (rt === 'older' ? OLDER : NOW)) + ', runtime ' + (version || '?')
+        + (paths && typeof paths === 'object' && paths.wasm ? ' ' + file(paths.wasm) : '')
+        + (rt === 'single' ? ', one thread' : '') + (self.crossOriginIsolated ? '' : ', no shared memory');
+    });
+  }
+  return library;
+}
 
 let asr = null;
 let loadedKey = '';
@@ -14,8 +42,7 @@ let loadedKey = '';
 function useAltRuntime() {
   const wasm = env.backends.onnx.wasm, version = env.backends.onnx.versions && env.backends.onnx.versions.web;
   if (!version) return;
-  const base = 'https://unpkg.com/onnxruntime-web@' + version + '/dist/';
-  const file = (url) => String(url).split('/').pop();
+  const base = ALT + version + '/dist/';
   const paths = wasm.wasmPaths;
   wasm.wasmPaths = paths && typeof paths === 'object'
     ? { mjs: base + file(paths.mjs), wasm: base + file(paths.wasm) } : base;
@@ -26,7 +53,7 @@ function useAltRuntime() {
 // in the browser's cache storage), so loading needs no network.
 async function isSaved(model) {
   try {
-    const keys = await (await caches.open(env.cacheKey)).keys();
+    const keys = await (await caches.open(env.cacheKey || 'transformers-cache')).keys();
     return keys.some((k) => k.url.includes(model + '/') && k.url.includes('.onnx'));
   } catch (e) { return false; }
 }
@@ -75,6 +102,7 @@ async function handle(e) {
   if (e.data.type === 'embed') {
     const { id, texts } = e.data;
     try {
+      await load(e.data.rt);
       const r = await embed(texts);
       self.postMessage({ type: 'done', id, ...r }, [r.vectors.buffer]);
     } catch (err) {
@@ -84,9 +112,10 @@ async function handle(e) {
   }
   const { id, audio, model, device, alt } = e.data;
   try {
+    await load(e.data.rt);
     const loaded = await ensure(model, device, alt), loadMs = loaded ? loaded.loadMs : 0;
     if (!audio) {   // warm-up request: load the model and report back
-      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved });
+      self.postMessage({ type: 'done', id, loadMs, saved: !loaded || loaded.saved, using });
       return;
     }
     self.postMessage({ type: 'stage', stage: 'transcribing' });

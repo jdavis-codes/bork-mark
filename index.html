@@ -1389,6 +1389,11 @@
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <button id="logCopy">Copy log</button>
+      <div class="field beside">
+        <div class="fieldhead"><label for="speechRuntime">Speech model</label></div>
+        <div class="select"><select id="speechRuntime"><option value="auto">Automatic</option><option value="plain">Smallest build</option><option value="single">One thread</option><option value="older">Older version</option></select></div>
+      </div>
+      <p class="muted">For testing: how the model that hears quotes is run. Change it if the app reloads by itself soon after opening; the log records which one was used.</p>
     </section>
 
     <section>
