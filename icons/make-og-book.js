@@ -1,6 +1,6 @@
 // Draws the link previews in use (Open Graph images, 1200 × 630): og-book.png for the app and
 // og-book-shared.png for a link to a shared book (shared.html); and the repository's banner
-// (docs/img/banner.png, 1280 × 460, the README's top) and its social preview (docs/img/social.png,
+// (docs/img/banner.png, 1280 × 360, the README's top) and its social preview (docs/img/social.png,
 // 1280 × 640, uploaded by hand in the repository's settings, as GitHub has no way to set it otherwise). The older pictures, og.png and og-shared.png,
 // are drawn by make-og.js and kept. Run after changing the wording or Borky:
 //   node icons/make-og-book.js
@@ -19,12 +19,13 @@ const INK = '#1c1b19', PINK = '#ff96dd', HIGHLIGHT = '#ffc8ec';
 const COVER = '#e6dfcc';   // the cover: a light cream, a little darker than the background
 // A <mark> in a line is highlighted
 // file: relative to icons/; w × h: the picture's size (1200 × 630 when not given); balance: even out the
-// subtext's lines; h1, p: font sizes in px, for a picture too short for the usual ones
+// subtext's lines; h1, p: font sizes in px, lift: the words' height above the page's foot, and folio: the page number's, for a
+// picture too short for the usual ones
 const CARDS = [
   { file: 'og-book.png', title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
   { file: 'og-book-shared.png', title: 'Listen and take notes together on BorkMark', line: 'Someone shared an audiobook with you. Read each other’s <mark>bookmarks and notes</mark>, saved in Google Drive.' },
   { file: '../docs/img/social.png', w: 1280, h: 640, balance: true, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
-  { file: '../docs/img/banner.png', w: 1280, h: 460, balance: true, h1: 84, p: 30, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
+  { file: '../docs/img/banner.png', w: 1280, h: 360, balance: true, h1: 66, p: 25, lift: 60, folio: 36, title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
 ];
 
 const SLOPE = 0.5 * (283.932 - 281.53247) / (243.048 - 226.49595);   // half the lean of the page's bottom edge in js/borky.js
@@ -66,8 +67,8 @@ return `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/borky
   #dog { position: absolute; left: 0; top: 0; }
   .borky { display: block; width: 430px; height: auto; color: ${INK}; }
   .words, .num { position: absolute; transform-origin: 0 100%; transform: skewY(${DEG.toFixed(3)}deg); }
-  .words { left: ${TX}px; width: ${RIB.x - TX - 44}px; bottom: ${(H - CY + 70).toFixed(1)}px; }
-  .num { left: ${NUM}px; top: ${(yAt(NUM) - 52).toFixed(1)}px; font-size: 22px; color: #9a968c; }
+  .words { left: ${TX}px; width: ${RIB.x - TX - 44}px; bottom: ${(H - CY + (c.lift || 70)).toFixed(1)}px; }
+  .num { left: ${NUM}px; top: ${(yAt(NUM) - (c.folio || 52)).toFixed(1)}px; font-size: ${c.folio ? 18 : 22}px; color: #9a968c; }
   h1 { margin: 0 0 16px; font-size: ${c.h1 || (c.title.length > 20 ? 55 : 100)}px; line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; }
   p { margin: 0; font-size: ${c.p || 33}px; line-height: 1.36; color: #4f4c45; text-wrap: ${c.balance ? 'balance' : 'pretty'}; }
   sup { font-size: 0.55em; line-height: 0; vertical-align: 0.75em; margin-left: 0.06em; color: #8a867c; font-weight: 600; }
@@ -97,12 +98,13 @@ return `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/borky
       }
       return { x0, x1, y0, y1 };
     };
-    // As wide as the space left of the cover, less E on each side; centred top to bottom
+    // As wide as the space left of the cover, less E on each side, and no taller than the picture
+    // less E above and below; centred top to bottom
     let b = extent();
-    dog.style.width = (dog.getBoundingClientRect().width * ${COVER_LEFT - 2 * E} / (b.x1 - b.x0)) + 'px';
+    dog.style.width = (dog.getBoundingClientRect().width * Math.min(${COVER_LEFT - 2 * E} / (b.x1 - b.x0), ${H - 2 * E} / (b.y1 - b.y0))) + 'px';
     b = extent();
     const box = document.getElementById('dog');
-    box.style.left = (${E} - b.x0) + 'px';
+    box.style.left = (${(E + COVER_LEFT - E) / 2} - (b.x0 + b.x1) / 2) + 'px';   // centred in his space too (it only shows when his height limits him)
     box.style.top = (${H / 2} - (b.y0 + b.y1) / 2) + 'px';
     requestAnimationFrame(() => { window.posed = true; });
   });
