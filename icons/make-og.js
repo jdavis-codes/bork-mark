@@ -13,8 +13,9 @@ const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
 const BARK_AT = 650;
+// A line's \n is where it breaks.
 const CARDS = [
-  { file: 'og.png', title: 'Bork Mark', line: 'An audiobook player that turns bookmarks into quotes.' },
+  { file: 'og.png', title: 'Bork Mark', line: 'A browser-based audiobook player\nthat transcribes bookmarks into\nquotes, on the go.' },
   { file: 'og-shared.png', title: 'Someone wants to share an audiobook with you', line: 'Listen along and read each other’s bookmarks and notes, in Bork Mark.' },
 ];
 const page = (card) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/borky.css"><style>
@@ -25,7 +26,7 @@ const page = (card) => `<!doctype html><meta charset="utf-8"><link rel="styleshe
   h1 { margin: 0 0 22px; font-size: ${card.title.length > 20 ? 62 : 104}px; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
   p { margin: 0; font-size: 34px; line-height: 1.35; color: #6b6860; text-wrap: balance; }
   small { display: block; margin-top: 30px; font-size: 28px; font-weight: 700; color: #14532d; }
-</style><div id="dog"></div><div><h1>${card.title}</h1><p>${card.line}</p>${card.title === 'Bork Mark' ? '' : '<small>Bork Mark</small>'}</div>
+</style><div id="dog"></div><div><h1>${card.title}</h1><p>${card.line.replace(/\n/g, '<br>')}</p>${card.title === 'Bork Mark' ? '' : '<small>Bork Mark</small>'}</div>
 <script type="module">
   import { newBorky } from '/js/borky.js';
   const svg = newBorky('bark', 'go');
