@@ -30,7 +30,18 @@ let after = null;
 // they have a book coming, and this is what its folder may hold and what they can add to their own.
 const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'What a book is made of', kinds: true,
   body: 'Only the audio is needed. The rest can be added to any book, now or later.' };
-const steps = () => (after ? [...INTRO.filter((s) => !s.adds), KINDS] : INTRO);
+// A shared book's link, when there is one: on an iPhone the Home Screen step then says how to
+// take the book along, since the app on the Home Screen keeps its own books and a link only ever
+// opens in Safari. `only`: that step by itself, opened from the shared book's sheet (showHome).
+let link = '', only = false;
+// It takes two steps, in this order because the first has to happen before Safari is left: the
+// link is copied (TAKE), then the app is put on the Home Screen, whose own step ends with where
+// the link goes.
+const TAKE = { art: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.500 1.500M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.500-1.500', title: 'Take the book with you', take: true,
+  body: 'This link opened in Safari, but books are best kept in the Home Screen app, which has a library of its own. Copy the link now, then add the book there.' };
+const along = () => onIOS && !!link && !installed();
+const withTake = (list) => (along() ? list.flatMap((s) => (s.home ? [TAKE, s] : [s])) : list);
+const steps = () => withTake(only ? INTRO.filter((s) => s.home) : after ? [...INTRO.filter((s) => !s.adds), KINDS] : INTRO);
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
@@ -57,7 +68,11 @@ function renderIntro() {
   if (tile) { $('introArt').replaceChildren(iconImg); showIcon(applyIcon()); }
   else $('introArt').replaceChildren(icon(done ? 'M5 12.5l4.5 4.500L19 7.500' : step.art));
   $('introTitle').textContent = done ? 'You’re all set' : step.home && !onIOS ? 'Install it to keep your books' : step.title;
-  $('introBody').textContent = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : step.home && !onIOS ? step.other : step.body;
+  $('introBody').textContent = done ? 'Opened from here, your books and bookmarks are kept. In a browser tab, a website’s saved files can be cleared to save space.' : step.home && !onIOS ? step.other
+    : step.body;
+  for (const li of $('introHow').querySelectorAll('.forlink')) li.hidden = !along();
+  $('introCopy').hidden = !step.take;
+  if (step.take) $('introCopy').textContent = 'Copy link';
   const offer = !!step.home && !done && !!installOffer;
   $('introInstall').hidden = !offer;
   $('introHow').hidden = !step.home || done || offer || !onIOS;
@@ -67,8 +82,10 @@ function renderIntro() {
   $('introArrow').hidden = !step.home || done || !onIOS;
   $('introDots').replaceChildren(...all.map((_, k) => el('span', k === introAt ? 'on' : '')));
   $('introShared').hidden = !after || introAt > 0;
-  $('introNext').textContent = last ? (after ? 'See the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
-  $('introSkip').textContent = introAt ? 'Back' : 'Skip';
+  $('introNext').textContent = last ? (only ? 'Done' : after ? 'See the book' : state.books.length ? 'Done' : 'Add a book') : 'Next';
+  $('introSkip').textContent = introAt || only ? 'Back' : 'Skip';
+  // A step taller than the screen scrolls, and starts at its top.
+  requestAnimationFrame(() => { $('introDlg').scrollTop = 0; });
   // Restart the slide-in for the new step.
   const box = $('introStep'); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
@@ -93,11 +110,20 @@ for (const [value, shown, name] of ICON_COLORS) {
   $('introIcon').insertBefore(b, $('introIcon').querySelector('.custom'));
 }
 $('iconPick').addEventListener('change', (e) => showIcon(setIconColor(e.target.value)));
-export function showIntro(then) { after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
+$('introCopy').addEventListener('click', async () => {
+  let done = true;
+  try { await navigator.clipboard.writeText(link); } catch (e) { done = false; }
+  $('introCopy').textContent = done ? 'Copied' : 'Couldn’t copy';
+});
+// The Home Screen step by itself, over the sheet of a shared book whose link is `shared`.
+export function showHome(shared) { after = null; only = true; link = shared || ''; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); }
+// `shared`: the link of the shared book the guide leads to, if any.
+export function showIntro(then, shared) { only = false; link = shared || ''; after = typeof then === 'function' ? then : null; introAt = 0; $('introStep').style.removeProperty('--dir'); renderIntro(); $('introDlg').showModal(); welcome(); }
 $('introNext').addEventListener('click', () => {
   if (introAt < steps().length - 1) { turn(1); return; }
+  const toAdd = !state.books.length && !after && !only;
   closeSheet($('introDlg'));
-  if (!state.books.length && !after) setTimeout(() => $('addBtn').click(), 240);
+  if (toAdd) setTimeout(() => $('addBtn').click(), 240);
 });
 $('introSkip').addEventListener('click', () => { if (introAt) turn(-1); else closeSheet($('introDlg')); });
 // One step on or back, coming in from the side it lies on. Stops at either end.
@@ -123,6 +149,7 @@ $('introDlg').addEventListener('touchend', (e) => {
 $('introDlg').addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
 $('introDlg').addEventListener('close', () => {
   state.introSeen = true; save(true);
+  only = false; link = '';
   if (after) { const run = after; after = null; setTimeout(run, 60); }
 });
 $('introShow').addEventListener('click', () => { closeSheet($('settingsDlg')); setTimeout(() => showIntro(), 240); });

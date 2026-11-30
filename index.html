@@ -589,7 +589,8 @@
   #gotLink { color: var(--accent); border-color: currentColor; text-decoration: none; }   /* a chip that opens the folder in Google Drive */
   #gotHome { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
   #gotHome > span { flex: 1; min-width: 0; }
-  #gotHome[hidden] { display: none; }
+  #gotHome[hidden], #gotHomeHow[hidden] { display: none; }
+  #gotHomeHow { display: block; margin: 2px 0 0; font-size: 0.88rem; text-align: left; }
   #gotHome b { color: var(--fg); font-weight: 600; }
   #gotCopy { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   #gotCopy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -884,7 +885,9 @@
   #introStep.compact #introArt svg { width: 24px; height: 24px; }
   #introStep.compact #introBody { min-height: 0; }
   #introHow { list-style: none; counter-reset: how; margin: 14px auto 0; padding: 0; max-width: 34ch; text-align: left; display: grid; gap: 10px; }
-  #introHow[hidden], #introArrow[hidden] { display: none; }
+  #introHow[hidden], #introArrow[hidden], #introHow li[hidden] { display: none; }
+  #introCopy { margin: 16px auto 0; padding: 11px 22px; }
+  #introCopy[hidden] { display: none; }
   #introInstall { margin: 16px auto 0; padding: 12px 22px; }
   #introNote { margin: 12px auto 0; max-width: 34ch; }
   #introHow li { counter-increment: how; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 8px; align-items: start; }
@@ -1244,6 +1247,7 @@
   </div>
   <div class="chips"><span id="gotKinds"></span><a id="gotLink" class="chip" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l6.500 11-3 5.500h-13l-3-5.500zM15 3L8.500 14l-3 5.500M8.500 14h13M9 3l6.500 11"/></svg>Google Drive folder</a></div>
   <div id="gotHome" class="muted small" hidden><span>Have Bork Mark on your Home Screen? Copy the link, open the app, then tap Add a book and <b>Add shared book from clipboard</b>.</span><button id="gotCopy" class="small primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="gotCopyText">Copy link</span></button></div>
+  <button id="gotHomeHow" class="plain" type="button" hidden>Don’t have it yet? Add Bork Mark to your Home Screen</button>
   <div id="gotProgress" class="bar" style="visibility:hidden"><div id="gotFill"></div></div>
   <p id="gotStatus" class="muted"></p>
   <button id="gotGo" class="primary" disabled>Download to library</button>
@@ -1465,10 +1469,14 @@
     <h2 id="introTitle" tabindex="-1" autofocus></h2>
     <p id="introBody"></p>
     <div id="introIcon" class="swatches" role="group" aria-label="Icon color" hidden><label class="swatch custom" aria-label="Choose any color"><input id="iconPick" type="color" value="#5b8cff"></label></div>
+    <!-- the step before the Home Screen one, for a shared book: its link is copied here, to be pasted in the app -->
+    <button id="introCopy" class="primary" type="button" hidden>Copy link</button>
     <ol id="introHow" hidden>
       <li><span>Tap <b class="dots" aria-label="the three dots">•••</b> in Safari’s toolbar, then <b>Share</b>.</span></li>
       <li><span>Tap <b>View More</b>, then:</span>
         <div class="sheetrow" aria-label="Add to Home Screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>Add to Home Screen</div></li>
+      <!-- with a shared book's link in hand (renderIntro): where the copied link goes -->
+      <li class="forlink" hidden><span>Open <b>Bork Mark</b> from your Home Screen, tap <b>Add a book</b>, then <b>Add shared book from clipboard</b>.</span></li>
     </ol>
     <ul id="introKinds" hidden>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z"/></svg><span><b>Audiobook</b> M4B, M4A or MP3. It plays, and bookmarks listen to it.</span></li>

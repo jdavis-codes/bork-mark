@@ -112,6 +112,19 @@ function drive() {
   const handoff = await page.evaluate(() => ({ shown: !document.getElementById('gotHome').hidden, link: document.getElementById('gotCopy').dataset.link }));
   check(ENGINE === 'webkit' ? 'on an iPhone in Safari the sheet says to take the link to the Home Screen app, with a button to copy it' : 'the note about the Home Screen app is only for an iPhone in Safari',
     handoff.shown === (ENGINE === 'webkit') && handoff.link === BASE + 'shared.html#drive=' + folder.id, JSON.stringify(handoff));
+  if (ENGINE === 'webkit') {
+    // Someone without the app on their Home Screen: the sheet leads to how to add it, and how to bring the book along.
+    await page.click('#gotHomeHow'); await page.waitForSelector('#introDlg[open]'); await page.waitForTimeout(400);
+    const take = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: !document.getElementById('introCopy').hidden, how: document.getElementById('introHow').hidden, next: document.getElementById('introNext').textContent, back: document.getElementById('introSkip').textContent, dots: document.querySelectorAll('#introDots span').length, top: document.getElementById('introDlg').scrollTop }));
+    await page.screenshot({ path: OUT + '/shared-take.png' });
+    check('the sheet of a shared book leads to two steps: first the link is copied', take.title === 'Take the book with you' && take.copy && take.how && take.next === 'Next' && take.back === 'Back' && take.dots === 2 && take.top === 0, JSON.stringify(take));
+    await page.click('#introNext'); await page.waitForTimeout(400);
+    const home = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: document.getElementById('introCopy').hidden, colors: !document.getElementById('introIcon').hidden, steps: [...document.querySelectorAll('#introHow > li')].filter((n) => !n.hidden).map((n) => n.innerText.replace(/\s+/g, ' ').trim().slice(0, 28)), next: document.getElementById('introNext').textContent, top: document.getElementById('introDlg').scrollTop }));
+    await page.screenshot({ path: OUT + '/shared-home.png' });
+    check('…then the Home Screen step as it always is, its icon and colours too, ending with where the link goes', home.title === 'Add it to your Home Screen' && home.copy && home.colors && home.steps.length === 3 && /^Open Bork Mark from your Hom/.test(home.steps[2]) && home.next === 'Done' && home.top === 0, JSON.stringify(home));
+    await page.click('#introNext'); await page.waitForTimeout(500);
+    check('…and back to the book’s sheet, not to Add a book', await page.evaluate(() => document.getElementById('gotDlg').open && !document.getElementById('introDlg').open && !document.getElementById('addDlg').open));
+  }
   check('what the folder holds shows as chips; the link and the button say what they are', card.chips === 'Audiobook, Book text' && card.link === 'Google Drive folder' && card.go === 'Download to library', JSON.stringify(card));
   await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-add.png' });
   await page.click('#gotGo'); await page.waitForSelector('#player:not([hidden])'); await page.waitForTimeout(1500);
