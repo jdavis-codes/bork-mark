@@ -1,10 +1,10 @@
 # Bork Mark
 
-An audiobook player that turns bookmarks into quotes. It runs entirely in the browser and is used mostly as a Home Screen app on an iPhone. The README describes the features, the file layout and deploying.
+An audiobook player that turns bookmarks into quotes. It runs entirely in the browser and is used mostly as a Home Screen app on an iPhone. The README introduces the app; `docs/` has the detail: `sharing.md`, `citations.md`, and `development.md` (the file layout, tests, versions and deploying). Keep the README short: new detail goes in `docs/`.
 
 ## Working on it
 
-- No build step: plain HTML, CSS and ES modules. `app.js` starts the app, and each part lives in a module under `js/` (see the README's table). Each module opens with a line saying what it holds.
+- No build step: plain HTML, CSS and ES modules. `app.js` starts the app, and each part lives in a module under `js/` (see the table in `docs/development.md`). Each module opens with a line saying what it holds.
 - The book text model (`js/text/`) doesn't care which file the text came from. File readers live in `js/sources/` and all return the shape described in `js/sources/index.js`. Text search is `js/text/search.js` (matching) and `js/search.js` (the sheet). Planned: a PDF as the book text (a new reader there).
 - Search is a way back into the audio, not a reader: a result opens only to its own paragraph. Keep it that way.
 - When adding a module, add it to the `SHELL` list in `sw.js`, or the app won't open offline.
