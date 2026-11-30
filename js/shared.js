@@ -234,11 +234,31 @@ function folderGone(b) {
 // one as this device last saw it in the file, which tells who changed what: in the file and
 // unknown here is new, and added; known but no longer in the file was deleted on another device,
 // and goes to Recently deleted here; known and no longer here was deleted here, and is not
-// brought back; changed only in the file is taken, changed here is kept (and sent).
+// brought back; changed only in the file is taken, changed here is kept (and sent). Where both
+// differ and that record can't say who changed it (a device new to the file has none), the one
+// changed last wins: each bookmark carries when its quote or note last changed (`edited`, noted
+// by `stampEdits` at every save). Before that, a device new to the file kept its own older note
+// and sent it over a newer one made elsewhere.
 const myEmail = () => ((settings.shareWho && settings.shareWho.email) || '').toLowerCase();
 const keyOf = (m) => String(Number(m.created) || 0);
 const sig = (m) => (m.status === 'done' ? (m.before || '') + '¦' + (m.after || '') : '') + '|' + (m.note || '');
 const stemOf = (name) => name.replace(DATA, '').replace(MARKS, '');
+// Notes when a bookmark's quote or note has changed since the last save (`drive.own`: each as it was then).
+function stampEdits(b) {
+  const own = b.drive.own || (b.drive.own = {}), now = Date.now();
+  for (const m of b.marks) {
+    const key = keyOf(m), s = sig(m);
+    if (own[key] !== undefined && own[key] !== s) m.edited = now;
+    own[key] = s;
+  }
+}
+// Whether the file's bookmark k is to replace m, which differs from it.
+function theirsWins(m, k, known) {
+  if (m.status === 'done' && k.status !== 'done') return false;
+  if (sig(m) === known) return true;                      // unchanged here since it was last seen in the file
+  if (known !== undefined && sig(k) === known) return false;   // unchanged there
+  return (Number(k.edited) || 0) > (m.edited || 0);
+}
 // own: [{ file, raw }] for each of one's files in the folder (raw: its bookmarks, or nothing when
 // it has not changed since it was read); all: the folder's files.
 function takeOwn(mine, own, all) {
@@ -261,7 +281,7 @@ function takeOwn(mine, own, all) {
   }
   const known = d.known || (d.known = {}), here = new Map(b.marks.map((m) => [keyOf(m), m]));
   let added = 0, taken = 0, gone = 0;
-  const add = (k) => { const m = markFrom(k); b.marks.push(m); here.set(keyOf(m), m); added++; };
+  const add = (k) => { const m = markFrom(k); b.marks.push(m); here.set(keyOf(m), m); if (d.own) d.own[keyOf(m)] = sig(m); added++; };
   for (const o of own) {
     if (!o.raw) continue;
     const main = o.file.id === d.data, there = new Map(o.raw.filter((k) => k.t <= b.duration + 1).map((k) => [keyOf(k), k]));
@@ -269,8 +289,14 @@ function takeOwn(mine, own, all) {
       const m = here.get(key);
       if (!m) { if (!(key in known)) add(k); if (main && !(key in known)) known[key] = sig(k); continue; }
       if (!main) continue;
-      if (sig(m) !== sig(k) && sig(m) === known[key] && !(m.status === 'done' && k.status !== 'done')) {
-        b.marks[b.marks.indexOf(m)] = { ...markFrom(k), id: m.id }; taken++;
+      if (sig(m) !== sig(k) && !theirsWins(m, k, known[key])) d.sum = '';   // this device's is the one to keep: sent again
+      else if (sig(m) !== sig(k)) {
+        // In place: an open note editor, and anything else holding the bookmark, keeps the same one.
+        const id = m.id;
+        for (const f of Object.keys(m)) delete m[f];
+        Object.assign(m, markFrom(k), { id });
+        if (d.own) d.own[key] = sig(m);   // taken, not changed here
+        taken++;
       }
       known[key] = sig(k);
     }
@@ -333,14 +359,21 @@ export async function publishMarks(b) {
   if (cur && cur.book === b && myEmail()) {
     const mine = cur;
     try {
-      const f = await drive.folder(b.drive.folder), own = [];
+      const list = () => drive.folder(b.drive.folder);
+      const f = await list().catch((err) => { if (err.status) throw err; return new Promise((r) => setTimeout(r, 2500)).then(list); }), own = [];   // no answer: once more
+      // One's file is no longer in the folder (binned, as leaving on another device does): made again.
+      if (b.drive.data && !f.files.some((x) => x.id === b.drive.data)) { b.drive.data = ''; b.drive.mine = ''; b.drive.known = {}; b.drive.dataSeen = ''; }
       for (const file of readerFiles(f.files).filter((x) => DATA.test(x.name))) {
         if (file.id === b.drive.data && file.modified === b.drive.dataSeen) { own.push({ file }); continue; }
         const { person, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
         if (file.id === b.drive.data || person.email.toLowerCase() === myEmail()) own.push({ file, raw });
       }
       if (cur === mine) takeOwn(mine, own, f.files);
-    } catch (err) { detail('own bookmarks not read before sending: ' + said(err)); }
+    } catch (err) {
+      // Not sent unread: that would write over whatever another device has put there since.
+      detail('own bookmarks not read before sending: ' + said(err));
+      throw Object.assign(new Error('The shared folder could not be read, so your bookmarks were not sent: ' + said(err)), { status: err.status });
+    }
   }
   const sum = marksSum(b);
   if (!b.drive.stem) b.drive.stem = fileSafe(by) + '-' + crypto.randomUUID().slice(0, 4);
@@ -468,7 +501,7 @@ async function sync() {
   renderSync();
 }
 function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
-onSave(() => { if (cur && cur.book.drive) later(); });
+onSave(() => { if (cur && cur.book.drive) { stampEdits(cur.book); later(); } });
 $('marksBtn').addEventListener('click', renderSync);
 const syncNow = () => work('Syncing', async (mine) => {
   renderSync();
