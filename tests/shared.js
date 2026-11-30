@@ -95,15 +95,16 @@ function drive() {
   const guide = await page.evaluate(() => ({ note: !document.getElementById('introShared').hidden && document.getElementById('introShared').textContent, add: document.getElementById('addDlg').open }));
   check('someone new arriving by a link gets the guide, with a note that a book was shared', /shared a book with you/.test(guide.note) && !guide.add, JSON.stringify(guide));
   await page.waitForSelector('dialog.welcome', { state: 'detached' }); await page.screenshot({ path: OUT + '/shared-guide.png' });
+  // The step on adding a book gives way to one, first of all, on what a book is made of.
+  const kinds = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, body: document.getElementById('introBody').textContent, shown: !document.getElementById('introKinds').hidden, rows: [...document.querySelectorAll('#introKinds b')].map((n) => n.textContent).join(','), fits: document.getElementById('introDlg').scrollHeight <= document.getElementById('introDlg').clientHeight + 1 }));
+  check('the guide opens on what a book is made of, which fits without scrolling', kinds.shown && kinds.title === 'Bork Mark merges multiple formats' && kinds.body === 'Just an audio file is required.' && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.fits, JSON.stringify(kinds));
+  await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' });
   await page.click('#introNext');
   check('the note is only on the first step', await page.$eval('#introShared', (n) => n.hidden));
-  // The step on adding a book gives way to a last one on what a book is made of.
   const titles = [await page.textContent('#introTitle')];
   while (await page.textContent('#introNext') === 'Next') { await page.click('#introNext'); titles.push(await page.textContent('#introTitle')); }
-  const kinds = await page.evaluate(() => ({ shown: !document.getElementById('introKinds').hidden, rows: [...document.querySelectorAll('#introKinds b')].map((n) => n.textContent).join(','), next: document.getElementById('introNext').textContent }));
-  check('the guide ends on what a book is made of, in place of the step on adding one', kinds.shown && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.next === 'See the book' && !titles.includes('Add a book') && titles[titles.length - 1] === 'What a book is made of',
-    JSON.stringify({ kinds, titles }));
-  await page.waitForTimeout(400); await page.screenshot({ path: OUT + '/shared-kinds.png' });
+  check('the rest of the guide follows, without the step on adding a book, and ends by showing the book', !titles.includes('Add a book') && titles.some((t) => /Home Screen|Install|all set/.test(t)), JSON.stringify(titles));
+  check('…its last button says so', await page.textContent('#introNext') === 'See the book');
   await page.click('#introNext');
   await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
   const first = await page.evaluate(() => ({ sheet: document.getElementById('gotDlg').open, add: document.getElementById('addDlg').open, intro: document.getElementById('introDlg').open, holds: document.getElementById('gotHolds').textContent, link: document.getElementById('gotLink').href, hash: location.hash }));

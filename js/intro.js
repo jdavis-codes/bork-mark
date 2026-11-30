@@ -26,10 +26,10 @@ let introAt = 0;
 // Someone arriving by a link to a shared book sees the guide first, with a note on its first step
 // saying so; `after` then opens Add a book with that link, however the guide is closed.
 let after = null;
-// For them the step on adding a book gives way to one, at the end, on what a book is made of:
+// For them the step on adding a book gives way to one, at the start, on what a book is made of:
 // they have a book coming, and this is what its folder may hold and what they can add to their own.
-const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'What a book is made of', kinds: true,
-  body: 'Only the audio is needed. The rest can be added to any book, now or later.' };
+const KINDS = { art: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6', title: 'Bork Mark merges multiple formats', kinds: true,
+  body: 'Just an audio file is required.' };
 // A shared book's link, when there is one: on an iPhone the Home Screen step then says how to
 // take the book along, since the app on the Home Screen keeps its own books and a link only ever
 // opens in Safari. `only`: that step by itself, opened from the shared book's sheet (showHome).
@@ -41,7 +41,7 @@ const TAKE = { art: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.500 1.500M14 11a5
   body: 'This link opened in Safari, but books are best kept in the Home Screen app, which has a library of its own. Copy the link now, then add the book there.' };
 const along = () => onIOS && !!link && !installed();
 const withTake = (list) => (along() ? list.flatMap((s) => (s.home ? [TAKE, s] : [s])) : list);
-const steps = () => withTake(only ? INTRO.filter((s) => s.home) : after ? [...INTRO.filter((s) => !s.adds), KINDS] : INTRO);
+const steps = () => withTake(only ? INTRO.filter((s) => s.home) : after ? [KINDS, ...INTRO.filter((s) => !s.adds)] : INTRO);
 // Chrome, Edge and other Chromium browsers let a page offer its own install
 // button: they hand over an event to keep, and the button replays it. Safari
 // has nothing like it, so there the guide shows the steps instead.
