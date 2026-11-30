@@ -4,7 +4,7 @@
 //   POST /feedback   { message, app, agent }  ->  { ok, url, number }
 //
 // It writes the message as an issue on GitHub, signed by the token in GITHUB_TOKEN, so someone
-// with no GitHub account can send feedback. Setting it up is in the README ("The worker").
+// with no GitHub account can send feedback. Setting it up is in docs/development.md ("The worker").
 //
 // Anyone can find this address, so every request is checked: it must come from the app's site
 // (ORIGINS), be short, and each address sends only a few a minute (LIMITER in wrangler.toml).

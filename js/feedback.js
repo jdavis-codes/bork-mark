@@ -4,10 +4,12 @@ import { log } from './log.js';
 import { $, toast } from './ui/dom.js';
 import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
-// The worker's address (worker/, and the README's "The worker"). It holds the GitHub token and
-// writes the issue, so no GitHub account is needed. Empty means there is no form, only the link
-// to GitHub. The copy run from the source files has a stand-in, which its tests answer.
-const WORKER = '' || (CHANNEL === 'local' ? 'https://worker.test' : '');
+// The worker's address (worker/, and "The worker" in docs/development.md). It holds the GitHub
+// token and writes the issue, so no GitHub account is needed. The development copy sends to the
+// worker built from develop, and the copy run from the source files to a stand-in its tests
+// answer. Empty would leave only the link to GitHub.
+const WORKER = CHANNEL === 'local' ? 'https://worker.test'
+  : 'https://' + (CHANNEL === 'dev' ? 'develop-' : '') + 'bork-mark.jdavis-codes.workers.dev';
 const MAX = 4000;   // the worker's limit too
 
 // What a report needs besides the message: which copy this is, and where it runs. The log is
