@@ -142,6 +142,7 @@ audio.addEventListener('timeupdate', () => {
   if (!$('mini').hidden) renderMini();
   if (sleep && sleep.end != null) checkSleep();
   trackFigures();
+  if (bar.chapter >= 0 && chapterAt(cur.book, audio.currentTime).i !== bar.chapter) updatePositionState();   // into another chapter: the lock screen's bar starts again
 });
 audio.addEventListener('error', () => {
   // Unloading the previous book can raise a stray error; only a real one for this book counts.
@@ -331,7 +332,7 @@ export function setMediaSession() {
       artwork: cur.coverUrl ? [{ src: cur.coverUrl, sizes: '512x512' }] : [],
     });
   }
-  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) {} };
+  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { if (fn) log('lock screen: ' + action + ' refused (' + e.name + ')'); } };
   on('play', () => { log('button: play'); play(); });
   on('pause', () => {
     // With the silent loop running, iOS can show "pause" while the book is
@@ -343,15 +344,24 @@ export function setMediaSession() {
   // or headset still sends next / previous.
   on('seekbackward', settings.lockSeek ? () => { log('button: skip back'); seek(audio.currentTime - settings.skipBack); sound('back'); } : null);
   on('seekforward', settings.lockSeek ? () => { log('button: skip forward'); seek(audio.currentTime + settings.skipFwd); sound('fwd'); } : null);
+  // Dragging the lock screen's progress bar.
+  on('seekto', (d) => { if (d.seekTime == null) return; const t = bar.start + d.seekTime; log('button: seek to ' + fmt(t)); seek(t); });
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
+  updatePositionState();
 }
+// What the lock screen's progress bar spans: the whole book, or (settings.lockBar) the chapter
+// being played, when the book has more than one. `bar` is where the bar starts in the book and
+// which chapter it shows (-1: the whole book).
+const bar = { start: 0, chapter: -1 };
 function updatePositionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
-  if (!isFinite(audio.duration) || !audio.duration) return;
+  if (!cur || !isFinite(audio.duration) || !audio.duration) return;
+  const t = Math.min(audio.currentTime, audio.duration), c = chapterAt(cur.book, t), byChapter = settings.lockBar === 'chapter' && c.count > 1;
+  const start = byChapter ? c.start : 0, length = byChapter ? Math.min(c.end, audio.duration) - c.start : audio.duration;
+  if (!(length > 0)) return;
+  bar.start = start; bar.chapter = byChapter ? c.i : -1;
   try {
-    navigator.mediaSession.setPositionState({
-      duration: audio.duration, playbackRate: audio.playbackRate, position: Math.min(audio.currentTime, audio.duration),
-    });
+    navigator.mediaSession.setPositionState({ duration: length, playbackRate: audio.playbackRate, position: Math.max(0, Math.min(length, t - start)) });
   } catch (e) {}
 }

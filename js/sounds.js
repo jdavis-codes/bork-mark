@@ -11,7 +11,14 @@ import { settings } from './state.js';
 // screen. It stops itself after a while so a forgotten pause costs no battery.
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const KEEP_ALIVE_MS = 15 * 60 * 1000;
-let keep = null, keepTimer = null;
+let keep = null, keepTimer = null, keepKind = '';
+// The loop's clip, by settings.keepLoop: 10 s, or half a second. Being tried (2026-11-30): while the
+// book is paused the loop is the only thing playing, and with the 10 s clip iOS took the loop for
+// what the lock screen shows (pause offered for a paused book, a bar at 0:00 that would not drag,
+// the book started again when the app came back). WebKit leaves a sound under about a second out
+// of that, so the short clip may hold the session without being shown.
+const CLIP = { long: 10, short: 0.5 };
+const loopKind = () => (settings.keepLoop === true ? 'long' : CLIP[settings.keepLoop] ? settings.keepLoop : 'off');
 export let keepOn = false;
 // A mono PCM WAV file of n samples, 8 or 16 bits. Returns the buffer and a
 // view on it; the samples start at byte 44.
@@ -31,12 +38,13 @@ function silentWav(seconds) {
 }
 export function keepAlive(on) {
   clearTimeout(keepTimer);
-  if (!standalone) return;
+  const kind = loopKind();
+  if (!standalone || (on && kind === 'off')) return;
   if (on) {
-    if (!keep) { keep = new Audio(URL.createObjectURL(silentWav(10))); keep.loop = true; }
+    if (!keep) { keep = new Audio(URL.createObjectURL(silentWav(CLIP[kind]))); keep.loop = true; keepKind = kind; }
     if (keepOn && !keep.paused) return;
     keepOn = true;
-    keep.play().then(() => log('keep-alive: on'), (e) => { keepOn = false; log('keep-alive failed: ' + e.name); });
+    keep.play().then(() => log('keep-alive: on (' + CLIP[kind] + ' s clip)'), (e) => { keepOn = false; log('keep-alive failed: ' + e.name); });
   } else if (keepOn) {
     keepOn = false;
     keep.pause();
@@ -47,6 +55,17 @@ export function keepAlive(on) {
 export function keepAliveLater() {
   if (keepOn) keepTimer = setTimeout(() => keepAlive(false), KEEP_ALIVE_MS);
 }
+// The two ways of holding on to the audio session, as set in Settings → Diagnostics: the loop
+// above, and telling Safari outright that the app plays audio (being tried: it may do the
+// loop's job). Called at launch and when either setting changes.
+export function applyAudio() {
+  // Another clip, or none: the loop stops, and the next play starts the one chosen.
+  if (keep && loopKind() !== keepKind) { keepAlive(false); URL.revokeObjectURL(keep.src); keep = null; }
+  const session = navigator.audioSession, type = settings.audioPlayback ? 'playback' : 'auto';
+  if (!session || session.type === type) return;
+  try { session.type = type; log('audio session: ' + type); } catch (e) { log('audio session refused: ' + e.name); }
+}
+applyAudio();
 
 // ---------- sounds ----------
 // Short tones that confirm an action when the phone is out of sight: two
