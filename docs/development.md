@@ -44,6 +44,10 @@ Setting it up, once:
 
 `worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
 
+Without a terminal, Cloudflare can build it from the repository instead: Workers & Pages, Create, import the repository, with the root directory `worker` and the deploy command `npx wrangler deploy`; then add `GITHUB_TOKEN` as a secret under the worker's Settings, Runtime variables and secrets (not under Build, and as a Secret, not a variable: a variable's value is printed in build logs), and deploy. That is how the running worker is set up, so a push to the production branch chosen there (Settings, Build) publishes it.
+
+Every other branch is built as a preview, a second copy of the worker with an address named after the branch. The one for `develop` is `https://develop-bork-mark.jdavis-codes.workers.dev`, and the development copy of the app sends its feedback there. A preview takes nothing from the worker's own settings: its variables and rate limit are the `previews` part of `wrangler.toml`, and its `GITHUB_TOKEN` is a second secret, under Previews Base. The preview command (Settings, Build, Previews Base) is `npx wrangler preview --cwd worker`, because preview builds start at the top of the repository whatever their root directory says.
+
 ## Tests
 
 ```sh

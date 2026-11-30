@@ -1,8 +1,11 @@
-# The worker's settings. From this folder: `npx wrangler deploy` (see the README, "The worker").
+# The worker's settings. From this folder: `npx wrangler deploy` (see docs/development.md, "The worker").
 # The GitHub token is not here: it is a secret, set once with `npx wrangler secret put GITHUB_TOKEN`.
 name = "bork-mark"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+# A branch other than the production one is built as a preview with an address named after it:
+# develop is develop-bork-mark.…, which the development copy of the app sends to.
+preview_urls = true
 
 [vars]
 # Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
@@ -17,3 +20,54 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 5
   period = 60
+
+# Keep the worker's log lines in Cloudflare (Observability). They say what GitHub answered when
+# a message could not be passed on; the messages themselves are never logged. These are the
+# dashboard's settings written out, so a deploy from here does not undo them.
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+# Previews take nothing from the settings above, so theirs are written out again here. Their
+# GITHUB_TOKEN is a secret of its own too (Settings, Runtime variables and secrets, Previews Base).
+[previews.vars]
+REPO = "jdavis-codes/bork-mark"
+ORIGINS = "https://jdavis-codes.github.io"
+
+[[previews.ratelimits]]
+name = "LIMITER"
+namespace_id = "1002"
+
+  [previews.ratelimits.simple]
+  limit = 5
+  period = 60
+
+[previews.observability]
+enabled = true
+head_sampling_rate = 1
+
+[previews.observability.issues]
+enabled = false
+
+[previews.observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[previews.observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
