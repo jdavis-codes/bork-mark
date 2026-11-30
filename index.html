@@ -748,19 +748,58 @@
   #infoList { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 14px 0; }
   #infoDlg > p { margin-bottom: 12px; }
   /* the Sharing sheet: how it works as numbered steps, then how this book stands and what can be done */
-  #shareHow { list-style: none; counter-reset: how; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
-  #shareHow li { counter-increment: how; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 10px; align-items: start; font-size: 0.95rem; }
-  #shareHow li::before { content: counter(how); width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
-  #shareHow b { display: block; }
-  #shareHow span { color: var(--muted); }
-  .sharebox { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 10px; }
+  /* the Sharing sheet: who is reading and the link at the top, then how it works, each step shown with a piece of the app */
+  .sharebox { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; }
   .sharebox p { margin: 0; font-size: 0.9rem; }
-  .sharebox .row { gap: 8px; flex-wrap: wrap; }
-  .sharebox a { color: var(--accent); font-size: 0.9rem; }
-  .sharebox a[hidden] { display: none; }
-  #shareBeta { font-size: 0.82rem; }
-  #shareBeta a { font-size: inherit; }
-  #shareStop { color: var(--warn); }
+  .sharebox p:empty { display: none; }
+  .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
+  .sharebox > button[hidden], .sharebox a[hidden] { display: none; }
+  .sharebox > button svg, #shareFolder svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #shareFolder { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--accent); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+  .readers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .readers[hidden] { display: none; }
+  .readers li { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 0.88rem; font-weight: 600; }
+  .readers .face { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: #fff; background: hsl(var(--hue, 150) 45% 42%); }
+  .readers .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .readers li.nobody { background: none; border: 1.5px dashed var(--line); color: var(--muted); font-weight: 500; padding: 4px 11px 4px 4px; }
+  .readers li.nobody .face { background: none; color: var(--muted); font-size: 1rem; font-weight: 500; }
+  #shareSync[data-state] g { display: none; }
+  #shareSync[data-state="synced"] .s-synced, #shareSync[data-state="closed"] .s-closed, #shareSync[data-state="stale"] .s-up, #shareSync[data-state="going"] .s-up { display: inline; }
+  #shareSync svg { stroke-linejoin: round; }
+  #shareSync[data-state="stale"] { color: var(--accent); background: var(--tint); }
+  #shareSync[data-state="going"] { color: var(--accent); pointer-events: none; animation: sync-going 1.2s ease-in-out infinite alternate; }
+  @media (prefers-reduced-motion: reduce) { #shareSync[data-state="going"] { animation: none; opacity: 0.5; } }
+  .howhead { margin: 22px 0 10px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  #shareHow { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+  #shareHow > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; font-size: 0.93rem; }
+  #shareHow > li > svg { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--tint); color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #shareHow > li > div > b { display: block; margin-top: 1px; }
+  #shareHow > li > div > span { display: block; color: var(--muted); line-height: 1.4; }
+  #shareHow .hownote { margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
+  #shareHow .hownote[hidden] { display: none; }
+  /* the pieces of the app, shown as they look; they do nothing */
+  .howshow { margin-top: 10px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  .howshow svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .drivelist { display: grid; gap: 7px; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 0.85rem; }
+  .drivelist > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .drivelist svg { color: var(--accent); }
+  .drivelist .dpath { color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .linkcard { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--soft); font-size: 0.82rem; line-height: 1.3; }
+  .linkcard img { width: 52px; height: 52px; flex: none; padding: 6px; border-radius: 9px; background: #f5f4f0; }
+  .linkcard b, .linkcard span { display: block; }
+  .howshow.mark { padding: 10px 12px 12px; gap: 8px; border-radius: 10px; border: 1px solid var(--line); }
+  .howshow.mark .quote { font-size: 0.92rem; line-height: 1.5; }
+  .howshow.mark .marknote { font-size: 0.85rem; padding: 7px 10px; }
+  .howshow.mark .playpill svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+  .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pills .then { color: var(--muted); }
+  .syncpill.quiet { background: var(--soft); color: var(--muted); }
+  .sharefoot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; justify-items: start; }
+  .sharefoot p { margin: 0; }
+  #shareBeta { font-size: 0.8rem; }
+  #shareBeta[hidden], #shareStop[hidden] { display: none; }
+  #shareBeta a { color: var(--accent); }
+  #shareStop { color: var(--warn); padding: 6px 0; font-size: 0.92rem; font-weight: 600; }
   .subnote { color: var(--muted); font-size: 0.8rem; margin: 2px 0 0; }
   .subnote:empty { display: none; }
   .filerow { display: grid; gap: 2px; min-width: 0; }
@@ -1427,25 +1466,61 @@
 
 <!-- Sharing through a Google Drive folder (shared.js) -->
 <dialog id="shareDlg" class="bottom pinhead">
-  <div class="row spread sheethd"><h2 id="shareTitle" tabindex="-1" autofocus>Share this book</h2><button id="shareClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="sharebox">
-    <p id="shareText" class="muted"></p>
-    <div class="row">
-      <button id="shareGo" class="small primary">Share this book…</button>
-      <button id="shareLink" class="small primary">Send the link</button>
-      <button id="sharePush" class="small">Publish my bookmarks</button>
-      <button id="shareStop" class="small" hidden>Stop sharing</button>
-    </div>
-    <a id="shareFolder" target="_blank" rel="noopener" hidden>Open the folder in Google Drive</a>
-    <p id="shareBeta" class="muted">Sharing a book and sending bookmarks need a Google sign-in, which for now is open only to beta testers. To be put on the list, email <a href="mailto:james@jdavis.dog">james@jdavis.dog</a>.</p>
+  <div class="row spread sheethd"><h2 id="shareTitle" tabindex="-1" autofocus>Share this book</h2>
+    <span class="headright">
+      <!-- how one's own bookmarks stand in the folder: data-state is synced, going, stale or closed (renderSync) -->
+      <button id="shareSync" class="iconbtn" data-state="synced" hidden><svg viewBox="0 0 24 24" aria-hidden="true">
+        <g class="s-synced"><path d="M7.500 19a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 19z"/><path d="M9.500 14.500l2 2 3.500-3.500"/></g>
+        <g class="s-up"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></g>
+        <g class="s-closed"><path d="M7.500 19a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 19z"/><path d="M4 4l16 16"/></g>
+      </svg></button>
+      <button id="shareClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </span>
   </div>
-  <ol id="shareHow">
-    <li><div><b>The book lives in a Google Drive folder</b><span>Its audio, its text and its chapter names. Sharing a book of yours uploads them to a folder of its own, inside a “Bork Mark” folder in your Drive.</span></div></li>
-    <li><div><b>Send the link</b><span>Anyone who opens it gets the book in Bork Mark, on their own device. They need no Google account to listen and read along.</span></div></li>
-    <li><div><b>Everyone’s bookmarks, together</b><span>Bookmarks and notes show in each other’s Bookmarks, under the reader’s first name. Each reader’s are a file of their own in the folder, which also reads well in Drive.</span></div></li>
-    <li><div><b>Yours are sent as you make them</b><span>For now, only for whoever shared the book: other readers’ bookmarks stay on their own devices. Once you have signed in to Google, that is. A sign-in lasts about an hour; after that a cloud button in Bookmarks takes one tap to sign in again and send what is new.</span></div></li>
-    <li><div><b>Who can see it</b><span>Anyone with the link can download the book and read the bookmarks, so share only what you may share. Stop sharing moves the folder to your Drive’s bin; a reader who leaves takes their bookmarks out of it.</span></div></li>
-  </ol>
+  <div class="sharebox">
+    <ul id="shareWho" class="readers" aria-label="Readers" hidden></ul>
+    <p id="shareText" class="muted"></p>
+    <button id="shareGo" class="primary">Share this book…</button>
+    <button id="shareLink" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Send the link</button>
+    <a id="shareFolder" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open in Google Drive</a>
+  </div>
+
+  <h3 class="howhead">How it works</h3>
+  <ul id="shareHow">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <div><b>A folder in Google Drive</b><span>The sharer’s Drive holds the book, and one file of bookmarks per reader.</span>
+        <div class="howshow drivelist" aria-hidden="true">
+          <div class="dpath">Bork Mark › <span id="howFolder">This book</span></div>
+          <div><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z"/></svg>Audiobook</div>
+          <div><svg viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6"/></svg>Book text</div>
+          <div><svg viewBox="0 0 24 24"><path d="M5 5h14v10h-8l-4 4v-4H5z"/></svg>Notes <span class="muted">· one per reader</span></div>
+        </div></div></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg>
+      <div><b>The link is all they need</b><span>It opens the book in Bork Mark on their own phone. No Google account needed to listen.</span>
+        <div class="howshow linkcard" aria-hidden="true"><img src="icons/borky.svg" alt=""><div><b>Listen and take notes together on BorkMark</b><span class="muted">Someone shared an audiobook with you.</span></div></div></div></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.400"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
+      <div><b>Bookmarks side by side</b><span>Each reader’s show in Bookmarks under their first name.</span>
+        <div class="howshow mark theirs" aria-hidden="true">
+          <div class="marktop"><span class="where"><b class="who">Ana</b> · Chapter 1</span><span class="playpill"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg>4:12</span></div>
+          <p class="quote">It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.</p>
+          <p class="marknote">The whole book in one line.</p>
+        </div></div></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></svg>
+      <div><b>Yours go up as you make them</b><span>While you’re signed in to Google, about an hour. After that, tap the cloud to sign in again.</span>
+        <div class="howshow pills" aria-hidden="true">
+          <span class="syncpill quiet"><svg viewBox="0 0 24 24"><path d="M7.500 19a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 19z"/><path d="M9.500 14.500l2 2 3.500-3.500"/></svg>Synced</span>
+          <svg class="then" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <span class="syncpill"><svg viewBox="0 0 24 24"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></svg>Not synced</span>
+        </div>
+        <span id="howOwnerOnly" class="hownote">For now, only the sharer’s bookmarks are sent. Other readers’ stay on their devices.</span></div></li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      <div><b>Anyone with the link can see it</b><span>The book and every reader’s bookmarks, so share only what you may share.</span></div></li>
+  </ul>
+
+  <div class="sharefoot">
+    <button id="shareStop" class="plain" hidden>Stop sharing</button>
+    <p id="shareBeta" class="muted">Sharing and syncing need a Google sign-in, open for now only to beta testers. To join, email <a href="mailto:james@jdavis.dog">james@jdavis.dog</a>.</p>
+  </div>
 </dialog>
 
 <dialog id="figsDlg" class="bottom tall">
