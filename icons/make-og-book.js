@@ -15,6 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const W = 1200, H = 630;
 const BARK_AT = 650;
 const INK = '#1c1b19', PINK = '#ff96dd', HIGHLIGHT = '#ffc8ec';
+const COVER = '#e6dfcc';   // the cover: a light cream, a little darker than the background
 // A <mark> in a line is highlighted
 const CARDS = [
   { file: 'og-book.png', title: 'Bork Mark', line: 'A browser-based audiobook player that transcribes <mark>bookmarks into quotes</mark>, on the go.' },
@@ -42,7 +43,7 @@ const ribbonD = `M ${RIB.x} -20 V ${RIB.end} l ${RIB.w / 2} -24 l ${RIB.w / 2} 2
 const shadow = (d, k = 1, o = 0.3) => `<path transform="translate(${SH * k} ${SH * k})" d="${d}" style="fill:#2d2d2d;opacity:${o}"/>`;
 const book = `<svg class="book" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
   ${shadow(coverD)}
-  <path d="${coverD}" style="fill:#fff;stroke:${INK};stroke-width:${LW};stroke-linejoin:round"/>
+  <path d="${coverD}" style="fill:${COVER};stroke:${INK};stroke-width:${LW};stroke-linejoin:round"/>
   ${shadow(pageD, 1.3, 0.4)}
   <path d="${pageD}" style="fill:#fffdf8;stroke:${INK};stroke-width:${LW};stroke-linejoin:round"/>
   <path d="M ${G} -20 V ${(FLOOR - LW * 1.6).toFixed(1)}" style="fill:none;stroke:${INK};stroke-width:${LW * 0.6};stroke-linecap:round"/>
