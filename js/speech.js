@@ -13,8 +13,8 @@ const MODEL = 'onnx-community/whisper-tiny.en_timestamped';
 let altRuntime = false;   // fetch the model's runtime from the second host
 export let asrWorker = null, asrSeq = 0, modelState = 'idle';   // idle | loading | ready | failed
 const asrJobs = new Map();
-function asrRequest(pcm) {
-  return ask({ audio: pcm || null, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
+function asrRequest(pcm, words) {
+  return ask({ audio: pcm || null, words, model: MODEL, device: 'wasm', alt: altRuntime }, pcm ? [pcm.buffer] : []);
 }
 // Sends one request to the worker; the reply resolves it.
 function ask(message, transfer = []) {
@@ -66,12 +66,13 @@ export async function embed(texts) {
 // and the wait is gone; if such crashes return, it was `SETTLE` here.
 const launchedAt = Date.now();
 let readyAt = 0;
-export async function transcribe(pcm) {
+// `words`: also ask when each word was said (the earlier way of placing a bookmark, see listen.js).
+export async function transcribe(pcm, words = false) {
   if (modelState !== 'ready') await warmModel();   // let go in the background, or never loaded
   const ago = (t) => Math.round((Date.now() - t) / 1000) + ' s';
   detail('transcribing ' + Math.round(pcm.length / 16000) + ' s of audio, ' + ago(readyAt) + ' after the model loaded, ' + ago(launchedAt) + ' after the app opened');
   const secs = Math.round(pcm.length / 16000);   // read now: sending the audio to the worker empties it here
-  const r = await asrRequest(pcm);
+  const r = await asrRequest(pcm, words);
   log('transcribed ' + secs + ' s of audio in ' + (r.runMs / 1000).toFixed(1) + ' s');
   return r;
 }

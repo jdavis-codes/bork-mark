@@ -58,6 +58,7 @@ export function renderSettings() {
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
   $('speechRuntime').value = settings.speechRuntime;
+  $('markPlace').value = settings.markPlace === 'words' ? 'words' : 'cut';
   $('citeStyle').value = settings.citeStyle; $('citeTime').checked = settings.citeTime;
   if (document.activeElement !== $('citeTimeText')) $('citeTimeText').value = settings.citeTimeText;
   $('citeTimeField').hidden = !settings.citeTime;
@@ -91,6 +92,7 @@ function readSettings() {
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
   settings.speechRuntime = $('speechRuntime').value || 'auto';
+  settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
   settings.citeTime = $('citeTime').checked;
   settings.citeTimeText = $('citeTimeText').value.trim() || DEFAULTS.citeTimeText;
   settings.sounds = $('sounds').checked; settings.figAlert = $('figAlert').checked; settings.figPause = $('figPause').checked;
