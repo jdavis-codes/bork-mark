@@ -151,6 +151,9 @@ async function failed(id, err) {
   log('adding failed: ' + ((err && err.message) || err));
   await store('remove', id).catch(() => {});
   addBusy(false);
+  // No on-device file storage at all: an iPhone in Lockdown Mode switches it off for web pages
+  // (and the speech model's runtime with it), and so do some private windows.
+  if (!navigator.storage || !navigator.storage.getDirectory) { warn('This browser can’t keep books on the device here. On an iPhone in Lockdown Mode, turn Lockdown Mode off for this site (Settings → Privacy & Security → Lockdown Mode → Configure Web Browsing), then reload. A private window can cause this too.'); return; }
   warn('Could not add this book: ' + ((err && err.message) || err));
 }
 // Adds the book in a shared folder, from whichever sheet is open: `look` is the folder as already
