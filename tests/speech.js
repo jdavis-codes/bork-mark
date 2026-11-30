@@ -31,7 +31,7 @@ const named = (page, value) => page.waitForFunction((v) => JSON.parse(localStora
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   }, state);
-  await show('hidden'); await page.waitForTimeout(300); await show('visible');   // back for under 1.5 s: the bookmark below loads it
+  await show('hidden'); await page.waitForTimeout(4400); await show('visible');   // hidden past the moment the model is kept for another job (4 s, with quotes found while locked); back for under 1.5 s: the bookmark below loads it
   check('model let go in the background', (await logLines(page, /speech model let go/)).length === 1);
   // From a search result: bookmark it, then play from it.
   await page.click('#searchBtn'); await page.keyboard.type('chopped corn'); await page.waitForTimeout(500);
