@@ -5,7 +5,7 @@ import { logLines } from './log.js';
 import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
-import { retuneSounds } from './sounds.js';
+import { applyAudio, retuneSounds } from './sounds.js';
 import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings } from './state.js';
 import { renderSwatches } from './theme.js';
@@ -46,6 +46,8 @@ export function renderSettings() {
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
+  $('keepLoop').checked = settings.keepLoop;
+  $('audioPlayback').checked = settings.audioPlayback && !!navigator.audioSession; $('audioPlayback').disabled = !navigator.audioSession;
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
   $('markPlace').disabled = settings.speechModel === 'moonshine';   // it has no word timings
@@ -82,6 +84,8 @@ function readSettings() {
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
+  settings.keepLoop = $('keepLoop').checked;
+  if (!$('audioPlayback').disabled) settings.audioPlayback = $('audioPlayback').checked;
   settings.speechRuntime = $('speechRuntime').value || 'auto';
   settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
   if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
@@ -94,7 +98,7 @@ function readSettings() {
   if (settings.sounds && (changed >= 0 || settings.soundVolume !== loud)) retuneSounds(['mark', 'fwd', 'figure'][Math.max(0, changed)]);
   save(true);
   if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
-  renderSettings(); setMediaSession(); runQueue();
+  renderSettings(); setMediaSession(); applyAudio(); runQueue();
   if (JSON.stringify(settings.capture) !== was) requoteAll();
 }
 $('settingsDlg').addEventListener('change', readSettings);
