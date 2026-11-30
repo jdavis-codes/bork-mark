@@ -403,13 +403,15 @@
   @media (prefers-color-scheme: dark) {
     .ghlabel, .ghlabel.deep { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 65%, #fff); }
   }
-  /* Send on the left, the label on the right, both one height; what happened is said underneath. */
+  /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
+     label's colours. What happened is said underneath. */
   .feedbackrow { align-items: stretch; }
   .feedbackrow #feedbackSend { border: 1px solid transparent; }
-  #feedbackLabel { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 10px 12px; color: var(--muted); }
+  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
+  #feedbackLabel:not(.ghlabel) { color: var(--muted); }
+  #feedbackLabel::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
   #feedbackDone { flex-basis: 100%; }
   #feedbackDone:empty { display: none; }
-  #feedbackLabel::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); color: var(--muted); }
   #menu button .labelwhat { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }

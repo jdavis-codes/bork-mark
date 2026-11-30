@@ -25,16 +25,24 @@ const text = $('feedbackText'), send = $('feedbackSend'), done = $('feedbackDone
 // colours). They are asked for at the first tap, so nothing is fetched until someone wants one.
 const labelBtn = $('feedbackLabel');
 let labels = null, label = null;   // [{ name, color, description }]; the one chosen
-function pill(l) {
-  const n = el('span', 'ghlabel', l.name);
+// Gives n a label's colours: its own as the background, and dark or light words by how bright that is.
+function paint(n, l) {
   const hex = /^[0-9a-f]{6}$/i.test(l.color) ? l.color : 'cccccc';
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const bright = (r * 299 + g * 587 + b * 114) / 1000;
   n.style.setProperty('--c', '#' + hex);
-  if (bright < 150) n.classList.add('deep'); else if (bright > 235) n.classList.add('pale');
+  n.classList.add('ghlabel');
+  n.classList.toggle('deep', bright < 150);
+  n.classList.toggle('pale', bright > 235);
   return n;
 }
-function showLabel() { labelBtn.replaceChildren(label ? pill(label) : 'Label'); }
+const pill = (l) => paint(el('span', '', l.name), l);
+// The button is itself the chosen label's pill, or says Label.
+function showLabel() {
+  labelBtn.textContent = label ? label.name : 'Label';
+  labelBtn.classList.remove('ghlabel', 'deep', 'pale');
+  if (label) paint(labelBtn, label);
+}
 labelBtn.addEventListener('click', async () => {
   if (!labels) {
     labelBtn.disabled = true;
