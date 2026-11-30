@@ -108,8 +108,8 @@ function drive() {
   }
   const titles = seen.map((x) => x.title), k = seen.findIndex((x) => x.kinds), kinds = seen[k] || {};
   check('the guide says what a book is made of, in place of the step on adding one, and it fits without scrolling', !titles.includes('Add a book') && kinds.title === 'Bork Mark merges multiple formats' && kinds.body === 'Just an audio file is required.' && kinds.rows === 'Audiobook,Book text,Page scan,Extras' && kinds.fits, JSON.stringify({ titles, kinds }));
-  check(ENGINE === 'webkit' ? '…just before the two steps about the Home Screen: what such an app is, with the link to copy, then how to add it' : '…just before the step on installing it',
-    ENGINE === 'webkit' ? titles[k + 1] === 'It works best as a Home Screen app' && titles[k + 2] === 'Add it to your Home Screen' && k + 2 === titles.length - 1 : k === titles.length - 2, JSON.stringify(titles));
+  check('…just before the two steps about the app: what it is to have it as one, then how to add it',
+    /^It works best as an app/.test(titles[k + 1] || '') && k + 2 === titles.length - 1 && (ENGINE !== 'webkit' || titles[k + 2] === 'Add it to your Home Screen'), JSON.stringify(titles));
   check('…its last button says so', await page.textContent('#introNext') === 'See the book');
   await page.click('#introNext');
   await page.waitForFunction(() => document.getElementById('gotTitle').textContent === 'Dog Training for Dummies' && !document.getElementById('gotGo').disabled && !!document.getElementById('gotCover').getAttribute('src'));
@@ -122,9 +122,9 @@ function drive() {
   if (ENGINE === 'webkit') {
     // Someone without the app on their Home Screen: the sheet leads to how to add it, and how to bring the book along.
     await page.click('#gotHomeHow'); await page.waitForSelector('#introDlg[open]'); await page.waitForTimeout(400);
-    const take = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: !document.getElementById('introCopy').hidden, how: document.getElementById('introHow').hidden, next: document.getElementById('introNext').textContent, back: document.getElementById('introSkip').textContent, dots: document.querySelectorAll('#introDots span').length, top: document.getElementById('introDlg').scrollTop }));
+    const take = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: !document.getElementById('introCopy').hidden, label: document.getElementById('introCopy').textContent, how: document.getElementById('introHow').hidden, next: document.getElementById('introNext').textContent, back: document.getElementById('introSkip').textContent, dots: document.querySelectorAll('#introDots span').length, top: document.getElementById('introDlg').scrollTop }));
     await page.screenshot({ path: OUT + '/shared-take.png' });
-    check('the sheet of a shared book leads to two steps: first the link is copied', take.title === 'It works best as a Home Screen app' && take.copy && take.how && take.next === 'Next' && take.back === 'Back' && take.dots === 2 && take.top === 0, JSON.stringify(take));
+    check('the sheet of a shared book leads to two steps: first the link is copied', take.title === 'It works best as an app' && take.label === 'Copy your shared book link' && take.copy && take.how && take.next === 'Next' && take.back === 'Back' && take.dots === 2 && take.top === 0, JSON.stringify(take));
     await page.click('#introNext'); await page.waitForTimeout(400);
     const home = await page.evaluate(() => ({ title: document.getElementById('introTitle').textContent, copy: document.getElementById('introCopy').hidden, colors: !document.getElementById('introIcon').hidden, steps: [...document.querySelectorAll('#introHow > li')].filter((n) => !n.hidden).map((n) => n.innerText.replace(/\s+/g, ' ').trim().slice(0, 28)), next: document.getElementById('introNext').textContent, top: document.getElementById('introDlg').scrollTop }));
     await page.screenshot({ path: OUT + '/shared-home.png' });
