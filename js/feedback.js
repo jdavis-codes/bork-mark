@@ -1,8 +1,8 @@
 // Feedback, in Settings: a message sent as an issue on GitHub, through the app's worker or by hand.
 
 import { log } from './log.js';
-import { $, el, toast } from './ui/dom.js';
-import { showMenu } from './ui/menu.js';
+import { $, el, icon, toast } from './ui/dom.js';
+import { showMenu, TICK } from './ui/menu.js';
 import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
 // The worker's address (worker/, and "The worker" in docs/development.md). It holds the GitHub
@@ -87,13 +87,14 @@ for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click'
 render();
 
 text.maxLength = MAX;
-text.addEventListener('input', () => { send.disabled = !text.value.trim(); done.replaceChildren(); });
+const quiet = (words = '') => { done.classList.remove('sent'); done.replaceChildren(words); };
+text.addEventListener('input', () => { send.disabled = !text.value.trim(); quiet(); });
 // Settings saves itself on every change in the sheet; this field is not a setting.
 text.addEventListener('change', (e) => e.stopPropagation());
 send.addEventListener('click', async () => {
   const message = text.value.trim();
   if (!message) return;
-  send.disabled = true; done.textContent = 'Sending…';
+  send.disabled = true; quiet('Sending…');
   try {
     const res = await fetch(WORKER + '/feedback', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ message, label: label ? label.name : undefined, app: about(), agent: navigator.userAgent }) });
@@ -101,16 +102,18 @@ send.addEventListener('click', async () => {
     if (!res.ok || !got.ok) throw new Error(got.error || 'Could not send');
     log('feedback sent' + (got.number ? ': issue ' + got.number : ''));
     text.value = ''; label = null; showLabel();
-    done.replaceChildren('Sent, thank you. ');
+    // Said in a panel of its own: a tick, thanks, and the way to the issue.
+    done.replaceChildren(icon(TICK), el('span', '', 'Sent, thank you.'));
     if (got.url) {
-      const a = document.createElement('a');
-      a.href = got.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'See it on GitHub';
+      const a = el('a', '', 'Follow the issue on GitHub');
+      a.href = got.url; a.target = '_blank'; a.rel = 'noopener';
       done.append(a);
     }
+    done.classList.add('sent');
   } catch (e) {
     // What was written stays in the field, to send again.
     log('feedback not sent: ' + e.message);
-    done.replaceChildren();
+    quiet();
     toast(e instanceof TypeError ? 'Could not send (offline?)' : e.message, 'warn');
     send.disabled = false;
   }

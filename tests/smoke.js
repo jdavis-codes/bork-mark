@@ -104,7 +104,7 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
   await page.fill('#feedbackText', 'The sleep timer skips a beat'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
   check('feedback: the message, its label and the copy it came from are sent', !!posted && posted.message === 'The sleep timer skips a beat' && posted.label === 'bug' && /^Bork Mark local copy, /.test(posted.app) && !!posted.agent, JSON.stringify(posted));
   check('feedback: once sent, the label is put back', await page.$eval('#feedbackLabel', (n) => n.textContent === 'Label' && !n.classList.contains('ghlabel')));
-  check('feedback: thanked, with a link to the issue, and the field emptied', await page.textContent('#feedbackDone') === 'Sent, thank you. See it on GitHub' && await page.getAttribute('#feedbackDone a', 'href') === 'https://github.com/jdavis-codes/bork-mark/issues/7' && await page.inputValue('#feedbackText') === '');
+  check('feedback: thanked, with a link to the issue, and the field emptied', await page.textContent('#feedbackDone span') === 'Sent, thank you.' && await page.textContent('#feedbackDone a') === 'Follow the issue on GitHub' && await page.getAttribute('#feedbackDone a', 'href') === 'https://github.com/jdavis-codes/bork-mark/issues/7' && await page.inputValue('#feedbackText') === '');
   await page.unroute('https://worker.test/feedback');
   await page.route('https://worker.test/feedback', answer((r) => r.fulfill({ status: 429, json: { error: 'Too many at once. Try again in a minute.' }, headers: cors })));
   await page.fill('#feedbackText', 'Again'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
