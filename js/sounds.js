@@ -1,27 +1,10 @@
-// Generated sounds: short confirmation tones, and a silent loop that keeps the iOS audio
-// session alive across a pause.
+// Generated sounds: short confirmation tones, and the silent track the book's player plays during a
+// pause (see `hold` in js/player.js).
 
 import { log } from './log.js';
 import { settings } from './state.js';
 import { audio } from './ui/dom.js';
 
-// Installed to the home screen, iOS will not let the app restart audio from
-// the lock screen once it has fully paused: the player reports "playing" but
-// stays silent until the app is opened. Playing a silent loop alongside keeps
-// the audio session open across a pause, so play works again from the lock
-// screen. It stops itself after a while so a forgotten pause costs no battery.
-const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const KEEP_ALIVE_MS = 15 * 60 * 1000;
-let keep = null, keepTimer = null, keepKind = '';
-// The loop's clip, by settings.keepLoop: 10 s, or half a second. While the book is paused the
-// loop is the only thing playing, and the lock screen takes it for the book: pause is offered for
-// a paused book. Seen with both clips on an iPhone (iOS 18.7, 2026-11-30), and reported by others
-// as beyond a page's reach: mediaSession.playbackState is only a hint to iOS. A hum from Web
-// Audio in the loop's place is reported not to hold the session at all (WebKit suspends it in the
-// background), so it was not kept.
-const CLIP = { long: 10, short: 0.5 };
-const loopKind = () => (settings.keepLoop === true ? 'long' : CLIP[settings.keepLoop] ? settings.keepLoop : 'off');
-export let keepOn = false;
 // A mono PCM WAV file of n samples, 8 or 16 bits. Returns the buffer and a
 // view on it; the samples start at byte 44.
 function wav(rate, n, bits) {
@@ -32,11 +15,6 @@ function wav(rate, n, bits) {
   v.setUint32(24, rate, true); v.setUint32(28, rate * bytes, true); v.setUint16(32, bytes, true); v.setUint16(34, bits, true);
   str(36, 'data'); v.setUint32(40, n * bytes, true);
   return { buf, v };
-}
-function silentWav(seconds) {
-  const rate = 8000, { buf } = wav(rate, rate * seconds, 8);
-  new Uint8Array(buf, 44).fill(128);   // 8-bit silence is the midpoint
-  return new Blob([buf], { type: 'audio/wav' });
 }
 // A silent track as long as a book, for the book's own player during a pause (`hold` in
 // js/player.js): AAC in an MP4 file, where silence is the same 4 bytes for every frame, so nine
@@ -78,58 +56,6 @@ export function silenceUrl(seconds) {
   if (quiet.seconds !== whole) { if (quiet.url) URL.revokeObjectURL(quiet.url); quiet.seconds = whole; quiet.url = URL.createObjectURL(silentTrack(whole)); }
   return quiet.url;
 }
-// The loop plays only while the book is paused (since 2026-11-30; before, from the first play on).
-// The lock screen is drawn from one of the page's players, and on an iPhone (iOS 18.7) it was the
-// loop or a tone as often as the book: with every other player off the bar was right, and with the
-// loop on it showed the loop's place (0:02, back to 0:00) whenever iOS drew it afresh. What fits
-// what was seen is that iOS takes the player that started last. So during playing only the book
-// plays, and it starts after the loop does.
-// At a tap on play: the loop is started once and stopped, since iOS only lets a page start sound it
-// has already started from a tap. The book, started by the same tap, is then started over, so that
-// it is the last to have started.
-let keepReadied = false;
-export function keepReady() {
-  const kind = loopKind();
-  if (!standalone || kind === 'off') return;
-  if (!keep) { keep = new Audio(URL.createObjectURL(silentWav(CLIP[kind]))); keep.loop = true; keepKind = kind; keepReadied = false; }
-  if (keepReadied) return;
-  keepReadied = true;
-  keep.play().then(() => {
-    log('keep-alive: ready (' + CLIP[kind] + ' s clip)');
-    if (keepOn) return;   // paused meanwhile: the loop is wanted
-    keep.pause();
-    if (!audio.paused) { audio.pause(); const p = audio.play(); if (p) p.catch(() => {}); }
-  }, (e) => { keepReadied = false; log('keep-alive not ready: ' + e.name); });
-}
-// On at a pause, off once the book is playing again.
-export function keepAlive(on) {
-  clearTimeout(keepTimer);
-  if (on) {
-    if (!standalone || !keep || !keepReadied || loopKind() === 'off') return;
-    if (keepOn && !keep.paused) return;
-    keepOn = true;
-    keep.play().then(() => log('keep-alive: on'), (e) => { keepOn = false; log('keep-alive failed: ' + e.name); });
-  } else if (keepOn) {
-    keepOn = false;
-    keep.pause();
-    log('keep-alive: off');
-  }
-}
-// After a pause, the silent loop runs on for a while, then stops.
-export function keepAliveLater() {
-  if (keepOn) keepTimer = setTimeout(() => keepAlive(false), KEEP_ALIVE_MS);
-}
-// The two ways of holding on to the audio session, as set in Settings → Diagnostics: the loop
-// above, and telling Safari outright that the app plays audio (being tried: it may do the
-// loop's job). Called at launch and when either setting changes.
-export function applyAudio() {
-  // Another clip, or none: the loop stops, and the next play starts the one chosen.
-  if (keep && loopKind() !== keepKind) { keepAlive(false); URL.revokeObjectURL(keep.src); keep = null; keepReadied = false; }
-  const session = navigator.audioSession, type = settings.audioPlayback ? 'playback' : 'auto';
-  if (!session || session.type === type) return;
-  try { session.type = type; log('audio session: ' + type); } catch (e) { log('audio session refused: ' + e.name); }
-}
-applyAudio();
 
 // ---------- sounds ----------
 // Short tones that confirm an action when the phone is out of sight: two
