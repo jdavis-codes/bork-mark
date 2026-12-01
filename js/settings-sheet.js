@@ -47,6 +47,7 @@ export function renderSettings() {
   $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
+  $('holdSilence').value = ['later', 'mp3'].includes(settings.holdSilence) ? settings.holdSilence : 'aac';
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
   $('markPlace').disabled = settings.speechModel === 'moonshine';   // it has no word timings
@@ -84,6 +85,7 @@ function readSettings() {
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
+  settings.holdSilence = $('holdSilence').value;
   settings.speechRuntime = $('speechRuntime').value || 'auto';
   settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
   if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';

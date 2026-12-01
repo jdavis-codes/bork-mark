@@ -1513,6 +1513,10 @@
         <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipMarkPlace" class="tip" popover>How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).</div></div>
         <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
       </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="holdSilence">Silence at a pause</label><button type="button" class="tipbtn" popovertarget="tipHoldSilence" aria-label="About the silence at a pause"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldSilence" class="tip" popover>In the Home Screen app a pause plays silence, so that play still works from the lock screen. A short glitch can be heard as it starts. Being compared: AAC slowed at once (as before), AAC slowed after a second, and MP3. Applies from the next pause.</div></div>
+        <div class="select"><select id="holdSilence"><option value="aac">AAC</option><option value="later">AAC, slowed later</option><option value="mp3">MP3</option></select></div>
+      </div>
     </section>
 
     <section>

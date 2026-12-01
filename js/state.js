@@ -62,6 +62,7 @@ export const DEFAULTS = {
   markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
+  holdSilence: 'aac',            // the silence played during a pause, being compared: aac | later (aac, slowed after a second) | mp3, see hold in player.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };
 export const settings = state.settings = {

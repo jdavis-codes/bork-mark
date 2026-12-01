@@ -130,7 +130,12 @@ export function closeBook() {
 }
 
 audio.addEventListener('loadedmetadata', () => {
-  if (cur && holding()) { holdPlace(); audio.playbackRate = HOLD_RATE; updatePositionState(); return; }   // the silent track: to the book's place
+  if (cur && holding()) {   // the silent track: to the book's place, and slowed (after a second, for 'later')
+    holdPlace();
+    if (settings.holdSilence === 'later') setTimeout(() => { if (holding()) { audio.playbackRate = HOLD_RATE; updatePositionState(); } }, 1000);
+    else audio.playbackRate = HOLD_RATE;
+    updatePositionState(); return;
+  }
   if (!cur) return;
   const p = cur.book.position || 0;
   if (p > 0 && p < audio.duration - 1) audio.currentTime = p;
@@ -297,9 +302,9 @@ function hold() {
   // not start the silence, and play was lost); muting across the swap (unmuting the silence had the
   // lock screen show "playing" again); keeping the silence muted (iOS paused it once the app was
   // hidden, and the app was let go).
-  audio.loop = false; audio.src = silenceUrl(cur.book.duration);
+  audio.loop = false; audio.src = silenceUrl(cur.book.duration, settings.holdSilence === 'mp3' ? 'mp3' : 'aac');
   const p = audio.play();
-  if (p) p.then(() => log('hold: on, the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
+  if (p) p.then(() => log('hold: on (' + (settings.holdSilence || 'aac') + '), the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
   clearTimeout(holdTimer); holdTimer = setTimeout(unhold, HOLD_MS);
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
   syncPlayState(); save(true);
@@ -429,6 +434,6 @@ function updatePositionState() {
   detail('lock screen told: ' + fmt(t - start) + ' of ' + fmt(length) + (bookPaused() ? ', paused' : ', playing'));
   bar.start = start; bar.chapter = byChapter ? c.i : -1;
   try {
-    navigator.mediaSession.setPositionState({ duration: length, playbackRate: holding() ? HOLD_RATE : audio.playbackRate || 1, position: Math.max(0, Math.min(length, t - start)) });
+    navigator.mediaSession.setPositionState({ duration: length, playbackRate: holding() ? audio.playbackRate : audio.playbackRate || 1, position: Math.max(0, Math.min(length, t - start)) });
   } catch (e) {}
 }
