@@ -1454,8 +1454,12 @@
         <div class="fieldhead"><label for="lockBar">Progress bar shows</label></div>
         <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
       </div>
-      <div class="field beside">
-        <div class="fieldhead"><label for="holdFor">Ready to play after a pause</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About ready to play after a pause"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>In the Home Screen app, a paused book plays silence so that play still works from the lock screen, headphones or a watch. It uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. Applies from the next pause.</div></div>
+      <div class="field">
+        <label class="switchrow" for="holdOn"><span>Keep play ready after a pause</span><input id="holdOn" type="checkbox" class="switch"></label>
+        <p class="muted">Home Screen app: plays silence while paused, so play works from the lock screen, headphones or a watch.</p>
+      </div>
+      <div id="holdForField" class="field beside">
+        <div class="fieldhead"><label for="holdFor">For</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About keeping play ready"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>The silence uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. While it plays, the lock screen's title starts with “Paused”, as its button can show pause after a pause from the app or headphones. Applies from the next pause. Turned off, a pause is a plain pause, and play from the lock screen stays quiet after a few seconds until the app is opened.</div></div>
         <div class="select"><select id="holdFor"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="0">Until the book is closed</option></select></div>
       </div>
       <div class="field">
@@ -1516,10 +1520,6 @@
       <div class="field beside">
         <div class="fieldhead"><label for="markPlace">Bookmark’s place</label><button type="button" class="tipbtn" popovertarget="tipMarkPlace" aria-label="About Bookmark’s place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipMarkPlace" class="tip" popover>How the word you tapped at is found. Cut at the tap hears the audio before the tap and after it separately, so the tap is where the first part ends. Word timings hears it whole and has the model time every word, which takes over twice as long (Whisper only).</div></div>
         <div class="select"><select id="markPlace"><option value="cut">Cut at the tap</option><option value="words">Word timings</option></select></div>
-      </div>
-      <div class="field beside">
-        <div class="fieldhead"><label for="holdSilence">Silence at a pause</label><button type="button" class="tipbtn" popovertarget="tipHoldSilence" aria-label="About the silence at a pause"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldSilence" class="tip" popover>In the Home Screen app a pause plays silence, so that play still works from the lock screen. A short glitch can be heard as it starts. Being compared: AAC slowed at once (as before), AAC slowed after a second, and MP3. Applies from the next pause.</div></div>
-        <div class="select"><select id="holdSilence"><option value="aac">AAC</option><option value="later">AAC, slowed later</option><option value="mp3">MP3</option></select></div>
       </div>
     </section>
 

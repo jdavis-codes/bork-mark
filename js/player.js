@@ -130,12 +130,7 @@ export function closeBook() {
 }
 
 audio.addEventListener('loadedmetadata', () => {
-  if (cur && holding()) {   // the silent track: to the book's place, and slowed (after a second, for 'later')
-    holdPlace();
-    if (settings.holdSilence === 'later') setTimeout(() => { if (holding()) { audio.playbackRate = HOLD_RATE; updatePositionState(); } }, 1000);
-    else audio.playbackRate = HOLD_RATE;
-    updatePositionState(); return;
-  }
+  if (cur && holding()) { holdPlace(); audio.playbackRate = HOLD_RATE; updatePositionState(); return; }   // the silent track: to the book's place, slowed
   if (!cur) return;
   const p = cur.book.position || 0;
   if (p > 0 && p < audio.duration - 1) audio.currentTime = p;
@@ -292,7 +287,7 @@ export function pause() {
 // player's own events are the silence's and are ignored. After settings.holdFor minutes (0: until
 // the book is closed) the book is put back, paused: the silence costs about what playing does.
 const homeScreen = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const holds = () => homeScreen || window.holdInBrowser === true;   // the tests set holdInBrowser
+const holds = () => settings.holdOn !== false && (homeScreen || window.holdInBrowser === true);   // the tests set holdInBrowser
 const HOLD_RATE = 0.0625;
 const holdMinutes = () => (Number.isFinite(settings.holdFor) && settings.holdFor >= 0 ? settings.holdFor : 60);
 let holdTimer = null, holdTick = null;
@@ -313,13 +308,13 @@ function hold() {
   startSilence();
   clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
-  syncPlayState(); save(true);
+  syncPlayState(); save(true); setMediaSession();
 }
 function startSilence() {
   if (!holding() || !cur) return;
-  audio.loop = false; audio.src = silenceUrl(cur.book.duration, settings.holdSilence === 'mp3' ? 'mp3' : 'aac');
+  audio.loop = false; audio.src = silenceUrl(cur.book.duration);
   const p = audio.play();
-  if (p) p.then(() => log('hold: on (' + (settings.holdSilence || 'aac') + '), the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
+  if (p) p.then(() => log('hold: on, the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
   // A start that hangs says nothing by itself (it did, with the phone locked): said here.
   setTimeout(() => { if (holding() && audio.getAttribute('src') !== cur.audioUrl && (audio.paused || audio.readyState < 3)) log('hold: the silence has not started (paused=' + audio.paused + ', ready ' + audio.readyState + ')'); }, 3000);
 }
@@ -332,7 +327,7 @@ function unhold() {
   audio.pause();
   if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }
   log('hold: off, paused at ' + fmt(cur.book.position));
-  syncPlayState();
+  syncPlayState(); setMediaSession();
 }
 $('playBtn').addEventListener('click', () => {
   log('screen: ' + (bookPaused() ? 'play' : 'pause'));
@@ -408,7 +403,9 @@ export function setMediaSession() {
   const ms = navigator.mediaSession, b = cur.book;
   if (window.MediaMetadata) {
     ms.metadata = new MediaMetadata({
-      title: b.title, artist: b.author, album: 'BorkMark',
+      // During a pause the lock screen's button can show "pause" (see "The lock screen" in
+      // CLAUDE.md), so the title says the book is paused.
+      title: (holding() ? 'Paused · ' : '') + b.title, artist: b.author, album: 'BorkMark',
       artwork: cur.coverUrl ? [{ src: cur.coverUrl, sizes: '512x512' }] : [],
     });
   }
@@ -428,6 +425,7 @@ export function setMediaSession() {
   on('seekto', (d) => { if (d.seekTime == null) return; const t = bar.start + d.seekTime; log('button: seek to ' + fmt(t)); seek(t); });
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
+  if (holding() && !holds()) unhold();   // switched off during a pause
   updatePositionState();
 }
 // What the lock screen's progress bar spans: the whole book, or (settings.lockBar) the chapter
