@@ -41,6 +41,7 @@ export const DEFAULTS = {
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
   lockBar: 'book',               // the lock screen's progress bar spans: book | chapter
+  holdFor: 60,                   // minutes a pause keeps play working from the lock screen (Home Screen app); 0: until the book is closed
   bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
