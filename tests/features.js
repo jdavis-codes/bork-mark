@@ -100,7 +100,7 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     play();
     const back = await until(() => !dom.holding() && !a.paused && a.currentTime >= 40.2 && a.currentTime < 45);
     const whole = !a.loop && a.duration > 100;
-    pause(); window.holdInBrowser = false; seek(from);
+    window.holdInBrowser = false; pause(); seek(from);
     return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
   }));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
