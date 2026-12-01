@@ -1500,7 +1500,7 @@
     <section>
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
-      <button id="logCopy">Copy log</button>
+      <div class="row"><button id="logCopy">Copy log</button><button id="logCopyRecent">Copy last 5 minutes</button></div>
       <div class="field beside">
         <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
