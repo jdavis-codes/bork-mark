@@ -308,14 +308,9 @@ function hold() {
   // not start the silence, and play was lost); muting across the swap (unmuting the silence had the
   // lock screen show "playing" again); keeping the silence muted (iOS paused it once the app was
   // hidden, and the app was let go).
-  // Being tried (settings.holdDelay, Diagnostics): a real pause first, the book left in the player,
-  // and the silence only after a moment, so that iOS has drawn the lock screen paused before
-  // anything plays again. Pausing and swapping within the same moment failed: with the phone
-  // locked the silence never started.
-  const delay = [1000, 3000].includes(settings.holdDelay) ? settings.holdDelay : 0;
-  clearTimeout(holdStart);
-  if (delay) { audio.pause(); log('hold: paused, the silence in ' + delay / 1000 + ' s'); holdStart = setTimeout(startSilence, delay); }
-  else startSilence();
+  // A real pause first, and the silence a moment later, was tried too (2026-12-01): after 1 s the
+  // silence started and the lock screen went back to "playing"; after 3 s iOS would not start it.
+  startSilence();
   clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
   syncPlayState(); save(true);
@@ -328,8 +323,7 @@ function startSilence() {
   // A start that hangs says nothing by itself (it did, with the phone locked): said here.
   setTimeout(() => { if (holding() && audio.getAttribute('src') !== cur.audioUrl && (audio.paused || audio.readyState < 3)) log('hold: the silence has not started (paused=' + audio.paused + ', ready ' + audio.readyState + ')'); }, 3000);
 }
-let holdStart = null;
-function endHold() { clearTimeout(holdTimer); clearTimeout(holdStart); clearInterval(holdTick); setHeld(null); }
+function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); }
 // The book goes back into its player, paused, when the time chosen for a pause has run out.
 function unhold() {
   if (!holding() || !cur) return;

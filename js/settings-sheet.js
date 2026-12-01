@@ -48,7 +48,6 @@ export function renderSettings() {
   $('holdFor').value = String([15, 60, 0].includes(settings.holdFor) ? settings.holdFor : 60);
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
-  $('holdDelay').value = String([1000, 3000].includes(settings.holdDelay) ? settings.holdDelay : 0);
   $('holdSilence').value = ['later', 'mp3'].includes(settings.holdSilence) ? settings.holdSilence : 'aac';
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';
@@ -89,7 +88,6 @@ function readSettings() {
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
   settings.holdSilence = $('holdSilence').value;
-  settings.holdDelay = Number($('holdDelay').value);
   settings.speechRuntime = $('speechRuntime').value || 'auto';
   settings.speechModel = $('speechModel').value === 'moonshine' ? 'moonshine' : 'whisper';
   if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
