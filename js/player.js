@@ -193,12 +193,6 @@ document.addEventListener('visibilitychange', () => {
     setTimeout(() => { if (wantPlaying && cur && (audio.paused || audio.currentTime === from)) unstick(); }, 700);
   }
   if (document.visibilityState === 'hidden') { if (cur) save(true); }
-  // Paused in the app and then locked, the lock screen showed "playing": iOS reads the state from the
-  // player as the app goes to the background, and during a pause the player is playing silence (an
-  // iPhone, 2026-12-01). Sent again just after, as after a tone.
-  if (document.visibilityState === 'hidden' && cur && holding()) {
-    for (const ms of [300, 1200]) setTimeout(() => { if (cur && holding() && document.visibilityState === 'hidden') { detail('hidden while paused: lock screen sent the book again'); setMediaSession(); } }, ms);
-  }
   runQueue();
 });
 
