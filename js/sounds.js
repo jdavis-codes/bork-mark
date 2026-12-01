@@ -50,24 +50,12 @@ function silentTrack(seconds) {
   for (let done = FRAME.length; done < bytes; done *= 2) out.copyWithin(head.length + done, head.length, head.length + Math.min(done, bytes - done));
   return new Blob([out], { type: 'audio/mp4' });
 }
-// The same as MP3, being tried against the glitch heard at each pause (settings.holdSilence
-// 'mp3'): one frame of silence (MPEG-2 layer III, 24 kHz, mono, 8 kbit/s, as LAME writes it), 24
-// bytes for each 24 ms, over and over. MP3 has no index: a player finds a place in it from its
-// steady rate. It cannot be smaller than 1 KB a second, so nine hours are about 32 MB.
-function silentMp3(seconds) {
-  const FRAME = [0xff, 0xf3, 0x14, 0xc4, 0xf4, 0, 0, 0x03, 0x48, 0, 0, 0, 0, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55];
-  const bytes = Math.ceil(seconds / 0.024) * FRAME.length, out = new Uint8Array(bytes);
-  out.set(FRAME);
-  for (let done = FRAME.length; done < bytes; done *= 2) out.copyWithin(done, 0, Math.min(done, bytes - done));
-  return new Blob([out], { type: 'audio/mpeg' });
-}
-const quiet = { key: '', url: '' };
-export function silenceUrl(seconds, kind) {
-  const whole = Math.ceil(seconds), key = kind + whole;
-  if (quiet.key !== key) {
-    if (quiet.url) URL.revokeObjectURL(quiet.url);
-    quiet.key = key; quiet.url = URL.createObjectURL(kind === 'mp3' ? silentMp3(whole) : silentTrack(whole));
-  }
+// (Silence as MP3, and AAC played at full speed for its first second, were compared against the
+// glitch heard at each pause on an iPhone, 2026-12-01; AAC as it is was no worse.)
+const quiet = { seconds: 0, url: '' };
+export function silenceUrl(seconds) {
+  const whole = Math.ceil(seconds);
+  if (quiet.seconds !== whole) { if (quiet.url) URL.revokeObjectURL(quiet.url); quiet.seconds = whole; quiet.url = URL.createObjectURL(silentTrack(whole)); }
   return quiet.url;
 }
 
