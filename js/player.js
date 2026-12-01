@@ -284,11 +284,12 @@ export function pause() {
 // "The lock screen" in CLAUDE.md). So the silence is a track as long as the book (`silenceUrl`),
 // put at the book's place and played as slowly as a player goes, and set back there now and then.
 // While it lasts, `bookTime` and `bookPaused` (js/ui/dom.js) answer for the book, and the
-// player's own events are the silence's and are ignored. After 15 minutes the book is put back,
-// paused, so a forgotten pause costs no battery.
+// player's own events are the silence's and are ignored. After settings.holdFor minutes (0: until
+// the book is closed) the book is put back, paused: the silence costs about what playing does.
 const homeScreen = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const holds = () => homeScreen || window.holdInBrowser === true;   // the tests set holdInBrowser
-const HOLD_MS = 15 * 60 * 1000, HOLD_RATE = 0.0625;
+const HOLD_RATE = 0.0625;
+const holdMinutes = () => (Number.isFinite(settings.holdFor) && settings.holdFor >= 0 ? settings.holdFor : 60);
 let holdTimer = null, holdTick = null;
 function holdPlace() {
   if (audio.readyState < 1 || Math.abs(audio.currentTime - bookTime()) < 0.3) return;
@@ -305,12 +306,12 @@ function hold() {
   audio.loop = false; audio.src = silenceUrl(cur.book.duration, settings.holdSilence === 'mp3' ? 'mp3' : 'aac');
   const p = audio.play();
   if (p) p.then(() => log('hold: on (' + (settings.holdSilence || 'aac') + '), the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
-  clearTimeout(holdTimer); holdTimer = setTimeout(unhold, HOLD_MS);
+  clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
   syncPlayState(); save(true);
 }
 function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); }
-// The book goes back into its player, paused: after a while, so a forgotten pause costs no battery.
+// The book goes back into its player, paused, when the time chosen for a pause has run out.
 function unhold() {
   if (!holding() || !cur) return;
   cur.book.position = bookTime();

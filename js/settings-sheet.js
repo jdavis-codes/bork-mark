@@ -45,6 +45,7 @@ export function renderSettings() {
   $('capParas').hidden = settings.capture.mode !== 'paras';
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
   $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
+  $('holdFor').value = String([15, 60, 0].includes(settings.holdFor) ? settings.holdFor : 60);
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
   $('holdSilence').value = ['later', 'mp3'].includes(settings.holdSilence) ? settings.holdSilence : 'aac';
@@ -82,6 +83,7 @@ function readSettings() {
   settings.capture.mode = $('capMode').value;
   settings.lockSeek = $('lockSeek').value === 'skip';
   settings.lockBar = $('lockBar').value === 'chapter' ? 'chapter' : 'book';
+  settings.holdFor = Number($('holdFor').value);
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;

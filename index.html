@@ -1454,6 +1454,10 @@
         <div class="fieldhead"><label for="lockBar">Progress bar shows</label></div>
         <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
       </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="holdFor">Ready to play after a pause</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About ready to play after a pause"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>In the Home Screen app, a paused book plays silence so that play still works from the lock screen, headphones or a watch. It uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. Applies from the next pause.</div></div>
+        <div class="select"><select id="holdFor"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="0">Until the book is closed</option></select></div>
+      </div>
       <div class="field">
         <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
         <p class="muted">Only works while audio is playing. If iOS runs short of memory it may close the app and stop playback: turn this off if that happens.</p>
