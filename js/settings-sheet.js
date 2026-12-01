@@ -112,7 +112,22 @@ $('settingsDlg').addEventListener('input', (e) => {
 });
 for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', () => { renderSettings(); $('settingsDlg').showModal(); $('settingsDlg').scrollTop = 0; });
 $('settingsClose').addEventListener('click', () => closeSheet($('settingsDlg')));
-$('logCopy').addEventListener('click', async () => {
-  const text = logLines.join('\n') + '\n' + navigator.userAgent;
-  try { await navigator.clipboard.writeText(text); toast('Log copied'); } catch (e) { toast('Copy failed', 'warn'); }
-});
+// The lines of the last `ms`, or every line. A line carries only its time of day, so its age is
+// counted back from now through midnight; the lines are in order, so the first one too old ends it.
+function recentLines(ms) {
+  if (!ms) return logLines;
+  const now = new Date(), day = 86400000, at = ((now.getHours() * 60 + now.getMinutes()) * 60 + now.getSeconds()) * 1000 + now.getMilliseconds();
+  let k = logLines.length;
+  while (k > 0) {
+    const m = /^(\d{1,2}):(\d{2}):(\d{2})\.(\d{3})/.exec(logLines[k - 1]);
+    if (m && ((at - (((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000 + +m[4])) % day + day) % day > ms) break;
+    k--;
+  }
+  return logLines.slice(k);
+}
+async function copyLog(ms, said) {
+  const text = recentLines(ms).join('\n') + '\n' + navigator.userAgent;
+  try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast('Copy failed', 'warn'); }
+}
+$('logCopy').addEventListener('click', () => copyLog(0, 'Log copied'));
+$('logCopyRecent').addEventListener('click', () => copyLog(5 * 60 * 1000, 'Last 5 minutes copied'));
