@@ -178,6 +178,11 @@ audio.addEventListener('play', syncPlayState);
 // through play(), so a start nobody asked for is paused again.
 audio.addEventListener('play', () => { if (cur && !wantPlaying && !holding()) { log('playing without being asked: paused again'); audio.pause(); } });
 audio.addEventListener('pause', syncPlayState);
+// After every start, the lock screen is sent everything again: the switch between the book and the
+// silence (at a pause, and at play) passes through an empty player, and iOS could draw the lock
+// screen then and not again, showing "paused" while the book played or the other way about (an
+// iPhone, 2026-12-01). Sending it again is what set it right after a tone (`onToneEnd`).
+audio.addEventListener('playing', () => { setTimeout(() => { if (cur) { detail('playing: lock screen sent the book again'); setMediaSession(); } }, 250); });
 audio.addEventListener('ratechange', () => { if (!holding()) updatePositionState(); });
 audio.addEventListener('seeked', () => { if (!holding()) { updatePositionState(); forgetTrackPosition(); } });
 document.addEventListener('visibilitychange', () => {
