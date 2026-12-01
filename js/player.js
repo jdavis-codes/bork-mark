@@ -247,7 +247,7 @@ export function play(isRetry) {
   if (holding()) {   // the book goes back into its player; `loadedmetadata` above finds the place
     cur.book.position = bookTime();
     endHold();
-    audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;
+    if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }   // still there if the silence had not begun
     log('hold: off, the book is back at ' + fmt(cur.book.position));
   }
   primeSounds();
@@ -308,21 +308,35 @@ function hold() {
   // not start the silence, and play was lost); muting across the swap (unmuting the silence had the
   // lock screen show "playing" again); keeping the silence muted (iOS paused it once the app was
   // hidden, and the app was let go).
-  audio.loop = false; audio.src = silenceUrl(cur.book.duration, settings.holdSilence === 'mp3' ? 'mp3' : 'aac');
-  const p = audio.play();
-  if (p) p.then(() => log('hold: on (' + (settings.holdSilence || 'aac') + '), the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
+  // Being tried (settings.holdDelay, Diagnostics): a real pause first, the book left in the player,
+  // and the silence only after a moment, so that iOS has drawn the lock screen paused before
+  // anything plays again. Pausing and swapping within the same moment failed: with the phone
+  // locked the silence never started.
+  const delay = [1000, 3000].includes(settings.holdDelay) ? settings.holdDelay : 0;
+  clearTimeout(holdStart);
+  if (delay) { audio.pause(); log('hold: paused, the silence in ' + delay / 1000 + ' s'); holdStart = setTimeout(startSilence, delay); }
+  else startSilence();
   clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
   syncPlayState(); save(true);
 }
-function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); }
+function startSilence() {
+  if (!holding() || !cur) return;
+  audio.loop = false; audio.src = silenceUrl(cur.book.duration, settings.holdSilence === 'mp3' ? 'mp3' : 'aac');
+  const p = audio.play();
+  if (p) p.then(() => log('hold: on (' + (settings.holdSilence || 'aac') + '), the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
+  // A start that hangs says nothing by itself (it did, with the phone locked): said here.
+  setTimeout(() => { if (holding() && audio.getAttribute('src') !== cur.audioUrl && (audio.paused || audio.readyState < 3)) log('hold: the silence has not started (paused=' + audio.paused + ', ready ' + audio.readyState + ')'); }, 3000);
+}
+let holdStart = null;
+function endHold() { clearTimeout(holdTimer); clearTimeout(holdStart); clearInterval(holdTick); setHeld(null); }
 // The book goes back into its player, paused, when the time chosen for a pause has run out.
 function unhold() {
   if (!holding() || !cur) return;
   cur.book.position = bookTime();
   endHold();
   audio.pause();
-  audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;
+  if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }
   log('hold: off, paused at ' + fmt(cur.book.position));
   syncPlayState();
 }
