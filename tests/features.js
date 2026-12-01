@@ -84,12 +84,12 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.selectOption('#lockBar', 'chapter'); await page.waitForTimeout(100); const byChapter = await page.evaluate(() => window.barSaid);
   await page.selectOption('#lockBar', 'book'); await page.waitForTimeout(100);
   say('lock screen bar', 'chapter', byChapter, 'book', await page.evaluate(() => window.barSaid));
-  // A pause that keeps the player going on a silent clip (Diagnostics, “In the book’s player”).
+  // A pause that keeps the player going on silence (the Home Screen app).
   say('hold', await page.evaluate(async () => {
-    const { play, pause, seek } = await import('./js/player.js'), { settings } = await import('./js/state.js'), dom = await import('./js/ui/dom.js');
+    const { play, pause, seek } = await import('./js/player.js'), dom = await import('./js/ui/dom.js');
     const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
-    const was = settings.keepLoop, from = dom.bookTime();
-    window.holdInBrowser = true; settings.keepLoop = 'same';
+    const from = dom.bookTime();
+    window.holdInBrowser = true;
     seek(30); play();
     const played = await until(() => !a.paused && a.currentTime > 30.2);
     pause(); await new Promise((r) => setTimeout(r, 1200));
@@ -100,7 +100,7 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     play();
     const back = await until(() => !dom.holding() && !a.paused && a.currentTime >= 40.2 && a.currentTime < 45);
     const whole = !a.loop && a.duration > 100;
-    settings.keepLoop = was; pause(); seek(from);
+    pause(); window.holdInBrowser = false; seek(from);
     return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
   }));
   await page.click('#settingsClose'); await page.waitForTimeout(300);

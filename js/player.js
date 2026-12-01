@@ -12,7 +12,7 @@ import { runQueue } from './queue.js';
 import { afterMotion, renderMini, showPlayer } from './screens.js';
 import { loadShared } from './shared.js';
 import { checkSleep, setSleep, sleep } from './sleep.js';
-import { keepAlive, keepAliveLater, keepOn, keepReady, onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
+import { onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
 import { save, settings, state } from './state.js';
 import { stored } from './storage.js';
@@ -121,7 +121,6 @@ export function closeBook() {
   const at = bookTime();
   endHold();
   audio.pause();
-  keepAlive(false);
   cur.book.position = at || cur.book.position || 0;
   save(true);
   audio.removeAttribute('src'); audio.load();
@@ -174,7 +173,6 @@ audio.addEventListener('play', syncPlayState);
 // through play(), so a start nobody asked for is paused again.
 audio.addEventListener('play', () => { if (cur && !wantPlaying && !holding()) { log('playing without being asked: paused again'); audio.pause(); } });
 audio.addEventListener('pause', syncPlayState);
-audio.addEventListener('playing', () => { if (!holding()) keepAlive(false); });   // the book is heard again: the silent loop has done its job
 audio.addEventListener('ratechange', () => { if (!holding()) updatePositionState(); });
 audio.addEventListener('seeked', () => { if (!holding()) { updatePositionState(); forgetTrackPosition(); } });
 document.addEventListener('visibilitychange', () => {
@@ -242,7 +240,6 @@ export function play(isRetry) {
     audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;
     log('hold: off, the book is back at ' + fmt(cur.book.position));
   }
-  keepReady();
   primeSounds();
   const from = audio.currentTime;
   const p = audio.play();
@@ -270,24 +267,22 @@ export function pause() {
   clearTimeout(playCheck);
   if (holding()) return;
   if (cur && !audio.paused && holds()) { hold(); return; }
-  keepAlive(true);   // the silent loop, before the book stops, so the app never falls silent
   audio.pause();
-  keepAliveLater();
 }
 // ---------- a pause that keeps the player going ----------
-// Being tried (settings.keepLoop 'same', 2026-11-30), after ajaxsys/pwa-audio-player: at a pause the
-// book's own player is not paused but given silence to play, and at play the book is put back.
-// iOS then never sees the app stop playing, so play works from the lock screen after a long
-// pause, as with the silent loop in sounds.js, but with one player, not two. That matters because
-// the lock screen is drawn from one of the page's players, and iOS reads the place and the length
-// from that player itself whenever it draws afresh, whatever the page has told it: with a second
-// player it showed that one's (a bar at 0:02, or back at 0:00), and with a 2 s clip here it showed
-// 0:02 during a pause (an iPhone, iOS 18.7). So the silence is a track as long as the book
-// (`silenceUrl`), put at the book's place and played as slowly as a player goes, and set back there
-// now and then. While it lasts, `bookTime` and `bookPaused` (js/ui/dom.js) answer for the book,
-// and the player's own events are the silence's and are ignored.
+// In the Home Screen app, iOS will not let the app start audio from the lock screen once it has
+// been silent for a while: play reports "playing" and nothing is heard until the app is opened.
+// So at a pause the book's own player is not paused but given silence to play, and at play the
+// book is put back (after ajaxsys/pwa-audio-player). iOS then never sees the app stop playing.
+// It is one player, not two, because the lock screen is drawn from one of the page's players and
+// reads the place and the length from that player itself: a second one put its own there (see
+// "The lock screen" in CLAUDE.md). So the silence is a track as long as the book (`silenceUrl`),
+// put at the book's place and played as slowly as a player goes, and set back there now and then.
+// While it lasts, `bookTime` and `bookPaused` (js/ui/dom.js) answer for the book, and the
+// player's own events are the silence's and are ignored. After 15 minutes the book is put back,
+// paused, so a forgotten pause costs no battery.
 const homeScreen = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const holds = () => settings.keepLoop === 'same' && (homeScreen || window.holdInBrowser === true);   // the tests set holdInBrowser
+const holds = () => homeScreen || window.holdInBrowser === true;   // the tests set holdInBrowser
 const HOLD_MS = 15 * 60 * 1000, HOLD_RATE = 0.0625;
 let holdTimer = null, holdTick = null;
 function holdPlace() {
@@ -396,9 +391,9 @@ export function setMediaSession() {
   const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { if (fn) log('lock screen: ' + action + ' refused (' + e.name + ')'); } };
   on('play', () => { log('button: play'); play(); });
   on('pause', () => {
-    // With the silent loop running, iOS can show "pause" while the book is
-    // already paused; pressing it then means play.
-    if (bookPaused() && (keepOn || holding())) { log('button: pause (book already paused, so play)'); play(); return; }
+    // During a pause the player plays silence, and iOS can show "pause" while the book is
+    // paused; pressing it then means play.
+    if (bookPaused() && holding()) { log('button: pause (book already paused, so play)'); play(); return; }
     log('button: pause'); pause();
   });
   // With seek handlers set, the lock screen shows skip buttons, while a watch
@@ -409,7 +404,6 @@ export function setMediaSession() {
   on('seekto', (d) => { if (d.seekTime == null) return; const t = bar.start + d.seekTime; log('button: seek to ' + fmt(t)); seek(t); });
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
-  if (holding() && !holds()) unhold();   // the setting was changed during a pause
   updatePositionState();
 }
 // What the lock screen's progress bar spans: the whole book, or (settings.lockBar) the chapter
