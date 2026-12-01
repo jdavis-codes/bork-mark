@@ -292,12 +292,11 @@ function holdPlace() {
 function hold() {
   setHeld(audio.currentTime);
   cur.book.position = bookTime();
-  // Muted for as long as the silence plays: changing the source of a playing player let a scrap of
-  // the book through, heard as a glitch at each pause. Tried on an iPhone (2026-12-01): pausing
-  // first (with the phone locked, iOS then would not start the silence, and play was lost), and
-  // muting only across the swap (unmuting the silence had the lock screen show "playing" again;
-  // while muted it showed "paused"). `endHold` unmutes it for the book.
-  audio.muted = true;
+  // Changing the source of a playing player lets a short glitch through at each pause. Tried against
+  // it on an iPhone (2026-12-01) and dropped: pausing first (with the phone locked, iOS then would
+  // not start the silence, and play was lost); muting across the swap (unmuting the silence had the
+  // lock screen show "playing" again); keeping the silence muted (iOS paused it once the app was
+  // hidden, and the app was let go).
   audio.loop = false; audio.src = silenceUrl(cur.book.duration);
   const p = audio.play();
   if (p) p.then(() => log('hold: on, the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
@@ -305,7 +304,7 @@ function hold() {
   clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
   syncPlayState(); save(true);
 }
-function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); audio.muted = false; }
+function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); }
 // The book goes back into its player, paused: after a while, so a forgotten pause costs no battery.
 function unhold() {
   if (!holding() || !cur) return;
