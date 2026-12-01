@@ -154,9 +154,11 @@ function drive() {
   const played = await page.evaluate(async () => {
     const a = document.getElementById('audio'), began = performance.now();
     let refused = '';
-    await a.play().catch((err) => { refused = err.message; });
+    const player = await import('./js/player.js');
+    a.addEventListener('error', () => { refused = 'error'; }, { once: true });
+    player.play();   // the app's own play: a start it did not ask for is paused again
     while (!refused && a.currentTime === 0 && performance.now() - began < 6000) await new Promise((r) => setTimeout(r, 100));
-    a.pause();
+    player.pause();
     return { at: a.currentTime, after: Math.round(performance.now() - began), ready: a.readyState, refused, error: a.error ? a.error.code : 0, local: a.src.startsWith('blob:') };
   });
   check('it plays from the device', played.at > 0 && played.local, JSON.stringify(played));

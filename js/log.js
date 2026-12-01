@@ -2,7 +2,7 @@
 
 import { NS } from './state.js';
 import { CHANNEL } from './version.js';
-import { audio } from './ui/dom.js';
+import { bookPaused } from './ui/dom.js';
 
 // A short rolling record of button presses and player events, kept on the
 // device and copyable from Settings, for working out problems after the fact.
@@ -59,7 +59,7 @@ try { lastCrash = JSON.parse(localStorage.getItem(CRUMB)); } catch (e) {}
 export function crumb(stage) {
   if (stage) log('work: ' + stage);
   try {
-    if (stage) localStorage.setItem(CRUMB, JSON.stringify({ stage, t: Date.now(), playing: !audio.paused }));
+    if (stage) localStorage.setItem(CRUMB, JSON.stringify({ stage, t: Date.now(), playing: !bookPaused() }));
     else localStorage.removeItem(CRUMB);
   } catch (e) {}
   // Heavy steps are when iOS ends the app, so the log is written out now

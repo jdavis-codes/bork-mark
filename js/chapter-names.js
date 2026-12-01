@@ -11,12 +11,12 @@ import { queueBusy, runQueue } from './queue.js';
 import { modelState, transcribe, warmModel } from './speech.js';
 import { byWords, canWork, save } from './state.js';
 import { entryAt, findInBook } from './text/book.js';
-import { audio } from './ui/dom.js';
+import { bookTime } from './ui/dom.js';
 
 export const keepAudioChapters = (b) => { if (!b.audioChapters) b.audioChapters = b.chapters.map((c) => ({ start: c.start, title: c.title })); };
 export function chaptersChanged() {
   save(true); renderInfo();
-  renderTime(audio.currentTime || cur.book.position || 0); renderMarks();
+  renderTime(bookTime() || cur.book.position || 0); renderMarks();
 }
 
 // Names chapters from the book's contents list. The audio file knows when
