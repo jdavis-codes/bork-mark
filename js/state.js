@@ -62,7 +62,7 @@ export const DEFAULTS = {
   markPlace: 'cut',              // how the word at a bookmark is found: cut (the clip is cut there) | words (the model times each word), see listen.js
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
-  keepLoop: 'long',              // the silent loop that keeps iOS's audio session open across a pause: long (a 10 s clip) | short (0.5 s) | off, see sounds.js
+  keepLoop: 'long',              // the silent loop that keeps iOS's audio session open across a pause: long (a 10 s clip) | short (0.5 s) | same (no loop: the book's player plays silence during a pause, see hold in player.js) | off, see sounds.js
   audioPlayback: false,          // tell iOS the app plays audio (navigator.audioSession), being tried in place of that loop
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
 };

@@ -7,7 +7,7 @@ import { sound } from './sounds.js';
 import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
-import { $, audio, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { $, bookTime, calm, el, fmt, icon, toast } from './ui/dom.js';
 import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
 import { openFigure, showPdfPage } from './viewer.js';
@@ -23,7 +23,7 @@ export function addMark() {
   const now = Date.now();
   if (now - lastMarkAt < MERGE_WINDOW) return;
   lastMarkAt = now;
-  const t = audio.currentTime || cur.book.position || 0;
+  const t = bookTime() || cur.book.position || 0;
   cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending' });
   log('bookmark at ' + fmt(t));
   sound('mark');

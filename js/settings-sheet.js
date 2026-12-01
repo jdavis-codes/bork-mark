@@ -47,7 +47,7 @@ export function renderSettings() {
   $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
-  $('keepLoop').value = settings.keepLoop === false ? 'off' : ['short', 'off'].includes(settings.keepLoop) ? settings.keepLoop : 'long';
+  $('keepLoop').value = settings.keepLoop === false ? 'off' : ['short', 'same', 'off'].includes(settings.keepLoop) ? settings.keepLoop : 'long';
   $('audioPlayback').checked = settings.audioPlayback && !!navigator.audioSession; $('audioPlayback').disabled = !navigator.audioSession;
   $('speechRuntime').value = settings.speechRuntime;
   $('speechModel').value = settings.speechModel === 'moonshine' ? 'moonshine' : 'whisper';

@@ -11,7 +11,7 @@ import { browsePdf } from './sources/pdf.js';
 import { save } from './state.js';
 import { store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
-import { $, audio, el, toast } from './ui/dom.js';
+import { $, bookTime, el, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 import { showViewer } from './viewer.js';
 
@@ -50,7 +50,7 @@ export async function loadExtras(mine) {
 
 // The name of the audio chapter being listened to, when the audio has chapters.
 function chapterNow() {
-  const c = chapterAt(cur.book, audio.currentTime || cur.book.position || 0);
+  const c = chapterAt(cur.book, bookTime() || cur.book.position || 0);
   return c.count > 1 ? c.title : '';
 }
 // Entries in the order of the PDF, gathered under the chapter, part or other

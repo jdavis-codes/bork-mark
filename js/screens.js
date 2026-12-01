@@ -5,7 +5,7 @@ import { renderLibrary } from './library.js';
 import { log } from './log.js';
 import { addMark } from './marks.js';
 import { chapterAt, cur, pause, play } from './player.js';
-import { $, audio, calm, fmt, setFill, setText } from './ui/dom.js';
+import { $, bookPaused, bookTime, calm, fmt, setFill, setText } from './ui/dom.js';
 import { refitScrolls, setScroll } from './ui/marquee.js';
 import { swipeDown } from './ui/sheets.js';
 
@@ -195,7 +195,7 @@ export function renderMini() {
   $('mini').hidden = !show;
   document.body.classList.toggle('has-mini', show);
   if (!show) return;
-  const b = cur.book, t = audio.currentTime || b.position || 0, c = chapterAt(b, t);
+  const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t);
   setScroll($('miniTitle'), b.title);
   setText($('miniTime'), fmt(t) + (c.count > 1 ? ' ·' : ''));   // the chapter keeps its own gap
   setScroll($('miniChap'), c.count > 1 ? c.title : '');
@@ -207,6 +207,6 @@ export function renderMini() {
 $('miniOpen').addEventListener('click', () => openPlayer(showPlayer, $('miniCover')));
 $('miniMark').addEventListener('click', () => addMark());
 $('miniPlay').addEventListener('click', () => {
-  log('screen: ' + (audio.paused ? 'play' : 'pause') + ' (mini player)');
-  if (audio.paused) play(); else pause();
+  log('screen: ' + (bookPaused() ? 'play' : 'pause') + ' (mini player)');
+  if (bookPaused()) play(); else pause();
 });
