@@ -1455,11 +1455,11 @@
         <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
       </div>
       <div class="field">
-        <label class="switchrow" for="holdOn"><span>Keep play ready after a pause</span><input id="holdOn" type="checkbox" class="switch"></label>
-        <p class="muted">Home Screen app: plays silence while paused, so play works from the lock screen, headphones or a watch.</p>
+        <label class="switchrow" for="holdOn"><span>Keep player awake in background</span><input id="holdOn" type="checkbox" class="switch"></label>
+        <p class="muted">iOS kills paused audio streams from web apps. Turning this setting on plays a silent track while paused, which prevents the player from closing, but has minor glitches with the play/pause state on the iOS player.</p>
       </div>
       <div id="holdForField" class="field beside">
-        <div class="fieldhead"><label for="holdFor">For</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About keeping play ready"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>The silence uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. While it plays, the lock screen's title starts with “Paused”, as its button can show pause after a pause from the app or headphones. Applies from the next pause. Turned off, a pause is a plain pause, and play from the lock screen stays quiet after a few seconds until the app is opened.</div></div>
+        <div class="fieldhead"><label for="holdFor">For</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About keeping the player awake"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>The silence uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. While it plays, the lock screen's title starts with “Paused”, as its button can show pause after a pause from the app or headphones. Applies from the next pause. Turned off, a pause is a plain pause, and play from the lock screen stays quiet after a few seconds until the app is opened.</div></div>
         <div class="select"><select id="holdFor"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="0">Until the book is closed</option></select></div>
       </div>
       <div class="field">
