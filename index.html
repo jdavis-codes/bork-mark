@@ -300,6 +300,42 @@
   .wallseen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .wallseen:active { transform: scale(0.94); }
   @media (prefers-reduced-motion: reduce) { .wallcard { transition: none; } }
+
+  /* Covers keep their own shape: an ebook's tall cover is not cut to a square. The box is the
+     usual height and as wide as the picture needs (up to square); with no picture yet, square. */
+  .book .thumb[src] { height: 64px; width: auto; max-width: 64px; aspect-ratio: auto; justify-self: center; background: none; }
+  #cover[src] { width: auto; height: auto; max-width: min(100cqw, 340px); max-height: min(100cqh, 340px); aspect-ratio: auto; }
+  #miniCover[src] { width: auto; max-width: 44px; background: none; }
+  .walltop .thumb[src] { width: auto; height: 36px; max-width: 36px; aspect-ratio: auto; justify-self: center; background-color: transparent; }
+
+  /* A wide screen's library: no Books | Quotes switch. The books are a shelf along the top, each
+     cover the same height and its own width, the title and author under it; Add sits at its end,
+     and the quotes fill the page below. */
+  @media (min-width: 1000px) {
+    main#library { max-width: 1180px; }
+    .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
+    main#library:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-content: start; }
+    #library > * { grid-column: 1 / -1; }
+    #books { grid-column: 1; grid-row: 3; display: flex; gap: 22px; overflow-x: auto; margin-top: 18px; padding: 4px 4px 14px; scrollbar-width: thin; }
+    #books > li { flex: none; width: 150px; }
+    #books .book { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: none; border: none; border-radius: 0; text-align: left; }
+    #books .book .thumb { width: 150px; height: 150px; border-radius: 6px; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45); align-self: flex-start; }
+    #books .book .thumb[src] { width: auto; max-width: 150px; justify-self: auto; }
+    #books .book > div { padding-top: 10px; }
+    #books .book .name { font-size: 0.9rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #books .book .muted { font-size: 0.78rem; line-height: 1.3; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #books .book .bar { margin-top: 7px; }
+    #books > li .book:hover .thumb { transform: translateY(-3px); }
+    #books .book .thumb { transition: transform 0.18s; }
+    #addZone { grid-column: 2; grid-row: 3; flex: none; min-height: 0; align-content: start; padding: 4px 0 0; margin-top: 18px; }
+    #library:has(#books:empty) #addZone { grid-column: 1 / -1; min-height: 50vh; align-content: center; }
+    #addZone #addBtn { width: 112px; height: 150px; border-radius: 6px; background: none; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
+    #addZone #addBtn svg { width: 36px; height: 36px; }
+    #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    #books .book .more { display: none; }
+    #wall { grid-row: 4; border-top: 1px solid var(--line); margin-top: 8px; }
+    .wallbar { margin-top: 18px; }
+  }
   #addBtn {
     width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center;
     background: var(--soft); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent);
