@@ -230,9 +230,9 @@
   #follow { display: none; }
   @media (min-width: 1000px) {
     #followBtn:not([hidden]) { display: inline-block; }
-    html.follow #player { --m: max(24px, calc((100vw - 1280px) / 2)); padding-left: var(--m); padding-right: calc(100vw - var(--m) - 440px); }
+    html.follow #player { --follow-gap: max(24px, calc((100vw - 1280px) / 2)); padding-left: var(--follow-gap); padding-right: calc(100vw - var(--follow-gap) - 440px); }
     html.follow #follow {
-      display: flex; flex-direction: column; position: absolute; top: 0; bottom: 0; left: calc(var(--m) + 440px + 48px); right: var(--m);
+      display: flex; flex-direction: column; position: absolute; top: 0; bottom: 0; left: calc(var(--follow-gap) + 440px + 48px); right: var(--follow-gap);
       padding: calc(18px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom)); border-left: 1px solid var(--line); padding-left: 48px;
     }
   }
@@ -245,6 +245,7 @@
   .followtext .sent:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
   .followtext .sent.read { color: var(--muted); }
   .followtext .sent.now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+  .followtext.unsure .sent.now { background: none; box-shadow: none; outline: 1.5px dashed var(--muted); outline-offset: 2px; }
   .followtext .sent.marked { background-image: linear-gradient(transparent 62%, var(--tint) 62%); }
   #followBack { align-self: center; margin-top: -48px; position: relative; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
   .followfoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.8rem; }
