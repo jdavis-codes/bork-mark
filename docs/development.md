@@ -77,6 +77,7 @@ Publishing is done by a GitHub Actions workflow, `.github/workflows/deploy.yml`.
 |---|---|---|
 | `main` | https://bork.fyi/ | a git tag and a GitHub release |
 | `develop` | https://bork.fyi/dev/ | |
+| `desk` | https://bork.fyi/desk/ | while the branch exists: a trial of the desktop layout, sharing the dev copy's books |
 
 - Pages serves one site per repository, so every run publishes both copies together: the latest release at the top and the head of `develop` under `dev/`. A push to `develop` republishes the latest release unchanged.
 - Changes reach `main` through a pull request, which runs `tests/run.sh full` on GitHub.
