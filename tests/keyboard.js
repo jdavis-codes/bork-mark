@@ -51,5 +51,16 @@ const { open, addBook, check, done, OUT } = require('./lib');
   check('Bookmark note: sheet and field above the keyboard', r.ok, 'sheet ' + r.sheet + ', visible ' + r.seen);
   await page.screenshot({ path: OUT + '/keyboard-note.png' });
   await keyboard(false); await page.click('#marks .noteedit button:not(.primary)'); await page.click('#marksClose'); await page.waitForTimeout(350);
+  // The Quotes view's search field is on the library page, not in a sheet: it sits high enough
+  // that the keyboard leaves it in view, and below the library's fixed heading.
+  await page.click('#backBtn'); await page.waitForTimeout(600);
+  await page.click('#libQuotes'); await page.waitForTimeout(300);
+  await page.focus('#wallSearch');
+  r = await page.evaluate(() => {
+    const f = document.querySelector('#wallSearch').getBoundingClientRect(), head = document.querySelector('.libhead').getBoundingClientRect();
+    const keys = document.documentElement.clientHeight - 336;
+    return { ok: f.top >= head.bottom - 1 && f.bottom <= keys, seen: Math.round(f.top) + '–' + Math.round(f.bottom) + ' under ' + Math.round(head.bottom) + ', keyboard from ' + keys };
+  });
+  check('Quotes search: field clear of the heading and the keyboard', r.ok, r.seen);
   done(page); await browser.close();
 })();

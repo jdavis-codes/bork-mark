@@ -108,7 +108,7 @@
   }
   .book .thumb { width: 64px; }
   /* No cover: Borky stands in, on the book's own colour, so the layout is the same as with one */
-  .book .thumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
+  .book .thumb:not([src]), #wall .thumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
     background: oklch(var(--nocover-l) var(--nocover-c) var(--hue, 90)) var(--nocover) center / 62% no-repeat;   /* --hue: the book's own, set by hueOf */
     /* a see-through picture in place of none: Safari outlines an image that has none */
     content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
@@ -222,6 +222,49 @@
   body.has-mini #library:not([hidden]) { min-height: calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   #addZone { flex: 1; min-height: 190px; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px 0; }
   #emptyLib { max-width: 30ch; margin: 0; }
+
+  /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's
+     bookmarks, newest first, in as many columns as fit. Wider than the book list on a big screen. */
+  #libSwitch { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  #libSwitch[hidden] { display: none; }
+  #libSwitch button { padding: 8px 12px; font-size: 0.92rem; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+  .newcount, .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
+  .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
+  html.wall main#library { max-width: 1180px; }
+  html.wall .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
+  html.wall #libSwitch { max-width: 360px; }
+  #wall { padding-bottom: 24px; }
+  .wallbar { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+  .wallbar .textfield { flex: 1; max-width: 420px; }
+  #wallAllSeen { flex: none; margin-left: auto; }
+  .wallfilters { display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px 4px; }
+  .wallfilters::-webkit-scrollbar { display: none; }
+  .wallpill { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--fg); white-space: nowrap; }
+  .wallpill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .wallpill[aria-pressed="true"] .muted { color: inherit; opacity: 0.8; }
+  .wallbook { padding-left: 4px; }
+  .wallbook .thumb { width: 24px; border-radius: 50%; }
+  .wallbookname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+  .wallsep { flex: none; width: 1px; height: 22px; background: var(--line); }
+  #wallList { columns: 300px; column-gap: 16px; margin-top: 14px; }
+  .wallempty { column-span: all; margin: 40px auto; max-width: 34ch; text-align: center; }
+  .wallcard { break-inside: avoid; display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
+  .wallcard.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .wallcard.leaving { opacity: 0; transform: scale(0.96); }
+  .walltop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  #wall .thumb { aspect-ratio: 1; object-fit: cover; display: block; background-color: var(--soft); }
+  .walltop .thumb { width: 36px; border-radius: 6px; }
+  .wallwhere { display: grid; min-width: 0; line-height: 1.25; }
+  .wallwhere b, .wallwhere span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wallwhere b { font-size: 0.9rem; }
+  .wallwhere span { font-size: 0.78rem; }
+  .wallcard .quote.clamped { -webkit-line-clamp: 7; }
+  .wallwait { margin: 0; font-size: 0.9rem; }
+  .wallfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+  .wallseen { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px 5px 9px; border: none; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+  .wallseen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wallseen:active { transform: scale(0.94); }
+  @media (prefers-reduced-motion: reduce) { .wallcard { transition: none; } }
   #addBtn {
     width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center;
     background: var(--soft); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent);
@@ -1192,7 +1235,19 @@
       <button id="crashDismiss" class="small">Dismiss</button>
     </div>
   </div>
+  <div id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden>
+    <button id="libBooks" type="button" aria-pressed="true">Books</button>
+    <button id="libQuotes" type="button" aria-pressed="false">Quotes<span id="libNew" class="newcount" hidden></span></button>
+  </div>
   <ul id="books"></ul>
+  <section id="wall" aria-label="Quotes" hidden>
+    <div class="wallbar">
+      <input id="wallSearch" type="search" class="textfield" placeholder="Search every quote" aria-label="Search every quote" autocomplete="off">
+      <button id="wallAllSeen" type="button" class="small" hidden>Mark these as seen</button>
+    </div>
+    <div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div>
+    <div id="wallList"></div>
+  </section>
   <div id="addZone">
     <button id="addBtn" aria-label="Add a book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <p id="emptyLib" class="muted" hidden>No books yet. Add an M4B, M4A or MP3, and the EPUB if you have it, so bookmarks can quote the text.</p>

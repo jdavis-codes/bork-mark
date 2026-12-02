@@ -9,6 +9,7 @@ import { closeMenu, menuOpen, showMenu } from './ui/menu.js';
 import { detail } from './log.js';
 import { CHANNEL, VERSION } from './version.js';
 import { openPlayer } from './screens.js';
+import { renderWall } from './wall.js';
 
 // Each book's row is built once and then only updated, so its cover is not
 // read and decoded again every time the library shows, which happens at the
@@ -137,6 +138,7 @@ export async function renderLibrary() {
     setFill(r.fill, (b.position || 0) / (b.duration || 1));
     if (ul.children[k] !== r.li) ul.insertBefore(r.li, ul.children[k] || null);
   });
+  renderWall();
   if (navigator.storage && navigator.storage.estimate) {
     const { usage, quota } = await navigator.storage.estimate();
     if (usage != null && quota) {

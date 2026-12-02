@@ -24,7 +24,7 @@ export function addMark() {
   if (now - lastMarkAt < MERGE_WINDOW) return;
   lastMarkAt = now;
   const t = bookTime() || cur.book.position || 0;
-  cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending' });
+  cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending', fresh: true });   // fresh: new until looked over (wall.js)
   log('bookmark at ' + fmt(t));
   sound('mark');
   save(true);
@@ -77,14 +77,14 @@ const iconButton = (glyph, label, cls) => {
 };
 const SENTENCE_END = /[.!?…]+["”’)\]]*\s+/g;
 // The text before the bookmark point, split where its last sentence begins.
-function splitBefore(before) {
+export function splitBefore(before) {
   let cut = before.lastIndexOf('\n') + 1;
   SENTENCE_END.lastIndex = cut;
   for (let m; (m = SENTENCE_END.exec(before));) cut = m.index + m[0].length;
   return [before.slice(0, cut), before.slice(cut)];
 }
 // The text after the point, split where that sentence ends.
-function splitAfter(after) {
+export function splitAfter(after) {
   const m = /[.!?…]+["”’)\]]*(?=\s|$)|\n/.exec(after);
   const cut = m ? m.index + (m[0] === '\n' ? 0 : m[0].length) : after.length;
   return [after.slice(0, cut), after.slice(cut)];
@@ -350,7 +350,7 @@ function playPill(m) {
   const pill = el('button', 'playpill');
   pill.type = 'button'; pill.setAttribute('aria-label', 'Play from just before ' + fmt(m.t));
   pill.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
-  pill.addEventListener('click', () => { seek(m.t - 30); play(); closeSheet($('marksDlg')); });
+  pill.addEventListener('click', () => { delete m.fresh; seek(m.t - 30); play(); closeSheet($('marksDlg')); });   // played: no longer new (wall.js)
   return pill;
 }
 // Where a bookmark's words came from, as a small chip: a book when they were matched in the
@@ -439,8 +439,14 @@ function markCard(b, m, showChapter) {
   card.dataset.id = m.id;
   const top = el('div', 'marktop');
   const day = new Date(m.created).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  top.append(el('span', 'where', STATUS[m.status] || (showChapter && c.count > 1 ? c.title : day)));
-  top.append(playPill(m));
+  const where = el('span', 'where', STATUS[m.status] || (showChapter && c.count > 1 ? c.title : day));
+  if (m.fresh) {   // new, not yet looked over (wall.js): a tap on the badge says it has been
+    const badge = el('button', 'newbadge', 'New');
+    badge.type = 'button'; badge.setAttribute('aria-label', 'New. Mark as seen');
+    badge.addEventListener('click', () => { delete m.fresh; save(true); renderMarks(); });
+    where.prepend(badge);
+  }
+  top.append(where, playPill(m));
   card.append(top);
 
   const remove = iconButton('trash', 'Delete bookmark');
