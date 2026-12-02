@@ -42,10 +42,10 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     return { beside: f.width > 400 && f.left >= c.right, sents: document.querySelectorAll('#followText .sent').length, now: document.querySelectorAll('#followText .sent.now').length };
   });
   check('wide, the text sits beside the player with the sentence being read lit', side.beside && side.sents > 3 && side.now === 1, JSON.stringify(side));
-  const before = await page.evaluate(() => document.getElementById('audio').currentTime);
+  const heardFrom = await page.evaluate(() => document.getElementById('audio').currentTime);
   await page.click('#followText .sent >> nth=-1'); await page.waitForTimeout(500);
-  const after = await page.evaluate(() => document.getElementById('audio').currentTime);
-  check('a tap on a later sentence moves the audio on', after > before + 5, before.toFixed(1) + ' -> ' + after.toFixed(1));
+  const heardTo = await page.evaluate(() => document.getElementById('audio').currentTime);
+  check('a tap on a later sentence moves the audio on', heardTo > heardFrom + 5, heardFrom.toFixed(1) + ' -> ' + heardTo.toFixed(1));
   await page.click('#followBtn'); await page.setViewportSize(phone); await page.waitForTimeout(300);
   await page.evaluate(() => { document.getElementById('audio').currentTime = 0; });
 
