@@ -220,10 +220,10 @@ async function removePageScan(mine) {
   renderMarks(); renderInfo();
 }
 async function removeCover(mine) {
-  await clearCover(mine.book);
+  const card = await clearCover(mine.book);
   if (cur !== mine) return;
-  mine.coverUrl = null;
-  $('cover').removeAttribute('src');
+  mine.coverUrl = card;
+  if (card) $('cover').src = card; else $('cover').removeAttribute('src');
   renderInfo();
 }
 const PIECES = {

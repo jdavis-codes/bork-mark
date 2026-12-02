@@ -58,6 +58,10 @@ function entries() {
 }
 
 // ---------- the switch between Books and Quotes ----------
+// On a wide screen there is no switch: the books are a shelf along the top and the quotes fill
+// the page under it. On a phone the switch chooses one or the other.
+const wide = window.matchMedia('(min-width: 1000px)');
+wide.addEventListener('change', () => renderWall());
 export const wallShown = () => settings.libView === 'quotes';
 function setView(v) {
   settings.libView = v;
@@ -68,17 +72,17 @@ $('libBooks').addEventListener('click', () => setView('books'));
 $('libQuotes').addEventListener('click', () => setView('quotes'));
 
 // ---------- drawing ----------
-// The library calls this whenever it is drawn. With Quotes chosen, the book list and the add
-// button give way to the wall; either way the switch shows how many are new.
+// The library calls this whenever it is drawn. With Quotes chosen on a phone, the book list and
+// the add button give way to the wall; either way the switch shows how many are new.
 export function renderWall() {
-  const any = state.books.some((b) => b.marks.length), quotes = any && wallShown(), n = newCount();
-  $('libSwitch').hidden = !any;
+  const any = state.books.some((b) => b.marks.length), quotes = any && (wide.matches || wallShown()), n = newCount();
+  $('libSwitch').hidden = !any || wide.matches;
   $('libBooks').setAttribute('aria-pressed', String(!quotes));
   $('libQuotes').setAttribute('aria-pressed', String(quotes));
   $('libNew').textContent = n ? n + ' new' : '';
   $('libNew').hidden = !n;
   document.documentElement.classList.toggle('wall', quotes);
-  $('books').hidden = quotes; $('addZone').hidden = quotes; $('wall').hidden = !quotes;
+  $('books').hidden = quotes && !wide.matches; $('addZone').hidden = quotes && !wide.matches; $('wall').hidden = !quotes;
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);

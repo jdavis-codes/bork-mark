@@ -24,11 +24,18 @@ import { renderWall } from './wall.js';
 // decodes a big image the first time it is drawn at a size, showed the player's
 // cover blank for a moment after the screen slid in while it did.
 const COVER_MAX = 1024;
-const covers = new Map();   // book id -> promise of the address, or of null
+const covers = new Map();   // book id -> { key, url }: url a promise of the address, or of null
 export function coverUrl(b) {
-  if (!b.hasCover) return Promise.resolve(null);
-  if (!covers.has(b.id)) covers.set(b.id, displayCover(b).then((f) => (f ? URL.createObjectURL(f) : null)));
-  return covers.get(b.id);
+  // A book with no cover of its own gets a card with its title and author (titleCard), drawn
+  // again when either changes.
+  const key = b.hasCover ? 'file' : 'card|' + b.title + '|' + b.author + '|' + hueOf(b);
+  let c = covers.get(b.id);
+  if (!c || c.key !== key) {
+    if (c) forgetCover(b.id);
+    c = { key, url: (b.hasCover ? displayCover(b) : titleCard(b)).then((f) => (f ? URL.createObjectURL(f) : null)) };
+    covers.set(b.id, c);
+  }
+  return c.url;
 }
 async function displayCover(b) {
   const kept = await stored(b.id, 'cover-display');
@@ -55,13 +62,70 @@ async function displayCover(b) {
   }
 }
 function forgetCover(id) {
-  const p = covers.get(id);
+  const c = covers.get(id);
   covers.delete(id);
-  if (p) p.then((u) => { if (u) URL.revokeObjectURL(u); });
+  if (c) c.url.then((u) => { if (u) URL.revokeObjectURL(u); });
 }
 
-// A book without a cover shows Borky on its own colour, so several such books
-// can be told apart. hueOf gives that colour's hue; freeHue picks a new book's,
+// The card for a book with no cover, as Kindle does for a document: the book's own colour (see
+// hueOf), the title large in a book face, the author under a short rule, and Borky small in a
+// corner. Square, like an audiobook's cover. The words are fitted: the title shrinks until it
+// takes at most five lines.
+let borkyArt = null;
+function borkyImage() {
+  if (!borkyArt) {
+    borkyArt = fetch('icons/borky.svg').then((r) => r.text()).then((svg) => new Promise((done) => {
+      const img = new Image();
+      img.onload = () => done(img); img.onerror = () => done(null);
+      // His ink is set for the page's light or dark look; on the card it is always dark.
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/<style>[\s\S]*?<\/style>/, '<style>svg { color: #1c1b19; }</style>'));
+    })).catch(() => null);
+  }
+  return borkyArt;
+}
+function lines(g, text, width) {
+  const out = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const next = line ? line + ' ' + word : word;
+    if (line && g.measureText(next).width > width) { out.push(line); line = word; } else line = next;
+  }
+  if (line) out.push(line);
+  return out;
+}
+async function titleCard(b) {
+  const S = 640, PAD = 60, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), h = hueOf(b);
+  g.fillStyle = 'hsl(' + h + ', 38%, 84%)'; g.fillRect(0, 0, S, S);
+  g.fillStyle = 'hsl(' + h + ', 32%, 74%)'; g.fillRect(0, S - 132, S, 132);   // a band along the foot, for Borky
+  const ink = 'hsl(' + h + ', 45%, 14%)', serif = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
+  let size = 76, title;
+  for (;;) {
+    g.font = 'bold ' + size + 'px ' + serif;
+    title = lines(g, b.title || 'Untitled', S - 2 * PAD);
+    if (title.length <= 5 || size <= 34) break;
+    size -= 6;
+  }
+  title = title.slice(0, 6);
+  g.fillStyle = ink; g.textBaseline = 'alphabetic';
+  let y = PAD + size;
+  for (const l of title) { g.fillText(l, PAD, y); y += size * 1.08; }
+  if (b.author) {
+    y += 14;
+    g.fillRect(PAD, y - size * 0.5, 64, 5);
+    g.font = '600 40px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
+    g.globalAlpha = 0.78;
+    lines(g, b.author, S - 2 * PAD).slice(0, 2).forEach((l, i) => g.fillText(l, PAD, y + 34 + i * 48));
+    g.globalAlpha = 1;
+  }
+  const dog = await borkyImage();
+  if (dog) { g.globalAlpha = 0.55; g.drawImage(dog, S - PAD - 104, S - 118, 104, 104); g.globalAlpha = 1; }
+  return new Promise((done) => c.toBlob(done, 'image/png'));
+}
+
+// A book without a cover shows a title card on its own colour (titleCard), so several such
+// books can be told apart. hueOf gives that colour's hue; freeHue picks a new book's,
 // as far as it can from the hues the other books already have.
 export function hueOf(b) {
   if (b.hue != null) return b.hue;
@@ -92,20 +156,23 @@ export async function setCover(b, blob) {
   return u;
 }
 
-// Takes a book's cover away: Borky stands in again.
+// Takes a book's cover away: its title card stands in again. Resolves to the card's address.
 export async function clearCover(b) {
   await store('remove', b.id, 'cover');
   await store('remove', b.id, 'cover-display');
   b.hasCover = false;
   save(true);
   forgetCover(b.id);
+  const u = await coverUrl(b);   // the title card from now on
   const r = libRows.get(b.id);
-  if (r) r.img.removeAttribute('src');
+  if (r) { if (u) r.img.src = u; else r.img.removeAttribute('src'); }
+  return u;
 }
 
 const libRows = new Map();   // book id -> { li, img, name, meta, fill }
 function libRow(b) {
-  const r = { li: el('li'), img: el('img', 'thumb'), name: el('div', 'name'), meta: el('div', 'muted'), fill: el('div') };
+  const r = { li: el('li'), img: el('img', 'thumb'), name: el('div', 'name'), meta: el('div', 'muted'), by: el('span'), more: el('span', 'more'), fill: el('div') };
+  r.meta.append(r.by, r.more);
   const btn = el('button', 'book'), info = el('div'), bar = el('div', 'bar');
   r.img.alt = '';
   r.img.style.setProperty('--hue', hueOf(b));
@@ -134,8 +201,11 @@ export async function renderLibrary() {
     if (!r) libRows.set(b.id, (r = libRow(b)));
     const n = b.marks.length;
     setText(r.name, b.title);
-    setText(r.meta, [b.author, fmt(b.duration), n ? n + (n === 1 ? ' bookmark' : ' bookmarks') : ''].filter(Boolean).join(' · '));
+    // The author, then the rest (which the shelf on a wide screen leaves out).
+    setText(r.by, b.author || '');
+    setText(r.more, [b.author ? '' : null, fmt(b.duration), n ? n + (n === 1 ? ' bookmark' : ' bookmarks') : ''].filter((x) => x != null).join(' · '));
     setFill(r.fill, (b.position || 0) / (b.duration || 1));
+    if (!b.hasCover) coverUrl(b).then((u) => { if (u && libRows.get(b.id) === r && r.img.getAttribute('src') !== u) r.img.src = u; });   // the card again after a new title
     if (ul.children[k] !== r.li) ul.insertBefore(r.li, ul.children[k] || null);
   });
   renderWall();
