@@ -2,9 +2,12 @@
 #
 #   main     -> https://<owner>.github.io/<repo>/       plus a git tag and a release
 #   develop  -> https://<owner>.github.io/<repo>/dev/
+#   desk     -> https://<owner>.github.io/<repo>/desk/    a trial of the desktop layout, while the branch exists
 #
-# Pages serves one site per repository, so every run publishes both copies:
-# the latest release at the top and the head of develop under dev/.
+# Pages serves one site per repository, so every run publishes every copy:
+# the latest release at the top, the head of develop under dev/, and the head
+# of desk under desk/. The desk copy is stamped as a development copy, so it
+# shares the dev copy's books and settings (they are on the same address).
 #
 # The version number starts from the VERSION file (for example 0.1). Each
 # push to main gets the next free last number: v0.1.0, v0.1.1, … To start a
@@ -13,7 +16,7 @@ name: Deploy
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, desk]
   workflow_dispatch:
 
 permissions:
@@ -62,11 +65,14 @@ jobs:
           fi
           dev_ref=
           if git rev-parse -q --verify origin/develop > /dev/null; then dev_ref=origin/develop; fi
+          desk_ref=
+          if git rev-parse -q --verify origin/desk > /dev/null; then desk_ref=origin/desk; fi
           {
             echo "releasing=$releasing"
             echo "release_ref=$release_ref"
             echo "release_version=$release_version"
             echo "dev_ref=$dev_ref"
+            echo "desk_ref=$desk_ref"
           } >> "$GITHUB_OUTPUT"
 
       - name: Build the site
@@ -74,6 +80,7 @@ jobs:
           RELEASE_REF: ${{ steps.pick.outputs.release_ref }}
           RELEASE_VERSION: ${{ steps.pick.outputs.release_version }}
           DEV_REF: ${{ steps.pick.outputs.dev_ref }}
+          DESK_REF: ${{ steps.pick.outputs.desk_ref }}
           RELEASING: ${{ steps.pick.outputs.releasing }}
         run: |
           site="$RUNNER_TEMP/site"
@@ -111,6 +118,11 @@ jobs:
             count=$(git rev-list --count ${last_ref:+"$last_ref"..}"$DEV_REF")
             dev_version=$base.$((last + 1))-dev.$count
             build "$DEV_REF" "$dev_version" dev "$site/dev"
+          fi
+          if [ -n "$DESK_REF" ]; then
+            # The desktop trial: its commits since it left develop, as 0.1.4-desk.3.
+            desk_version=$(tr -d ' \n' < VERSION)-desk.$(git rev-list --count ${DEV_REF:+"$DEV_REF"..}"$DESK_REF")
+            build "$DESK_REF" "$desk_version" dev "$site/desk"
           fi
           touch "$site/.nojekyll"
 
