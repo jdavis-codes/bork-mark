@@ -18,7 +18,7 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `js/sources/` | Readers that turn a file into the book text and its contents, pages and figures: EPUB, Markdown, plain text, PDF page scans, and the extras PDF. `index.js` describes the shape they all return |
 | `js/audio/` | Reading M4B and MP3 files and cutting clips (`container.js`), and decoding and transcribing a clip (`listen.js`) |
 | `js/ui/` | Shared interface pieces: DOM helpers, sheets and the swipe-down gesture, scrolling titles |
-| `js/*.js` | One module per part of the app: `library`, `add-book`, `player`, `screens` (moving between library and player), `marks`, `trim`, `queue` and `quotes` (finding quotes), `speech`, `figures`, `extras`, `viewer`, `info`, `book-files`, `drive` and `shared` (books in a Google Drive folder), `settings-sheet`, `updates`, `intro` and so on. Each starts with a line saying what it holds |
+| `js/*.js` | One module per part of the app: `library`, `add-book`, `player`, `screens` (moving between library and player), `marks`, `trim`, `queue` and `quotes` (finding quotes), `speech`, `figures`, `extras`, `viewer`, `info`, `book-files`, `drive` and `shared` (books in a Google Drive folder), `settings-sheet`, `updates`, `intro`, `wall` (the library's Quotes view), `follow` (the text beside the player on a wide screen, a trial) and so on. Each starts with a line saying what it holds |
 | `js/version.js` | The version and build number, written by `stamp.sh` |
 | `js/speech-worker.js` | The speech model, in a worker |
 | `js/store-worker.js` | Saving files to the browser's private storage |

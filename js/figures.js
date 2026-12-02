@@ -21,7 +21,7 @@ import { figureName, openFigure } from './viewer.js';
 // position are both known: every bookmark that found its quote is one, and
 // while this feature is on the app also listens to a few seconds of the book
 // now and then to add more. Between anchors it assumes a steady reading pace.
-function anchorList() {
+export function anchorList() {
   const b = cur.book, starts = cur.text.starts, list = (b.anchors || []).map(([t, at]) => ({ t, at }));
   for (const m of b.marks) if (m.loc && starts.length) list.push({ t: m.t, at: starts[Math.min(m.loc[1], starts.length - 1)] });
   return list.sort((x, y) => x.t - y.t);
@@ -29,7 +29,7 @@ function anchorList() {
 // Characters of text read per second of audio around time t. Taken from the
 // nearest pair of anchors when there is one; otherwise from the whole book if
 // that gives a believable figure, and failing that an ordinary reading speed.
-function pace(list, t) {
+export function pace(list, t) {
   let best = null;
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], z = list[i], rate = (z.at - a.at) / (z.t - a.t);
@@ -41,7 +41,7 @@ function pace(list, t) {
   const whole = cur.text.text.length / (cur.book.duration || 1);
   return whole > 9 && whole < 25 ? whole : 15;
 }
-function textAt(t, list) {
+export function textAt(t, list) {
   if (!list.length) return null;
   let lo = null, hi = null;
   for (const a of list) { if (a.t <= t) lo = a; else { hi = a; break; } }
@@ -59,7 +59,7 @@ const PROBE_NEAR = 40;        // …and when a figure is coming up within the ne
 export let probing = false, probeRest = 0;
 
 // The audio time at which a place in the text is read, judged from the anchors.
-function timeAt(at, list) {
+export function timeAt(at, list) {
   if (!list.length) return null;
   const byText = [...list].sort((x, y) => x.at - y.at);
   let lo = null, hi = null;
@@ -230,6 +230,26 @@ export function clearFigures() {
   for (const u of figUrls) URL.revokeObjectURL(u);
   figUrls = [];
   $('figList').textContent = ''; $('figGrid').textContent = '';
+}
+// Hears the audio around time t and finds it in the text: the character position read at t, or
+// null when it can't be found here or other listening is under way (it waits its turn, never
+// overlapping). For the text beside the player (follow.js), which keeps what it hears to itself.
+export async function listenAt(t) {
+  if (probing || queueBusy || naming || !cur || !cur.source || !cur.text || modelState === 'failed') return null;
+  probing = true;
+  const mine = cur;
+  try {
+    await warmModel();
+    const r = await transcribeAround(mine.source, t, 8, 3, transcribe, crumb, byWords());
+    const loc = cur === mine ? findInBook(mine.text, r.words, r.split) : null;
+    return loc && mine.text.starts.length ? mine.text.starts[Math.min(loc.split, mine.text.starts.length - 1)] : null;
+  } catch (err) {
+    return null;
+  } finally {
+    crumb(null);
+    probing = false;
+    runQueue();
+  }
 }
 async function probe(t) {
   if (probing || queueBusy || naming || !canWork() || !cur.source || modelState === 'failed' || Date.now() < probeRest) return;
