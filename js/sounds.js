@@ -23,7 +23,9 @@ function wav(rate, n, bits) {
 // index ahead of the sound so any place can be found at once.
 function silentTrack(seconds) {
   const RATE = 22050, FRAME = [0x01, 0x18, 0x20, 0x07], PER = 100;   // PER frames to a chunk
-  const chunks = Math.max(1, Math.ceil(seconds * RATE / 1024 / PER)), n = chunks * PER, dur = n * 1024;
+  // n frames of 1024 samples (46 ms each), in chunks of PER; the last chunk holds what is left, so the
+  // length is right to the frame (the lock screen shows it).
+  const n = Math.max(1, Math.round(seconds * RATE / 1024)), chunks = Math.ceil(n / PER), rest = n - (chunks - 1) * PER, dur = n * 1024;
   const u32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255], u16 = (v) => [(v >> 8) & 255, v & 255];
   const str = (s) => [...s].map((c) => c.charCodeAt(0));
   const box = (type, ...parts) => { const body = parts.flat(); return [...u32(body.length + 8), ...str(type), ...body]; };
@@ -40,7 +42,7 @@ function silentTrack(seconds) {
         full('mdhd', 0, u32(0), u32(0), u32(RATE), u32(dur), u16(0x55c4), u16(0)),
         full('hdlr', 0, u32(0), str('soun'), u32(0), u32(0), u32(0), [0]),
         box('minf', full('smhd', 0, u16(0), u16(0)), box('dinf', full('dref', 0, u32(1), full('url ', 1))),
-          box('stbl', full('stsd', 0, u32(1), mp4a), full('stts', 0, u32(1), u32(n), u32(1024)), full('stsc', 0, u32(1), u32(1), u32(PER), u32(1)),
+          box('stbl', full('stsd', 0, u32(1), mp4a), full('stts', 0, u32(1), u32(n), u32(1024)), (rest === PER || chunks === 1 ? full('stsc', 0, u32(1), u32(1), u32(rest), u32(1)) : full('stsc', 0, u32(2), u32(1), u32(PER), u32(1), u32(chunks), u32(rest), u32(1))),
             full('stsz', 0, u32(FRAME.length), u32(n)), full('stco', 0, u32(chunks), offsets))))));
   const ftyp = box('ftyp', str('M4A '), u32(0), str('M4A '), str('mp42'), str('isom'));
   const bytes = n * FRAME.length, first = ftyp.length + moov(new Array(chunks * 4).fill(0)).length + 8, offsets = [];
@@ -54,7 +56,7 @@ function silentTrack(seconds) {
 // glitch heard at each pause on an iPhone, 2026-12-01; AAC as it is was no worse.)
 const quiet = { seconds: 0, url: '' };
 export function silenceUrl(seconds) {
-  const whole = Math.ceil(seconds);
+  const whole = Math.round(seconds * 10) / 10;
   if (quiet.seconds !== whole) { if (quiet.url) URL.revokeObjectURL(quiet.url); quiet.seconds = whole; quiet.url = URL.createObjectURL(silentTrack(whole)); }
   return quiet.url;
 }
