@@ -16,7 +16,7 @@ const wide = window.matchMedia('(min-width: 1000px)');
 let mine = null;              // the cur this belongs to
 let heard = [];               // { t, at } heard here
 let checks = [];              // { t, off, secs }: how far the guess was from what was then heard
-let lastHeard = -1e9, listening = false, soon = true;
+let lastHeard = null, nextTry = 0, listening = false, soon = true;   // lastHeard: the book time last heard; nextTry: when to listen next
 
 const places = () => anchorList().concat(heard).sort((x, y) => x.t - y.t);
 function guess(t) {
@@ -28,7 +28,7 @@ function guess(t) {
 // ---------- showing it ----------
 export const following = () => !!(settings.follow && wide.matches && cur && cur.text && !$('player').hidden);
 function sync() {
-  if (cur !== mine) { mine = cur; heard = []; checks = []; lastHeard = -1e9; soon = true; shown = null; $('followText').textContent = ''; renderChecks(); }
+  if (cur !== mine) { mine = cur; heard = []; checks = []; lastHeard = null; nextTry = 0; soon = true; shown = null; $('followText').textContent = ''; renderChecks(); }
   const can = !!(cur && cur.text);
   if ($('followBtn').hidden === can) $('followBtn').hidden = !can;
   $('followBtn').setAttribute('aria-pressed', String(!!settings.follow));
@@ -44,7 +44,7 @@ $('followBtn').addEventListener('click', () => {
 });
 wide.addEventListener('change', sync);
 audio.addEventListener('timeupdate', () => { sync(); if (following()) maybeListen(); });
-audio.addEventListener('seeked', () => { soon = true; });
+audio.addEventListener('seeked', () => { soon = true; nextTry = 0; });
 setInterval(sync, 1000);   // the text arrives a moment after the book opens, and nothing ticks while paused
 
 // The passage on screen: whole paragraphs from about WINDOW_BACK characters before the reading to
@@ -94,8 +94,11 @@ function render() {
   }
   const c = chapterAt(cur.book, t);
   setText($('followChapter'), c.count > 1 ? c.title : cur.book.title);
-  const ago = t - lastHeard;
-  setText($('followState'), listening ? 'Listening for the place…' : heard.length && ago >= 0 && ago < 120 ? 'Heard ' + Math.round(ago) + ' s ago' : 'Guessed from the pace');
+  // Until a place near here has been heard, the guess can be minutes out (front matter, a
+  // narrator's introduction): the sentence is only outlined, and the heading says so.
+  const near = places().some((p) => Math.abs(p.t - t) < 600), ago = lastHeard == null ? null : t - lastHeard;
+  $('followText').classList.toggle('unsure', !near);
+  setText($('followState'), listening ? 'Listening for the place…' : !near ? 'Finding the place…' : ago != null && ago >= 0 && ago < 120 ? 'Heard ' + Math.round(ago) + ' s ago' : 'Guessed from the pace');
   $('followBack').hidden = !handScrolled();
 }
 // A wheel or a drag in the text stops it scrolling by itself for a while; Back brings it back.
@@ -107,22 +110,24 @@ $('followBack').addEventListener('click', () => { handAt = 0; if (shown) shown.n
 // A tap on a sentence plays from there: the time is a guess from the places known, then listened for.
 function playFrom(at) {
   seek(Math.max(0, timeAt(at, places()) - 0.5));
-  handAt = 0; soon = true;
+  handAt = 0; soon = true; nextTry = 0;
   if (shown) shown.now = -1;
 }
 
 // ---------- keeping in step ----------
 async function maybeListen() {
   const t = bookTime();
-  if (listening || bookPaused() || document.visibilityState !== 'visible' || (!soon && t - lastHeard < EVERY && t >= lastHeard)) return;
+  if (listening || bookPaused() || document.visibilityState !== 'visible' || t < nextTry) return;
   const cold = soon;   // straight after opening or a seek, when there was little to go on
-  listening = true; soon = false;
+  listening = true;
   const book = cur, before = guess(t);
   const at = await listenAt(t);
   listening = false;
   if (cur !== book) return;
-  lastHeard = t;   // tried here, found or not: the next try is EVERY seconds on
-  if (at == null) { detail('follow: could not hear the place at ' + fmt(t)); return; }
+  // Not heard (busy with other listening, or music, credits, a narrator's introduction): while
+  // the place is still unknown, try again in a few seconds; otherwise at the usual time.
+  if (at == null) { nextTry = t + (cold ? 5 : EVERY); detail('follow: could not hear the place at ' + fmt(t)); return; }
+  lastHeard = t; nextTry = t + EVERY; soon = false;
   const off = before - at, secs = off / pace(places(), t);
   heard.push({ t, at });
   checks.push({ t, off, secs, cold });
