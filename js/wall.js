@@ -71,6 +71,16 @@ function setView(v) {
 $('libBooks').addEventListener('click', () => setView('books'));
 $('libQuotes').addEventListener('click', () => setView('quotes'));
 
+// On a wide screen the notice of work going on is a line in the heading, just after the search
+// field (or after the name, when there is no field): its place is measured, as the name's width varies.
+function placeBusy() {
+  if (!wide.matches) return;
+  const after = !$('libSearchSlot').hidden ? $('libSearchSlot') : document.querySelector('.libhead h1');
+  const x = after.getBoundingClientRect().right;
+  if (x) document.documentElement.style.setProperty('--busy-left', Math.round(x + 18) + 'px');
+}
+window.addEventListener('resize', placeBusy);
+
 // ---------- drawing ----------
 // The library calls this whenever it is drawn. With Quotes chosen on a phone, the book list and
 // the add button give way to the wall; either way the switch shows how many are new.
@@ -89,6 +99,7 @@ export function renderWall() {
   if (up && $('wallSearch').parentNode !== $('libSearchSlot')) { $('libSearchSlot').append($('wallSearch')); $('wallSeenSlot').append($('wallAllSeen')); }
   if (!up && $('wallSearch').parentNode !== bar) bar.append($('wallSearch'), $('wallAllSeen'));
   $('libSearchSlot').hidden = !(quotes && up);
+  placeBusy();
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);

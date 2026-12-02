@@ -319,15 +319,16 @@
     .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
     main#library:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-content: start; }
     #library > * { grid-column: 1 / -1; }
-    #books { grid-column: 1; grid-row: 3; display: flex; gap: 22px; overflow-x: auto; margin-top: 18px; padding: 4px 4px 14px; scrollbar-width: thin; }
-    #books > li { flex: none; width: 150px; }
+    #books { grid-column: 1; grid-row: 3; display: flex; gap: 20px; overflow-x: auto; margin-top: 18px; padding: 4px 4px 10px; scrollbar-width: thin; }
+    #books > li { flex: none; width: auto; }
     #books .book { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: none; border: none; border-radius: 0; text-align: left; }
     #books .book .thumb { width: 150px; height: 150px; border-radius: 6px; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45); align-self: flex-start; }
     #books .book .thumb[src] { width: auto; max-width: 150px; justify-self: auto; }
-    #books .book > div { padding-top: 10px; }
-    #books .book .name { font-size: 0.9rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    #books .book .muted { font-size: 0.78rem; line-height: 1.3; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #books .book .bar { margin-top: 7px; }
+    /* Covers only: the title and author are for screen readers (and show on hover, as the
+       button's title), and the progress bar is as wide as the cover. */
+    #books .book > div { padding-top: 8px; }
+    #books .book .name, #books .book .muted { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #books .book .bar { margin-top: 0; }
     #books > li .book:hover .thumb { transform: translateY(-3px); }
     #books .book .thumb { transition: transform 0.18s; }
     #addZone { grid-column: 2; grid-row: 3; flex: none; min-height: 0; align-content: start; padding: 4px 0 0; margin-top: 18px; }
@@ -336,35 +337,40 @@
     #addZone #addBtn svg { width: 36px; height: 36px; }
     #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
     #books .book .more { display: none; }
-    #wall { grid-row: 4; border-top: 1px solid var(--line); margin-top: 4px; }
+    #wall { grid-row: 4; border-top: 1px solid var(--line); }
     .wallbar { display: none; }   /* its field is in the heading, and its button at the end of the filters (wall.js) */
-    .wallrow .wallfilters { margin-top: 14px; }
-    #wallSeenSlot { margin-top: 14px; flex: none; }
+    .wallrow .wallfilters { margin-top: 12px; }
+    #wallSeenSlot { margin-top: 12px; flex: none; }
 
     /* One row of heading: Borky, the quote search, the notices, then storage and Settings at
        the right. The name is left to the heading's label: the shelf and the quotes get the room. */
     .libhead { display: flex; align-items: center; gap: 18px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
     .libhead > .row { display: contents; }
-    .libhead h1 > span { display: none; }
-    .libhead .borky { height: 2.3rem; }
+    .libhead h1 { font-size: 1.3rem; line-height: 1; gap: 6px; }
+    .libhead h1 br { display: none; }   /* BorkMark on one line */
+    .libhead .borky { height: 1.9rem; }
     #libSearchSlot { order: 1; flex: 0 1 420px; }
     #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
     #storage { order: 2; margin: 0 0 0 auto; }
     #modelFail { order: 3; margin: 0; }
     #settingsBtn { order: 4; }
-    #library { padding-top: 64px; }
-    #books { margin-top: 10px; }
-    #books > li { width: 128px; }
+    #library { padding-top: 58px; }
+    #books { margin-top: 6px; }
     #books .book .thumb { width: 128px; height: 128px; }
     #books .book .thumb[src] { max-width: 128px; }
-    #addZone { margin-top: 10px; }
+    #addZone { margin-top: 6px; }
     #addZone #addBtn { height: 128px; width: 96px; }
-    /* The notices sit in the heading too, just after the search field, instead of in its middle. */
-    html:not(.has-bar):not(.pulling) #busy, html:not(.has-bar):not(.pulling) #toast { --notice-x: 0px; left: calc(max(16px, (100vw - 1180px) / 2) + 66px + 420px + 18px); max-width: 320px; }
-    html:not(.has-bar):not(.pulling) #busy { transform: none; top: calc(12px + env(safe-area-inset-top)); }
-    html:not(.has-bar):not(.pulling) #toast { transform: translateY(-12px); top: calc(12px + env(safe-area-inset-top)); }
-    html:not(.has-bar):not(.pulling) #toast.show { transform: none; }
-    html.is-busy:not(.has-bar):not(.pulling) #toast { top: calc(60px + env(safe-area-inset-top)); }
+    /* Notices, as a desktop app gives them. Work going on is a quiet line in the heading, after
+       the search field: a small spinner and the words, no pill. A passing message ("Copied") rises
+       from the foot of the window, above the mini player. */
+    html:not(.has-bar):not(.pulling) #busy {
+      --notice-x: 0px; left: var(--busy-left, 50%); top: calc(19px + env(safe-area-inset-top)); transform: none; max-width: 300px;
+      padding: 0; background: none; color: var(--muted); box-shadow: none; font-size: 0.85rem; gap: 8px;
+    }
+    html:not(.has-bar):not(.pulling) #busy .spin { border-color: color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--muted); }
+    html:not(.has-bar):not(.pulling) #toast { --notice-x: 0px; top: auto; bottom: calc(var(--foot, 24px) + 16px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 420px; }
+    html:not(.has-bar):not(.pulling) #toast.show { transform: translate(-50%, 0); }
+    body.has-mini { --foot: 76px; }
   }
   #addBtn {
     width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center;
