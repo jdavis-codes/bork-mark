@@ -83,6 +83,12 @@ export function renderWall() {
   $('libNew').hidden = !n;
   document.documentElement.classList.toggle('wall', quotes);
   $('books').hidden = quotes && !wide.matches; $('addZone').hidden = quotes && !wide.matches; $('wall').hidden = !quotes;
+  // On a wide screen the search field goes up into the heading and Mark these as seen to the end
+  // of the filters; on a phone both stay in the bar above the filters.
+  const bar = document.querySelector('.wallbar'), up = wide.matches;
+  if (up && $('wallSearch').parentNode !== $('libSearchSlot')) { $('libSearchSlot').append($('wallSearch')); $('wallSeenSlot').append($('wallAllSeen')); }
+  if (!up && $('wallSearch').parentNode !== bar) bar.append($('wallSearch'), $('wallAllSeen'));
+  $('libSearchSlot').hidden = !(quotes && up);
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);

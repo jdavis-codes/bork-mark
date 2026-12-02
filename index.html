@@ -272,6 +272,9 @@
   .wallbar { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
   .wallbar .textfield { flex: 1; max-width: 420px; }
   #wallAllSeen { flex: none; margin-left: auto; }
+  .wallrow { display: flex; align-items: center; gap: 12px; }
+  .wallrow .wallfilters { flex: 1; min-width: 0; }
+  #wallSeenSlot:empty { display: none; }
   .wallfilters { display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px 4px; }
   .wallfilters::-webkit-scrollbar { display: none; }
   .wallpill { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--fg); white-space: nowrap; }
@@ -333,8 +336,35 @@
     #addZone #addBtn svg { width: 36px; height: 36px; }
     #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
     #books .book .more { display: none; }
-    #wall { grid-row: 4; border-top: 1px solid var(--line); margin-top: 8px; }
-    .wallbar { margin-top: 18px; }
+    #wall { grid-row: 4; border-top: 1px solid var(--line); margin-top: 4px; }
+    .wallbar { display: none; }   /* its field is in the heading, and its button at the end of the filters (wall.js) */
+    .wallrow .wallfilters { margin-top: 14px; }
+    #wallSeenSlot { margin-top: 14px; flex: none; }
+
+    /* One row of heading: Borky, the quote search, the notices, then storage and Settings at
+       the right. The name is left to the heading's label: the shelf and the quotes get the room. */
+    .libhead { display: flex; align-items: center; gap: 18px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
+    .libhead > .row { display: contents; }
+    .libhead h1 > span { display: none; }
+    .libhead .borky { height: 2.3rem; }
+    #libSearchSlot { order: 1; flex: 0 1 420px; }
+    #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
+    #storage { order: 2; margin: 0 0 0 auto; }
+    #modelFail { order: 3; margin: 0; }
+    #settingsBtn { order: 4; }
+    #library { padding-top: 64px; }
+    #books { margin-top: 10px; }
+    #books > li { width: 128px; }
+    #books .book .thumb { width: 128px; height: 128px; }
+    #books .book .thumb[src] { max-width: 128px; }
+    #addZone { margin-top: 10px; }
+    #addZone #addBtn { height: 128px; width: 96px; }
+    /* The notices sit in the heading too, just after the search field, instead of in its middle. */
+    html:not(.has-bar):not(.pulling) #busy, html:not(.has-bar):not(.pulling) #toast { --notice-x: 0px; left: calc(max(16px, (100vw - 1180px) / 2) + 66px + 420px + 18px); max-width: 320px; }
+    html:not(.has-bar):not(.pulling) #busy { transform: none; top: calc(12px + env(safe-area-inset-top)); }
+    html:not(.has-bar):not(.pulling) #toast { transform: translateY(-12px); top: calc(12px + env(safe-area-inset-top)); }
+    html:not(.has-bar):not(.pulling) #toast.show { transform: none; }
+    html.is-busy:not(.has-bar):not(.pulling) #toast { top: calc(60px + env(safe-area-inset-top)); }
   }
   #addBtn {
     width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center;
@@ -1295,7 +1325,7 @@
 
 <main id="library">
   <div class="libhead">
-    <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
+    <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><span id="libSearchSlot" hidden></span><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
     <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
     <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>
@@ -1316,7 +1346,7 @@
       <input id="wallSearch" type="search" class="textfield" placeholder="Search every quote" aria-label="Search every quote" autocomplete="off">
       <button id="wallAllSeen" type="button" class="small" hidden>Mark these as seen</button>
     </div>
-    <div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div>
+    <div class="wallrow"><div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div><span id="wallSeenSlot"></span></div>
     <div id="wallList"></div>
   </section>
   <div id="addZone">
