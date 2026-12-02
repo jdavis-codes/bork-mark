@@ -2,7 +2,7 @@
 // player, the bookmarks list (open, trim by dragging, save, delete), and every
 // sheet. Also prints layout counts during playback, to compare after
 // rendering changes. Screenshots go to tests/out/.
-const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
+const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib');
 
 (async () => {
   require('fs').mkdirSync(OUT, { recursive: true });
@@ -82,6 +82,24 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
   await page.click('#marks .mark button[aria-label="Delete bookmark"]'); await page.waitForTimeout(600);
   check('deleting leaves three, and the count follows', (await page.$$('#marks .mark')).length === 3 && (await page.textContent('#marksLabel')) === '3');
   await page.click('#marksClose'); await page.waitForTimeout(400);
+
+  // The Quotes view (wall.js): a bookmark made now is new until it is looked over.
+  await page.click('#markBtn'); await page.waitForTimeout(300);
+  await page.click('#backBtn'); await page.waitForTimeout(600);
+  check('quotes: the library says one bookmark is new', await page.$eval('#libSwitch', (n) => !n.hidden) && (await page.textContent('#libNew')) === '1 new');
+  await page.click('#libQuotes'); await page.waitForTimeout(300);
+  check('quotes: New holds the new one, and the books give way', (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
+  await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
+  check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
+  await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
+  check('quotes: a search with no match says so', /No bookmarks contain/.test(await page.textContent('#wallList')));
+  await page.fill('#wallSearch', ''); await page.click('.wallpill:has-text("New")'); await page.waitForTimeout(200);
+  await page.screenshot({ path: OUT + '/quotes.png' });
+  await page.click('#wallList .wallseen'); await page.waitForTimeout(500);
+  check('quotes: once seen it leaves New, and is saved so', /All caught up/.test(await page.textContent('#wallList')) && (await saved(page)).books[0].marks.every((m) => !m.fresh) && await page.$eval('#libNew', (n) => n.hidden));
+  await page.click('#libBooks'); await page.waitForTimeout(200);
+  check('quotes: Books brings the list back', await page.$eval('#books', (n) => !n.hidden) && await page.$eval('#wall', (n) => n.hidden));
+  await page.click('#miniOpen'); await page.waitForTimeout(600);
 
   for (const [btn, close] of [['#chapterBtn', '#chapClose'], ['#speedBtn', '#speedClose'], ['#sleepBtn', '#sleepClose'], ['#infoBtn', '#infoClose'], ['#shareBtn', '#shareClose'], ['#settingsBtn2', '#settingsClose']]) {
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
