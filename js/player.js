@@ -220,7 +220,7 @@ export function seek(t) {
   if (!cur) return;
   t = Math.max(0, Math.min(cur.book.duration - 0.5, t));
   cur.book.position = t;
-  if (holding()) { setHeld(t); holdPlace(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
+  if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
   else try { audio.currentTime = t; } catch (e) {}
   renderTime(t);
 }
@@ -291,10 +291,23 @@ const holds = () => settings.holdOn !== false && (homeScreen || window.holdInBro
 const HOLD_RATE = 0.0625;
 const holdMinutes = () => (Number.isFinite(settings.holdFor) && settings.holdFor >= 0 ? settings.holdFor : 60);
 let holdTimer = null, holdTick = null;
+// The silence spans what the lock screen's bar spans (`barSpan`): the whole book, or the chapter,
+// at the same place in it, since iOS reads the length and place from the player itself. A silence
+// as long as the book had the bar show the whole book for a moment at each pause, with the bar set
+// to the chapter (an iPhone, 2026-12-02).
+let holdSpan = { start: 0, length: 0 };
 function holdPlace() {
-  if (audio.readyState < 1 || Math.abs(audio.currentTime - bookTime()) < 0.3) return;
-  try { audio.currentTime = bookTime(); } catch (e) {}
+  const at = Math.max(0, Math.min(holdSpan.length - 0.5, bookTime() - holdSpan.start));
+  if (audio.readyState < 1 || Math.abs(audio.currentTime - at) < 0.3) return;
+  try { audio.currentTime = at; } catch (e) {}
 }
+// The book's place has moved into another span (a skip during a pause, or the bar's setting changed).
+function holdRespan() {
+  const s = barSpan(bookTime());
+  if (s.start !== holdSpan.start || Math.abs(s.length - holdSpan.length) > 0.5) startSilence(); else holdPlace();
+}
+// Should the silence run out (a pause in the last moment of a chapter), it starts again at its end.
+audio.addEventListener('ended', () => { if (cur && holding()) { holdPlace(); const p = audio.play(); if (p) p.catch(() => {}); } });
 function hold() {
   setHeld(audio.currentTime);
   cur.book.position = bookTime();
@@ -307,12 +320,13 @@ function hold() {
   // silence started and the lock screen went back to "playing"; after 3 s iOS would not start it.
   startSilence();
   clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
-  clearInterval(holdTick); holdTick = setInterval(holdPlace, 20000);   // 20 s of silence at this speed is a little over a second
+  clearInterval(holdTick); holdTick = setInterval(holdPlace, 10000);   // 10 s of silence at this speed is 0.6 s
   syncPlayState(); save(true); setMediaSession();
 }
 function startSilence() {
   if (!holding() || !cur) return;
-  audio.loop = false; audio.src = silenceUrl(cur.book.duration);
+  holdSpan = barSpan(bookTime());
+  audio.loop = false; audio.src = silenceUrl(holdSpan.length);
   const p = audio.play();
   if (p) p.then(() => log('hold: on, the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
   // A start that hangs says nothing by itself (it did, with the phone locked): said here.
@@ -426,6 +440,7 @@ export function setMediaSession() {
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
   if (holding() && !holds()) unhold();   // switched off during a pause
+  else if (holding()) holdRespan();   // the bar's setting may have changed
   updatePositionState();
 }
 // What the lock screen's progress bar spans: the whole book, or (settings.lockBar) the chapter
@@ -436,15 +451,19 @@ const bar = { start: 0, chapter: -1 };
 // is sent again, so that iOS chooses afresh (see sounds.js). Logged in the dev copy, to compare
 // with what the lock screen showed.
 onToneEnd(() => { if (!cur) return; detail('tone ended: lock screen sent the book again'); setMediaSession(); });
+// The stretch of the book the lock screen's bar spans at the book's place `t`.
+function barSpan(t) {
+  const whole = cur.book.duration || audio.duration, c = chapterAt(cur.book, Math.min(t, whole)), byChapter = settings.lockBar === 'chapter' && c.count > 1;
+  return byChapter ? { start: c.start, length: Math.min(c.end, whole) - c.start, chapter: c.i } : { start: 0, length: whole, chapter: -1 };
+}
 function updatePositionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
-  const whole = cur && holding() ? cur.book.duration : audio.duration;   // during a hold the player's own length is the silent clip's
+  const whole = cur && holding() ? cur.book.duration : audio.duration;   // during a hold the player's own length is the silent track's
   if (!cur || !isFinite(whole) || !whole) return;
-  const t = Math.min(bookTime(), whole), c = chapterAt(cur.book, t), byChapter = settings.lockBar === 'chapter' && c.count > 1;
-  const start = byChapter ? c.start : 0, length = byChapter ? Math.min(c.end, whole) - c.start : whole;
+  const t = Math.min(bookTime(), whole), { start, length, chapter } = barSpan(t), byChapter = chapter >= 0;
   if (!(length > 0)) return;
   detail('lock screen told: ' + fmt(t - start) + ' of ' + fmt(length) + (bookPaused() ? ', paused' : ', playing'));
-  bar.start = start; bar.chapter = byChapter ? c.i : -1;
+  bar.start = start; bar.chapter = byChapter ? chapter : -1;
   try {
     navigator.mediaSession.setPositionState({ duration: length, playbackRate: holding() ? audio.playbackRate : audio.playbackRate || 1, position: Math.max(0, Math.min(length, t - start)) });
   } catch (e) {}
