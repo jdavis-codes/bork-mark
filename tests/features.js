@@ -103,6 +103,19 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     window.holdInBrowser = false; pause(); seek(from);
     return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
   }));
+  // With the bar set to the chapter, the silence is the chapter's length, at the place in the chapter.
+  say('hold by chapter', await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), { settings } = await import('./js/state.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true; settings.lockBar = 'chapter';
+    seek(90); play(); await until(() => !a.paused && a.currentTime > 90.2);
+    pause(); await until(() => dom.holding() && !a.paused && a.readyState >= 1);
+    await new Promise((r) => setTimeout(r, 500));
+    const got = Math.round(a.duration) + ' long, at ' + Math.round(a.currentTime);
+    window.holdInBrowser = false; settings.lockBar = 'book'; play(); await until(() => !dom.holding()); pause(); seek(from);
+    return got;
+  }));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
   say('saved settings', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('borkmark.v1')).settings; return [s.skipBack, s.citeStyle, s.capture.mode, s.accent].join(','); }));
 
