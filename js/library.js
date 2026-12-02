@@ -4,7 +4,7 @@ import { closeBook, cur, prepareBook } from './player.js';
 import { save, state } from './state.js';
 import { store, stored } from './storage.js';
 import { trashBook } from './trash.js';
-import { $, el, fmt, setFill, setText, toast } from './ui/dom.js';
+import { $, el, fmt, setAttr, setFill, setText, toast } from './ui/dom.js';
 import { closeMenu, menuOpen, showMenu } from './ui/menu.js';
 import { detail } from './log.js';
 import { CHANNEL, VERSION } from './version.js';
@@ -201,6 +201,7 @@ export async function renderLibrary() {
     if (!r) libRows.set(b.id, (r = libRow(b)));
     const n = b.marks.length;
     setText(r.name, b.title);
+    setAttr(r.li.firstChild, 'title', b.title + (b.author ? ', ' + b.author : ''));   // on hover, where the shelf shows only covers
     // The author, then the rest (which the shelf on a wide screen leaves out).
     setText(r.by, b.author || '');
     setText(r.more, [b.author ? '' : null, fmt(b.duration), n ? n + (n === 1 ? ' bookmark' : ' bookmarks') : ''].filter((x) => x != null).join(' · '));
