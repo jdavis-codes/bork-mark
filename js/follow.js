@@ -109,7 +109,8 @@ $('followBack').addEventListener('click', () => { handAt = 0; if (shown) shown.n
 
 // A tap on a sentence plays from there: the time is a guess from the places known, then listened for.
 function playFrom(at) {
-  seek(Math.max(0, timeAt(at, places()) - 0.5));
+  const list = places(), t = list.length ? timeAt(at, list) : cur.book.duration * at / (cur.text.text.length || 1);   // nothing known yet: a steady pace
+  seek(Math.max(0, t - 0.5));
   handAt = 0; soon = true; nextTry = 0;
   if (shown) shown.now = -1;
 }
