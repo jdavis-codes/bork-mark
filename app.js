@@ -19,6 +19,7 @@ import './js/exchange.js';
 import './js/extras.js';
 import './js/feedback.js';
 import './js/figures.js';
+import './js/follow.js';
 import './js/info.js';
 import './js/marks.js';
 import './js/player.js';
