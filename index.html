@@ -663,6 +663,9 @@
   /* trimming a quote, inside its card */
   .trimmer { display: grid; gap: 10px; }
   .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* The shortcuts stay in reach while the passage scrolls: pinned under the chapter heading
+     (which pins at 48px and is 44px tall), just behind it. */
+  .trimmer .presets { position: sticky; top: var(--presets-top, 91px); z-index: 1; margin: -6px 0 -8px; padding: 6px 0 8px; background: var(--card); }
   .presets button { padding: 7px 12px; border-radius: 999px; font-size: 0.85rem; }
   .presets button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
   /* a plain "+" above and below the text brings in more of the book */

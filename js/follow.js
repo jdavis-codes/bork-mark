@@ -51,7 +51,7 @@ setInterval(sync, 1000);   // the text arrives a moment after the book opens, an
 // WINDOW_ON after, each sentence its own span. It is rebuilt only when the reading nears an end of it.
 const WINDOW_BACK = 2500, WINDOW_ON = 4500;
 let shown = null;             // { a, z, sents: [{ a, b, node }], now }
-const SENTENCE = /[^.!?…]*(?:[.!?…]+["”’)\]]*|$)\s*/g;
+const SENTENCE = /[^.!?…]*(?:[.!?…]+["”’)\]]*(?:\d{1,3}(?=\s))?|$)\s*/g;
 function build(at) {
   const text = cur.text.text, box = $('followText');
   const a = text.lastIndexOf('\n', Math.max(0, at - WINDOW_BACK)) + 1;
