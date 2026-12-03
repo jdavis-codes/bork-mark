@@ -281,7 +281,7 @@
   #wallAllSeen { color: var(--accent); }
   #wallAllSeen[hidden] { display: none; }
   #wallAllSeen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #wallSearch { display: none; }
+  #wallSearch { display: none; background: var(--card); }   /* white, as the round button it opens from */
   .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
   /* Searching, the field takes two thirds of the row and the filters keep the rest, the ones
      chosen first, so it is plain what is being searched */
@@ -294,6 +294,17 @@
   #wall.searching #wallSearchBtn, #wall.searching .wallsep, #wall.searching #wallAllSeen { display: none; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
   @media (prefers-reduced-motion: reduce) { #wall.searching #wallSearch { animation: none; } }
+  /* Closing (wall.js): a view transition takes the field back into the round button, and slides
+     the filters back to their places. Each piece is cropped, not stretched, as it changes size. */
+  html.wallvt #wallSearch, html.wallvt #wallSearchBtn { view-transition-name: wallsearch; }   /* only one shows at a time */
+  html.wallvt #wallAllSeen { view-transition-name: wallseen; }
+  html.wallvt .wallsep { view-transition-name: wallsep; }
+  html.wallvt .wallpill { view-transition-class: wallpill; }
+  ::view-transition-group(*) { animation-duration: 0.26s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1); }
+  ::view-transition-group(wallsearch), ::view-transition-group(*.wallpill) { overflow: hidden; border-radius: 999px; }
+  ::view-transition-old(wallsearch), ::view-transition-new(wallsearch), ::view-transition-old(*.wallpill), ::view-transition-new(*.wallpill) {
+    width: 100%; height: 100%; object-fit: none; object-position: left center;
+  }
   .wallrow .wallfilters { flex: 1; min-width: 0; }
   .wallfilters { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px 2px 2px;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
