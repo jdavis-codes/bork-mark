@@ -122,7 +122,7 @@ export function trimEditor() {
   });
   holdToDrag(passage);
   passage.addEventListener('click', (e) => {
-    const w = e.target.closest('.w');
+    const w = e.target.closest('.w') || (passage.nearest && !e.target.closest('.handle') && passage.nearest(e));
     if (passage.dataset.justDragged) { delete passage.dataset.justDragged; return; }
     if (!w) return;
     tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
@@ -165,7 +165,27 @@ function withMouse(passage) {
   const hint = el('span', 'trimhint');
   hint.setAttribute('aria-hidden', 'true');
   passage.append(hint);
-  let shown = '';
+  let shown = '', spots = null, wide = 0;
+  // The word nearest the pointer, so there are no gaps: between lines, paragraphs and sentences
+  // the pointer still points at a word, the one on the nearest line, nearest along it. Where the
+  // words sit is measured once (relative to the passage, so scrolling doesn't change it).
+  const measure = () => {
+    const box = passage.getBoundingClientRect();
+    wide = box.width;
+    spots = passage.words.map((x) => { const r = x.node.getBoundingClientRect(); return { x, l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top }; });
+  };
+  window.addEventListener('resize', () => { spots = null; });
+  passage.nearest = (e) => {
+    let box = passage.getBoundingClientRect();
+    if (!spots || !spots.length || Math.abs(box.width - wide) > 0.5) { measure(); box = passage.getBoundingClientRect(); }   // again after a resize, or a dialog's opening scale
+    const px = e.clientX - box.left, py = e.clientY - box.top;
+    let best = null, score = Infinity;
+    for (const s of spots) {
+      const dy = Math.max(0, s.t - py, py - s.b), dx = Math.max(0, s.l - px, px - s.r), v = dy * 10000 + dx;
+      if (v < score) { score = v; best = s; if (!v) break; }
+    }
+    return best && best.x.node;
+  };
   const clear = () => {
     for (const w of passage.words) if (w.node.classList.contains('add') || w.node.classList.contains('cut')) w.node.classList.remove('add', 'cut');
     hint.classList.remove('on'); shown = '';
@@ -179,8 +199,9 @@ function withMouse(passage) {
   passage.preview = (e) => {
     if (!trim || passage.querySelector('.handle.dragging')) { clear(); return; }
     near(e);
-    const w = e.target.closest && e.target.closest('.w');
-    if (!w || e.target.closest('.handle')) { clear(); return; }
+    if (e.target.closest && e.target.closest('.handle')) { clear(); return; }
+    const w = passage.nearest(e);
+    if (!w) { clear(); return; }
     const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
     const key = a + ' ' + b + ' ' + trim.a + ' ' + trim.b;
     if (key === shown) return;
