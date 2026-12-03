@@ -46,23 +46,42 @@ export function startTrim(m, text = cur.text, host = sheetHost) {
   }
   const at = pointOf(m, text);
   const a = m.trim ? m.trim[0] : at - bare(m.before).length, b = m.trim ? m.trim[1] : at + bare(m.after).length;
-  trim = { m, text, host, from: Math.min(a, at) - 900, to: Math.max(b, at) + 900, a, b };
+  trim = { m, text, host, more: [1, 1], a, b };
   layoutTrim();
   host.ease(m.id, host.redraw);
   const card = document.querySelector('.trimming');
   if (card) card.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 }
-// Works out the sentences in view, and the limits the two edges must respect.
+// Works out the sentences in view, and the limits the two edges must respect. In view: the quote,
+// and trim.more sentences of the book before and after it (one each to begin with; each + brings
+// in MORE).
+const MORE = 3;
 function layoutTrim() {
-  const text = trim.text, at = pointOf(trim.m, text);
-  const S = trim.sents = sentencesIn(text.text, Math.max(0, trim.from), Math.min(text.text.length, trim.to));
+  const text = trim.text, t = text.text, at = pointOf(trim.m, text);
   trim.point = at;
-  trim.pointEnd = at + ((/^\S+/.exec(text.text.slice(at, at + 80)) || [' '])[0].length);   // end of the word at the point
-  trim.anchor = S.findIndex((x) => at < x.b);
-  if (trim.anchor < 0) trim.anchor = S.length - 1;
+  trim.pointEnd = at + ((/^\S+/.exec(t.slice(at, at + 80)) || [' '])[0].length);   // end of the word at the point
   // What the capture setting alone would give, for the "As captured" shortcut.
   const q = quoteAt(text, { start: trim.m.loc[0], split: trim.m.loc[1], end: trim.m.loc[2] }, settings.capture);
   trim.base = [at - bare(q.before).length, at + bare(q.after).length];
+  // The whole paragraphs around the quote, reaching further until they hold enough sentences either side.
+  const lo = Math.min(trim.a, at), hi = Math.max(trim.b, trim.pointEnd);
+  let all, i0, i1;
+  for (let reach = 600; ; reach *= 2) {
+    all = sentencesIn(t, Math.max(0, lo - reach), Math.min(t.length, hi + reach));
+    for (i0 = 0; i0 < all.length - 1 && all[i0].b <= lo;) i0++;
+    for (i1 = all.length - 1; i1 > i0 && all[i1].a >= hi;) i1--;
+    const before = i0 >= trim.more[0] || lo - reach <= 0, after = all.length - 1 - i1 >= trim.more[1] || hi + reach >= t.length;
+    if ((before && after) || reach > 1e6) break;
+  }
+  const S = trim.sents = all.slice(Math.max(0, i0 - trim.more[0]), i1 + 1 + trim.more[1]);
+  trim.earlier = /\S/.test(t.slice(Math.max(0, S[0].a - 2000), S[0].a));
+  const rest = /\S/g; rest.lastIndex = S[S.length - 1].b; trim.later = rest.test(t);
+  trim.anchor = S.findIndex((x) => at < x.b);
+  if (trim.anchor < 0) trim.anchor = S.length - 1;
+  // The bookmarked sentence's whole paragraph, for the Paragraph shortcut, though only part of it may be in view.
+  const para = all.filter((x) => x.p === S[trim.anchor].p);
+  trim.sentence = [S[trim.anchor].a, S[trim.anchor].b];
+  trim.para = [para[0].a, para[para.length - 1].b];
   setTrim(trim.a, trim.b);
 }
 // The start can be anywhere up to the point, the end anywhere from the end of its word.
@@ -80,14 +99,11 @@ export function trimEditor() {
     btn.addEventListener('click', () => {
       const [a, b] = range();
       // the capture may reach beyond the text on screen: bring that text in first
-      if (a < S[0].a || b > S[S.length - 1].b) { trim.from = Math.min(trim.from, a - 200); trim.to = Math.max(trim.to, b + 200); trim.a = a; trim.b = b; layoutTrim(); trim.host.redraw(); return; }
+      if (a < S[0].a || b > S[S.length - 1].b) { trim.a = a; trim.b = b; layoutTrim(); trim.host.redraw(); return; }
       setTrim(a, b); paintTrim();
     });
     presets.append(btn);
   };
-  const first = S.findIndex((x) => x.p === S[trim.anchor].p), last = S.length - 1 - [...S].reverse().findIndex((x) => x.p === S[trim.anchor].p);
-  trim.sentence = [S[trim.anchor].a, S[trim.anchor].b];
-  trim.para = [S[first].a, S[last].b];
   preset('Sentence', 'trimSentence', () => trim.sentence);
   preset('Paragraph', 'trimPara', () => trim.para);
   preset('As captured', 'trimBase', () => trim.base);
@@ -99,7 +115,7 @@ export function trimEditor() {
     btn.addEventListener('click', () => { grow(); layoutTrim(); trim.host.redraw(); });
     return btn;
   };
-  if (trim.from > 0) box.append(widen('Show earlier text', () => { trim.from -= 1400; }));
+  if (trim.earlier) box.append(widen('Show earlier text', () => { trim.more[0] += MORE; }));
   // Every word is its own piece, so the highlight and the handles can follow a finger word by word.
   const passage = el('div', 'passage');
   let p = null, lastPara = -1, pinned = false;
@@ -143,7 +159,7 @@ export function trimEditor() {
     passage.append(h);
   }
   box.append(passage);
-  if (trim.to < text.length) box.append(widen('Show later text', () => { trim.to += 1400; }));
+  if (trim.later) box.append(widen('Show later text', () => { trim.more[1] += MORE; }));
 
   const bar = el('div', 'trimbar'), count = el('span', 'count'), buttons = el('div', 'row');
   count.id = 'trimCount';
