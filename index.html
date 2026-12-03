@@ -98,7 +98,7 @@
   .spread { justify-content: space-between; }
 
   /* library */
-  #books { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+  #books { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
   .book {
     display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%;
     text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
@@ -206,7 +206,7 @@
     /* 3.5px less than the player's, so the middle of the top row is at the same height on both */
     padding: calc(10.5px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) 6px;
   }
-  #library { padding-top: 96.5px; }
+  #library { padding-top: 98px; }
   /* Room is always kept for it, so the books don't move when it appears. */
   #modelFail { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 28px; margin-top: 6px; padding: 0 4px 0 10px; border: 1px solid var(--warn); border-radius: 9px; font-size: 0.82rem; }
   #modelFail[hidden] { display: none; }
@@ -260,46 +260,68 @@
 
   /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's
      bookmarks, newest first, in as many columns as fit. Wider than the book list on a big screen. */
-  #libSwitch { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  /* On a phone the switch sits at the end of the storage line, under Settings */
+  .libsub { display: flex; align-items: center; gap: 10px; margin-top: 4px; min-height: 30px; }
+  .libsub #storage { margin: 0; min-width: 0; white-space: nowrap; }
+  .libsub #storageText { flex: none; }
+  .libsub #storageVer { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #libSwitch { display: inline-grid; grid-template-columns: auto auto; margin-left: auto; margin-right: -2px; padding: 2px; }
   #libSwitch[hidden] { display: none; }
-  #libSwitch button { padding: 8px 12px; font-size: 0.92rem; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+  #libSwitch button { padding: 4px 11px; font-size: 0.85rem; display: inline-flex; justify-content: center; align-items: center; gap: 5px; }
   .newcount, .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
   .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
   html.wall main#library { max-width: 1180px; }
   html.wall .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
-  html.wall #libSwitch { max-width: 360px; }
   #wall { padding-bottom: 24px; }
-  .wallbar { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
-  .wallbar .textfield { flex: 1; max-width: 420px; }
-  #wallAllSeen { flex: none; margin-left: auto; }
-  .wallrow { display: flex; align-items: center; gap: 12px; }
+  /* One row: a round search button, the filters (scrolling sideways) and Mark these as seen. The
+     button opens into the field, over the row, until Cancel. */
+  .wallrow { display: flex; align-items: center; gap: 8px; margin-top: 2px; min-height: 40px; }
+  .wallround { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--fg); }
+  .wallround svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #wallAllSeen { color: var(--accent); }
+  #wallAllSeen[hidden] { display: none; }
+  #wallAllSeen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #wallSearch, #wallSearchDone { display: none; }
+  .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
+  #wallSearchDone { flex: none; border: none; background: none; padding: 8px 2px 8px 6px; color: var(--accent); font-size: 0.92rem; font-weight: 600; }
+  #wall.searching #wallSearch { display: block; animation: wallopen 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  #wall.searching #wallSearchDone { display: block; }
+  #wall.searching #wallSearchBtn, #wall.searching .wallfilters, #wall.searching #wallAllSeen { display: none; }
+  @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+  @media (prefers-reduced-motion: reduce) { #wall.searching #wallSearch { animation: none; } }
   .wallrow .wallfilters { flex: 1; min-width: 0; }
-  #wallSeenSlot:empty { display: none; }
-  .wallfilters { display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px 4px; }
+  .wallfilters { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px 2px 2px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
   .wallfilters::-webkit-scrollbar { display: none; }
-  .wallpill { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--fg); white-space: nowrap; }
+  .wallpill { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--fg); white-space: nowrap; }
   .wallpill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .wallpill[aria-pressed="true"] .muted { color: inherit; opacity: 0.8; }
   .wallbook { padding-left: 4px; }
-  .wallbook .thumb { width: 24px; border-radius: 50%; }
+  .wallbook .thumb { width: 22px; border-radius: 50%; }
   .wallbookname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
   .wallsep { flex: none; width: 1px; height: 22px; background: var(--line); }
-  #wallList { columns: 300px; column-gap: 16px; margin-top: 14px; }
+  #wallList { columns: 270px; column-gap: 12px; margin-top: 10px; }
   .wallempty { column-span: all; margin: 40px auto; max-width: 34ch; text-align: center; }
-  .wallcard { break-inside: avoid; display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
+  .wallcard { break-inside: avoid; display: grid; gap: 7px; margin: 0 0 12px; padding: 10px 13px 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
   .wallcard.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
   .wallcard.leaving { opacity: 0; transform: scale(0.96); }
   .walltop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
   #wall .thumb { aspect-ratio: 1; object-fit: cover; display: block; background-color: var(--soft); }
-  .walltop .thumb { width: 36px; border-radius: 6px; }
+  .walltop .thumb { width: 30px; border-radius: 5px; }
   .wallwhere { display: grid; min-width: 0; line-height: 1.25; }
   .wallwhere b, .wallwhere span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wallwhere b { font-size: 0.9rem; }
-  .wallwhere span { font-size: 0.78rem; }
+  .wallwhere b { font-size: 0.84rem; }
+  .wallwhere span { font-size: 0.74rem; }
+  .wallcard .playpill { font-size: 0.8rem; }
+  .wallcard .quote { font-size: 0.94rem; line-height: 1.5; }
+  .wallcard .quote.heard { font-size: 0.86rem; }
+  .wallcard .marknote { font-size: 0.84rem; padding: 7px 10px; }
   .wallcard .quote.clamped { -webkit-line-clamp: 7; }
-  .wallwait { margin: 0; font-size: 0.9rem; }
-  .wallfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
-  .wallseen { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px 5px 9px; border: none; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+  .wallwait { margin: 0; font-size: 0.85rem; }
+  .wallfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
+  .wallfoot .acts button { padding: 6px; }
+  .wallfoot .acts svg { width: 20px; height: 20px; }
+  .wallseen { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border: none; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 0.8rem; font-weight: 700; }
   .wallseen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .wallseen:active { transform: scale(0.94); }
   @media (prefers-reduced-motion: reduce) { .wallcard { transition: none; } }
@@ -309,12 +331,12 @@
   .book .thumb[src] { height: 64px; width: auto; max-width: 64px; aspect-ratio: auto; justify-self: center; background: none; }
   #cover[src] { width: auto; height: auto; max-width: min(100cqw, 340px); max-height: min(100cqh, 340px); aspect-ratio: auto; }
   #miniCover[src] { width: auto; max-width: 44px; background: none; }
-  .walltop .thumb[src] { width: auto; height: 36px; max-width: 36px; aspect-ratio: auto; justify-self: center; background-color: transparent; }
+  .walltop .thumb[src] { width: auto; height: 30px; max-width: 30px; aspect-ratio: auto; justify-self: center; background-color: transparent; }
 
   /* A wide screen's library: no Books | Quotes switch. The books are a shelf along the top, each
      cover the same height and its own width, the title and author under it; Add sits at its end,
      and the quotes fill the page below. */
-  @media (min-width: 1000px) {
+  @media (min-width: 640px) and (min-height: 560px) {
     main#library { max-width: 1180px; }
     .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
     main#library:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-content: start; }
@@ -338,20 +360,30 @@
     #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
     #books .book .more { display: none; }
     #wall { grid-row: 4; border-top: 1px solid var(--line); }
-    .wallbar { display: none; }   /* its field is in the heading, and its button at the end of the filters (wall.js) */
-    .wallrow .wallfilters { margin-top: 12px; }
-    #wallSeenSlot { margin-top: 12px; flex: none; }
+    /* the field is in the heading (wall.js); Mark these as seen says so at the end of the filters */
+    #wallSearchBtn, #wallSearchDone { display: none !important; }
+    .wallrow { margin-top: 12px; }
+    #wallAllSeen { width: auto; border-radius: 999px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; font-size: 0.85rem; font-weight: 600; }
+    #wallAllSeen span { position: static; width: auto; height: auto; clip-path: none; }
+    #libSearchSlot #wallSearch { display: block; }
 
     /* One row of heading: Borky, the quote search, the notices, then storage and Settings at
        the right. The name is left to the heading's label: the shelf and the quotes get the room. */
     .libhead { display: flex; align-items: center; gap: 18px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
-    .libhead > .row { display: contents; }
+    .libhead > .row, .libhead > .libsub { display: contents; }
     .libhead h1 { font-size: 1.3rem; line-height: 1; gap: 6px; }
     .libhead h1 br { display: none; }   /* BorkMark on one line */
     .libhead .borky { height: 1.9rem; }
-    #libSearchSlot { order: 1; flex: 0 1 420px; }
+    #libSearchSlot { order: 1; flex: 0 1 420px; min-width: 150px; }
+    /* A window half a screen wide: a shorter field, no version, and while work goes on its
+       notice takes the storage line's place. */
+    @media (max-width: 900px) {
+      #libSearchSlot { flex-basis: 260px; }
+      #storageVer { display: none; }
+      html:not(.has-bar):has(#busy:not([hidden])) .libsub #storage { visibility: hidden; }
+    }
     #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
-    #storage { order: 2; margin: 0 0 0 auto; }
+    .libsub #storage { order: 2; margin: 0 0 0 auto; }
     #modelFail { order: 3; margin: 0; }
     #settingsBtn { order: 4; }
     #library { padding-top: 58px; }
@@ -1332,7 +1364,10 @@
 <main id="library">
   <div class="libhead">
     <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><span id="libSearchSlot" hidden></span><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
-    <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
+    <div class="libsub">
+      <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
+      <span id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden><button id="libBooks" type="button" aria-pressed="true">Books</button><button id="libQuotes" type="button" aria-pressed="false">Quotes<span id="libNew" class="newcount" hidden></span></button></span>
+    </div>
     <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>
   <div id="crashNote" class="note" hidden>
@@ -1342,17 +1377,15 @@
       <button id="crashDismiss" class="small">Dismiss</button>
     </div>
   </div>
-  <div id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden>
-    <button id="libBooks" type="button" aria-pressed="true">Books</button>
-    <button id="libQuotes" type="button" aria-pressed="false">Quotes<span id="libNew" class="newcount" hidden></span></button>
-  </div>
   <ul id="books"></ul>
   <section id="wall" aria-label="Quotes" hidden>
-    <div class="wallbar">
+    <div class="wallrow">
+      <button id="wallSearchBtn" type="button" class="wallround" aria-label="Search every quote"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
       <input id="wallSearch" type="search" class="textfield" placeholder="Search every quote" aria-label="Search every quote" autocomplete="off">
-      <button id="wallAllSeen" type="button" class="small" hidden>Mark these as seen</button>
+      <div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div>
+      <button id="wallAllSeen" type="button" class="wallround" aria-label="Mark these as seen" title="Mark these as seen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l4.5 4.5L16.5 7.5M11 16l1 1L21.5 7.5"/></svg><span>Mark these as seen</span></button>
+      <button id="wallSearchDone" type="button" class="link">Cancel</button>
     </div>
-    <div class="wallrow"><div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div><span id="wallSeenSlot"></span></div>
     <div id="wallList"></div>
   </section>
   <div id="addZone">

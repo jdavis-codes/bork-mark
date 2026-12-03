@@ -12,7 +12,7 @@ import { $, audio, bookPaused, bookTime, el, fmt, setText } from './ui/dom.js';
 // and the places heard for pictures), plus what this panel hears for itself: one place every
 // EVERY seconds of listening, and one straight after a seek. Those are kept for this sitting only.
 const EVERY = 20;
-const wide = window.matchMedia('(min-width: 1000px)');
+const wide = window.matchMedia('(min-width: 1000px)');   // wider than the library's wide (wall.js): the panel needs the room
 let mine = null;              // the cur this belongs to
 let heard = [];               // { t, at } heard here
 let checks = [];              // { t, off, secs }: how far the guess was from what was then heard
