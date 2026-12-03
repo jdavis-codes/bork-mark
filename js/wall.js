@@ -234,14 +234,15 @@ async function playFrom(b, m, img) {
 
 $('wallSearch').addEventListener('input', (e) => { view.words = e.target.value; renderWall(); });
 // On a phone: the round button opens the field beside the filters (the chosen ones first, in
-// view); × (or Escape) closes it and forgets what was typed.
+// view). The field's own × empties it; left empty (a tap elsewhere), it closes. Escape closes it
+// and forgets what was typed.
 $('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallFilters').scrollLeft = 0; $('wallSearch').focus(); });
 function closeSearch() {
   $('wall').classList.remove('searching');
   if (!view.words) return;
   $('wallSearch').value = ''; view.words = ''; renderWall();
 }
-$('wallSearchDone').addEventListener('click', closeSearch);
+$('wallSearch').addEventListener('blur', () => { if (!$('wallSearch').value && !roomy.matches) closeSearch(); });
 $('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roomy.matches) closeSearch(); });
 $('wallAllSeen').addEventListener('click', () => {
   const shown = entries();

@@ -281,7 +281,7 @@
   #wallAllSeen { color: var(--accent); }
   #wallAllSeen[hidden] { display: none; }
   #wallAllSeen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #wallSearch, #wallSearchDone { display: none; }
+  #wallSearch { display: none; }
   .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
   /* Searching, the field takes two thirds of the row and the filters keep the rest, the ones
      chosen first, so it is plain what is being searched */
@@ -291,8 +291,6 @@
   #wall.searching .wallbook > :not(.thumb) { display: none; }   /* a chosen book: just its cover */
   #wall.searching .wallbook { padding: 4px; }
   #wall.searching .wallpill:not(.wallbook) { padding: 5px 10px; }
-  .wallrow #wallSearch::-webkit-search-cancel-button { display: none; }   /* the × beside it closes, and empties it */
-  #wall.searching #wallSearchDone { display: inline-grid; }
   #wall.searching #wallSearchBtn, #wall.searching .wallsep, #wall.searching #wallAllSeen { display: none; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
   @media (prefers-reduced-motion: reduce) { #wall.searching #wallSearch { animation: none; } }
@@ -369,7 +367,7 @@
     #wall { grid-row: 4; border-top: 1px solid var(--line); }
     /* From 900 px the field is in the heading (wall.js); narrower, it is the phone's round button
        at the start of the filters. Mark these as seen says so at the end of the filters. */
-    @media (min-width: 900px) { #wallSearchBtn, #wallSearchDone { display: none !important; } }
+    @media (min-width: 900px) { #wallSearchBtn { display: none !important; } }
     .wallrow { margin-top: 12px; }
     @media (min-width: 900px) {
       #wallAllSeen { width: auto; border-radius: 999px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; font-size: 0.85rem; font-weight: 600; }
@@ -1387,7 +1385,6 @@
       <input id="wallSearch" type="search" class="textfield" placeholder="Search every quote" aria-label="Search every quote" autocomplete="off">
       <div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div>
       <button id="wallAllSeen" type="button" class="wallround" aria-label="Mark these as seen" title="Mark these as seen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l4.5 4.5L16.5 7.5M11 16l1 1L21.5 7.5"/></svg><span>Mark these as seen</span></button>
-      <button id="wallSearchDone" type="button" class="wallround" aria-label="Close the search" title="Close the search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
     </div>
     <div id="wallList"></div>
   </section>
