@@ -360,11 +360,14 @@
     #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
     #books .book .more { display: none; }
     #wall { grid-row: 4; border-top: 1px solid var(--line); }
-    /* the field is in the heading (wall.js); Mark these as seen says so at the end of the filters */
-    #wallSearchBtn, #wallSearchDone { display: none !important; }
+    /* From 900 px the field is in the heading (wall.js); narrower, it is the phone's round button
+       at the start of the filters. Mark these as seen says so at the end of the filters. */
+    @media (min-width: 900px) { #wallSearchBtn, #wallSearchDone { display: none !important; } }
     .wallrow { margin-top: 12px; }
-    #wallAllSeen { width: auto; border-radius: 999px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; font-size: 0.85rem; font-weight: 600; }
-    #wallAllSeen span { position: static; width: auto; height: auto; clip-path: none; }
+    @media (min-width: 900px) {
+      #wallAllSeen { width: auto; border-radius: 999px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; font-size: 0.85rem; font-weight: 600; }
+      #wallAllSeen span { position: static; width: auto; height: auto; clip-path: none; }
+    }
     #libSearchSlot #wallSearch { display: block; }
 
     /* One row of heading: Borky, the quote search, the notices, then storage and Settings at
@@ -375,13 +378,6 @@
     .libhead h1 br { display: none; }   /* BorkMark on one line */
     .libhead .borky { height: 1.9rem; }
     #libSearchSlot { order: 1; flex: 0 1 420px; min-width: 150px; }
-    /* A window half a screen wide: a shorter field, no version, and while work goes on its
-       notice takes the storage line's place. */
-    @media (max-width: 900px) {
-      #libSearchSlot { flex-basis: 260px; }
-      #storageVer { display: none; }
-      html:not(.has-bar):has(#busy:not([hidden])) .libsub #storage { visibility: hidden; }
-    }
     #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
     .libsub #storage { order: 2; margin: 0 0 0 auto; }
     #modelFail { order: 3; margin: 0; }
