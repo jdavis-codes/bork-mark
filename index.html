@@ -282,6 +282,7 @@
   #wallAllSeen[hidden] { display: none; }
   #wallAllSeen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #wallSearch { display: none; background: var(--card); }   /* white, as the round button it opens from */
+  #wallSearch:focus-visible { outline: none; }   /* open, with its caret, it plainly has the focus */
   .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
   /* Searching, the field takes two thirds of the row and the filters keep the rest, the ones
      chosen first, so it is plain what is being searched */
