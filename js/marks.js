@@ -6,7 +6,7 @@ import { requote, shareText } from './quotes.js';
 import { sound } from './sounds.js';
 import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
-import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
+import { endTrim, paintTrim, pinIcon, sheetHost, startTrim, trim, trimEditor } from './trim.js';
 import { $, bookTime, calm, el, fmt, icon, toast } from './ui/dom.js';
 import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
@@ -487,7 +487,7 @@ function markCard(b, m, showChapter) {
     card.append(foot);
     return card;
   }
-  if (trim && trim.m === m) { card.classList.add('trimming'); card.append(trimEditor()); return card; }
+  if (trim && trim.m === m && trim.host === sheetHost) { card.classList.add('trimming'); card.append(trimEditor()); return card; }
 
   // The quote, with a tick at the bookmark point and that sentence lightly
   // marked. Closed, it opens on the lead-in to that sentence; tap for all of it.
