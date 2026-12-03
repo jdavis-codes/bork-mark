@@ -233,9 +233,9 @@ async function playFrom(b, m, img) {
 }
 
 $('wallSearch').addEventListener('input', (e) => { view.words = e.target.value; renderWall(); });
-// On a phone: the round button opens the field over the filters; Cancel (or Escape) closes it and
-// forgets what was typed.
-$('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallSearch').focus(); });
+// On a phone: the round button opens the field beside the filters (the chosen ones first, in
+// view); × (or Escape) closes it and forgets what was typed.
+$('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallFilters').scrollLeft = 0; $('wallSearch').focus(); });
 function closeSearch() {
   $('wall').classList.remove('searching');
   if (!view.words) return;
