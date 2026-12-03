@@ -93,8 +93,8 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
   await page.click('#wallSearchBtn'); await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
   check('quotes: a search with no match says so', /No bookmarks contain/.test(await page.textContent('#wallList')));
-  await page.click('#wallSearchDone'); await page.waitForTimeout(100);
-  check('quotes: Cancel closes the search and forgets it', await page.$eval('#wallSearch', (n) => !n.value && !n.offsetWidth) && (await page.$$('#wallList .wallcard')).length === 4);
+  await page.fill('#wallSearch', ''); await page.$eval('#wallSearch', (n) => n.blur()); await page.waitForTimeout(100);
+  check('quotes: emptied and left, the search closes', await page.$eval('#wallSearch', (n) => !n.value && !n.offsetWidth) && (await page.$$('#wallList .wallcard')).length === 4);
   await page.click('.wallpill:has-text("New")'); await page.waitForTimeout(200);
   await page.screenshot({ path: OUT + '/quotes.png' });
   await page.click('#wallList .wallseen'); await page.waitForTimeout(500);
