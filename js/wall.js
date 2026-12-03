@@ -59,8 +59,9 @@ function entries() {
 
 // ---------- the switch between Books and Quotes ----------
 // On a wide screen there is no switch: the books are a shelf along the top and the quotes fill
-// the page under it. On a phone the switch chooses one or the other.
-const wide = window.matchMedia('(min-width: 1000px)');
+// the page under it. On a phone the switch, in the heading, chooses one or the other. Wide starts
+// at half a laptop's screen, so a window beside another is still wide; a phone on its side is not.
+const wide = window.matchMedia('(min-width: 640px) and (min-height: 560px)');
 wide.addEventListener('change', () => renderWall());
 export const wallShown = () => settings.libView === 'quotes';
 function setView(v) {
@@ -93,11 +94,12 @@ export function renderWall() {
   $('libNew').hidden = !n;
   document.documentElement.classList.toggle('wall', quotes);
   $('books').hidden = quotes && !wide.matches; $('addZone').hidden = quotes && !wide.matches; $('wall').hidden = !quotes;
-  // On a wide screen the search field goes up into the heading and Mark these as seen to the end
-  // of the filters; on a phone both stay in the bar above the filters.
-  const bar = document.querySelector('.wallbar'), up = wide.matches;
-  if (up && $('wallSearch').parentNode !== $('libSearchSlot')) { $('libSearchSlot').append($('wallSearch')); $('wallSeenSlot').append($('wallAllSeen')); }
-  if (!up && $('wallSearch').parentNode !== bar) bar.append($('wallSearch'), $('wallAllSeen'));
+  // On a wide screen the search field goes up into the heading; on a phone it waits behind the
+  // round button at the start of the filters.
+  const up = wide.matches;
+  if (up) $('wall').classList.remove('searching');
+  if (up && $('wallSearch').parentNode !== $('libSearchSlot')) $('libSearchSlot').append($('wallSearch'));
+  if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallSearchBtn').after($('wallSearch'));
   $('libSearchSlot').hidden = !(quotes && up);
   placeBusy();
   if (!quotes) return;
@@ -231,6 +233,16 @@ async function playFrom(b, m, img) {
 }
 
 $('wallSearch').addEventListener('input', (e) => { view.words = e.target.value; renderWall(); });
+// On a phone: the round button opens the field over the filters; Cancel (or Escape) closes it and
+// forgets what was typed.
+$('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallSearch').focus(); });
+function closeSearch() {
+  $('wall').classList.remove('searching');
+  if (!view.words) return;
+  $('wallSearch').value = ''; view.words = ''; renderWall();
+}
+$('wallSearchDone').addEventListener('click', closeSearch);
+$('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wide.matches) closeSearch(); });
 $('wallAllSeen').addEventListener('click', () => {
   const shown = entries();
   for (const { m } of shown) delete m.fresh;

@@ -55,7 +55,7 @@ const { open, addBook, check, done, OUT } = require('./lib');
   // that the keyboard leaves it in view, and below the library's fixed heading.
   await page.click('#backBtn'); await page.waitForTimeout(600);
   await page.click('#libQuotes'); await page.waitForTimeout(300);
-  await page.focus('#wallSearch');
+  await page.click('#wallSearchBtn'); await page.waitForTimeout(250);
   r = await page.evaluate(() => {
     const f = document.querySelector('#wallSearch').getBoundingClientRect(), head = document.querySelector('.libhead').getBoundingClientRect();
     const keys = document.documentElement.clientHeight - 336;
