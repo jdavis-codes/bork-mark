@@ -86,9 +86,9 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   // The Quotes view (wall.js): a bookmark made now is new until it is looked over.
   await page.click('#markBtn'); await page.waitForTimeout(300);
   await page.click('#backBtn'); await page.waitForTimeout(600);
-  check('quotes: the library says one bookmark is new', await page.$eval('#libSwitch', (n) => !n.hidden) && (await page.textContent('#libNew')) === '1 new');
+  check('quotes: the library offers Books | Quotes', await page.$eval('#libSwitch', (n) => !n.hidden));
   await page.click('#libQuotes'); await page.waitForTimeout(300);
-  check('quotes: New holds the new one, and the books give way', (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
+  check('quotes: New holds the new one, and the books give way', /New 1/.test(await page.textContent('.wallpill')) && (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
   await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
   check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
   await page.click('#wallSearchBtn'); await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
@@ -98,7 +98,7 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   await page.click('.wallpill:has-text("New")'); await page.waitForTimeout(200);
   await page.screenshot({ path: OUT + '/quotes.png' });
   await page.click('#wallList .wallseen'); await page.waitForTimeout(500);
-  check('quotes: once seen it leaves New, and is saved so', /All caught up/.test(await page.textContent('#wallList')) && (await saved(page)).books[0].marks.every((m) => !m.fresh) && await page.$eval('#libNew', (n) => n.hidden));
+  check('quotes: once seen it leaves New, and is saved so', /All caught up/.test(await page.textContent('#wallList')) && (await saved(page)).books[0].marks.every((m) => !m.fresh));
   await page.click('#libBooks'); await page.waitForTimeout(200);
   check('quotes: Books brings the list back', await page.$eval('#books', (n) => !n.hidden) && await page.$eval('#wall', (n) => n.hidden));
   await page.click('#miniOpen'); await page.waitForTimeout(600);

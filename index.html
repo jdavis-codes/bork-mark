@@ -268,7 +268,7 @@
   #libSwitch { display: inline-grid; grid-template-columns: auto auto; margin-left: auto; margin-right: -2px; padding: 2px; }
   #libSwitch[hidden] { display: none; }
   #libSwitch button { padding: 4px 11px; font-size: 0.85rem; display: inline-flex; justify-content: center; align-items: center; gap: 5px; }
-  .newcount, .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
+  .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
   .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
   html.wall main#library { max-width: 1180px; }
   html.wall .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
@@ -1362,7 +1362,7 @@
     <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><span id="libSearchSlot" hidden></span><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
     <div class="libsub">
       <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
-      <span id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden><button id="libBooks" type="button" aria-pressed="true">Books</button><button id="libQuotes" type="button" aria-pressed="false">Quotes<span id="libNew" class="newcount" hidden></span></button></span>
+      <span id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden><button id="libBooks" type="button" aria-pressed="true">Books</button><button id="libQuotes" type="button" aria-pressed="false">Quotes</button></span>
     </div>
     <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>

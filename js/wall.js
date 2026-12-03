@@ -86,14 +86,12 @@ window.addEventListener('resize', placeBusy);
 
 // ---------- drawing ----------
 // The library calls this whenever it is drawn. With Quotes chosen on a phone, the book list and
-// the add button give way to the wall; either way the switch shows how many are new.
+// the add button give way to the wall. The New filter says how many are new.
 export function renderWall() {
   const any = state.books.some((b) => b.marks.length), quotes = any && (wide.matches || wallShown()), n = newCount();
   $('libSwitch').hidden = !any || wide.matches;
   $('libBooks').setAttribute('aria-pressed', String(!quotes));
   $('libQuotes').setAttribute('aria-pressed', String(quotes));
-  $('libNew').textContent = n ? n + ' new' : '';
-  $('libNew').hidden = !n;
   document.documentElement.classList.toggle('wall', quotes);
   $('books').hidden = quotes && !wide.matches; $('addZone').hidden = quotes && !wide.matches; $('wall').hidden = !quotes;
   // From 900 px the search field goes up into the heading; narrower (a phone, or a window half a
