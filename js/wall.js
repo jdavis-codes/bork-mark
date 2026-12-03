@@ -106,7 +106,7 @@ export function renderWall() {
   if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallSearchBtn').after($('wallSearch'));
   $('libSearchSlot').hidden = !(quotes && up);
   placeBusy();
-  if (!trim || trim.host !== wallHost) letTextGo();
+  if (!trim || (trim.host !== wallHost && trim.host !== editHost)) letTextGo();
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);
@@ -251,6 +251,7 @@ async function trimFrom(b, m) {
   const text = await bookTextFor(b, !m.loc);
   if (!text) { toast(cur && cur.book === b ? 'Book text still loading' : 'Open this book once to trim its quotes', 'warn'); return; }
   noting = null;
+  if (wide.matches) { openEdit(b, m, text); return; }
   document.documentElement.style.setProperty('--libfoot', ($('libFoot').hidden ? 0 : Math.round($('libFoot').getBoundingClientRect().height)) + 'px');
   startTrim(m, text, wallHost);
 }
@@ -284,6 +285,47 @@ function easeWall(id, change, done) {
   box.style.height = to + 'px';
   setTimeout(() => { box.style.height = ''; box.style.overflow = ''; box.style.transition = ''; if (trim) paintTrim(); }, 280);
 }
+// ---- on a wide screen: in a dialog ----
+// The same editor, in a dialog about a book's width over the wall. Saving or cancelling closes it,
+// and the card it came from lights up.
+const editHost = {
+  redraw: () => {
+    if (!trim) { closeEdit(); return; }
+    $('editBody').replaceChildren(trimEditor());
+    paintTrim();
+  },
+  ease: (id, change, done) => { change(); if (!trim) easeWall(id, () => {}, done); },
+  frame: () => $('editBody').getBoundingClientRect(),
+  scroll: (dy) => { $('editBody').scrollTop += dy; },
+};
+function openEdit(b, m, text) {
+  const c = chapterAt(b, m.t), img = $('editThumb');
+  img.removeAttribute('src'); img.style.setProperty('--hue', hueOf(b));
+  coverUrl(b).then((u) => { if (u) img.src = u; });
+  $('editTitle').textContent = b.title;
+  $('editWhere').textContent = [c.count > 1 ? c.title : '', fmt(m.t)].filter(Boolean).join(' · ');
+  $('editBody').textContent = '';
+  $('editDlg').showModal();
+  startTrim(m, text, editHost);
+  if (!trim) { $('editDlg').close(); return; }
+  // The quote a third of the way down, with the text before it above.
+  const body = $('editBody'), first = body.querySelector('.w.in');
+  if (first) body.scrollTop += first.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight * 0.3;
+  paintTrim();
+}
+function closeEdit() {
+  const d = $('editDlg');
+  renderWall();
+  if (!d.open || d.classList.contains('closing')) return;
+  if (calm.matches) { d.close(); return; }
+  d.classList.add('closing');
+  setTimeout(() => { d.classList.remove('closing'); d.close(); }, 160);
+}
+// Escape, the close button or a click outside: as Cancel.
+$('editDlg').addEventListener('close', () => { if (trim && trim.host === editHost) { endTrim(); renderWall(); } });
+$('editClose').addEventListener('click', () => { endTrim(); closeEdit(); });
+$('editDlg').addEventListener('click', (e) => { if (e.target === $('editDlg')) { endTrim(); closeEdit(); } });
+
 // A note in one's own words, under the quote: tap it to edit, as in the Bookmarks sheet.
 let noting = null;   // the id of the bookmark whose note is being written
 function noteBox(b, m) {
