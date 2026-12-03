@@ -62,7 +62,9 @@ function entries() {
 // the page under it. On a phone the switch, in the heading, chooses one or the other. Wide starts
 // at half a laptop's screen, so a window beside another is still wide; a phone on its side is not.
 const wide = window.matchMedia('(min-width: 640px) and (min-height: 560px)');
+const roomy = window.matchMedia('(min-width: 900px) and (min-height: 560px)');
 wide.addEventListener('change', () => renderWall());
+roomy.addEventListener('change', () => renderWall());
 export const wallShown = () => settings.libView === 'quotes';
 function setView(v) {
   settings.libView = v;
@@ -94,9 +96,9 @@ export function renderWall() {
   $('libNew').hidden = !n;
   document.documentElement.classList.toggle('wall', quotes);
   $('books').hidden = quotes && !wide.matches; $('addZone').hidden = quotes && !wide.matches; $('wall').hidden = !quotes;
-  // On a wide screen the search field goes up into the heading; on a phone it waits behind the
-  // round button at the start of the filters.
-  const up = wide.matches;
+  // From 900 px the search field goes up into the heading; narrower (a phone, or a window half a
+  // screen wide) it waits behind the round button at the start of the filters.
+  const up = roomy.matches;
   if (up) $('wall').classList.remove('searching');
   if (up && $('wallSearch').parentNode !== $('libSearchSlot')) $('libSearchSlot').append($('wallSearch'));
   if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallSearchBtn').after($('wallSearch'));
@@ -242,7 +244,7 @@ function closeSearch() {
   $('wallSearch').value = ''; view.words = ''; renderWall();
 }
 $('wallSearchDone').addEventListener('click', closeSearch);
-$('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wide.matches) closeSearch(); });
+$('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roomy.matches) closeSearch(); });
 $('wallAllSeen').addEventListener('click', () => {
   const shown = entries();
   for (const { m } of shown) delete m.fresh;
