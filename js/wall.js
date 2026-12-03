@@ -122,10 +122,12 @@ export function renderWall() {
 // New and All, then a chip for each book that has bookmarks (with its count in the current one).
 function renderFilters(n) {
   const row = $('wallFilters');
+  let key = 0;
   row.textContent = '';
   const pill = (label, on, run) => {
     const p = el('button', 'wallpill', label);
     p.type = 'button'; p.setAttribute('aria-pressed', String(on));
+    p.style.viewTransitionName = 'wallpill-' + (key++);   // for closing the search (closeSearch)
     p.addEventListener('click', run);
     row.append(p);
     return p;
@@ -238,9 +240,16 @@ $('wallSearch').addEventListener('input', (e) => { view.words = e.target.value; 
 // and forgets what was typed.
 $('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallFilters').scrollLeft = 0; $('wallSearch').focus(); });
 function closeSearch() {
-  $('wall').classList.remove('searching');
-  if (!view.words) return;
-  $('wallSearch').value = ''; view.words = ''; renderWall();
+  if (!$('wall').classList.contains('searching')) return;
+  const close = () => {
+    $('wall').classList.remove('searching');
+    if (!view.words) return;
+    $('wallSearch').value = ''; view.words = ''; renderWall();
+  };
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { close(); return; }
+  const root = document.documentElement;
+  root.classList.add('wallvt');
+  document.startViewTransition(close).finished.finally(() => root.classList.remove('wallvt'));
 }
 $('wallSearch').addEventListener('blur', () => { if (!$('wallSearch').value && !roomy.matches) closeSearch(); });
 $('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roomy.matches) closeSearch(); });
