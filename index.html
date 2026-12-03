@@ -322,6 +322,13 @@
   .wallcard { break-inside: avoid; display: grid; gap: 7px; margin: 0 0 12px; padding: 10px 13px 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
   .wallcard.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
   .wallcard.leaving { opacity: 0; transform: scale(0.96); }
+  /* Editing in a card, as in the Bookmarks sheet: brought into view under the library's heading,
+     its shortcuts pinned there, and Cancel and Save held above the mini player (--libfoot, wall.js). */
+  .wallcard { scroll-margin-top: calc(112px + env(safe-area-inset-top)); }
+  .wallcard.flash { animation: justEdited 1.6s ease-out; }
+  .wallcard .trimmer .presets { top: calc(101px + env(safe-area-inset-top)); margin-inline: -13px; padding-inline: 13px; }
+  .wallcard .trimbar { bottom: calc(var(--libfoot, 0px) + 10px); margin-inline: -4px; }
+  .wallcard.trimming { padding-bottom: 12px; }
   .walltop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
   #wall .thumb { aspect-ratio: 1; object-fit: cover; display: block; background-color: var(--soft); }
   .walltop .thumb { width: 30px; border-radius: 5px; }
@@ -400,6 +407,8 @@
     #modelFail { order: 3; margin: 0; }
     #settingsBtn { order: 4; }
     #library { padding-top: 58px; }
+    .wallcard { scroll-margin-top: 72px; }
+    .wallcard .trimmer .presets { top: 60px; }
     #books { margin-top: 6px; }
     #books .book .thumb { width: 128px; height: 128px; }
     #books .book .thumb[src] { max-width: 128px; }

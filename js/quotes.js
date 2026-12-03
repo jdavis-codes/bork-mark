@@ -37,7 +37,7 @@ export function requote(m, text) {
     const from = point - m.before.length - 40, to = point + m.after.length + 40;
     m.figs = cur.meta.figures.map((f, i) => (f.at >= from && f.at <= to ? i : -1)).filter((i) => i >= 0).slice(0, 6);
   }
-  if (cur && cur.pageSrc) {   // a scanned edition, when added, decides the page
+  if (cur && cur.text === text && cur.pageSrc) {   // a scanned edition, when added, decides the page
     m.pdfPage = pageOf(cur.pageSrc.index, m.before, m.after);
     if (m.pdfPage != null) m.page = pageLabel(cur.book, cur.pageSrc, m.pdfPage);
   }

@@ -1,4 +1,5 @@
-// Trimming a quote to the sentences wanted, inside its card in the Bookmarks sheet.
+// Trimming a quote to the sentences wanted, inside its card: in the Bookmarks sheet, or in the
+// library's Quotes view (wall.js), which hands over the book's text and its own way of redrawing.
 
 import { easeCard, expanded, renderMarks } from './marks.js';
 import { cur } from './player.js';
@@ -13,10 +14,19 @@ import { $, calm, el, icon, toast } from './ui/dom.js';
 // word, and on letting go the edge settles on the nearest sentence boundary
 // (unless that is switched off in Settings). Tapping also moves an edge. The
 // bookmark point itself always stays inside the quote.
-export let trim = null;   // { m, from, to, sents, anchor, point, pointEnd, a, b, base: [a, b] }
+export let trim = null;   // { m, text, host, from, to, sents, anchor, point, pointEnd, a, b, base: [a, b] }
 // Stops trimming: any quote, or only bookmark m (when it is being deleted).
 export function endTrim(m) { if (trim && (!m || trim.m === m)) trim = null; }
-const pointOf = (m) => cur.text.starts[Math.min(m.loc[1], cur.text.starts.length - 1)];
+const pointOf = (m, text) => text.starts[Math.min(m.loc[1], text.starts.length - 1)];
+// Where the editor is: how to redraw its card (easing it to its new height), the area it scrolls
+// in while an edge is dragged near the top or bottom, and how to scroll that. The Bookmarks sheet
+// is the usual one.
+export const sheetHost = {
+  redraw: () => renderMarks(),
+  ease: (id, change, settle) => easeCard(id, change, settle),
+  frame: () => $('marksDlg').getBoundingClientRect(),
+  scroll: (dy) => { $('marksDlg').scrollTop += dy; },
+};
 const bare = (str) => str.replace(/^…\s*/, '').replace(/\s*…$/, '');
 // A small bookmark shape, drawn inline at the place the button was pressed.
 export function pinIcon() {
@@ -28,24 +38,23 @@ export function pinIcon() {
   pin.setAttribute('role', 'img'); pin.setAttribute('aria-label', 'bookmarked here');
   return pin;
 }
-export function startTrim(m) {
-  const text = cur.text;
+export function startTrim(m, text = cur.text, host = sheetHost) {
   if (!m.loc) {   // an older bookmark: find its quote in the book text first
     const before = tokenize(m.before).words, loc = findInBook(text, before.concat(tokenize(m.after).words), before.length);
     if (!loc) { toast('Quote not found in the text', 'warn'); return; }
     m.loc = [loc.start, loc.split, loc.end];
   }
-  const at = pointOf(m);
+  const at = pointOf(m, text);
   const a = m.trim ? m.trim[0] : at - bare(m.before).length, b = m.trim ? m.trim[1] : at + bare(m.after).length;
-  trim = { m, from: Math.min(a, at) - 900, to: Math.max(b, at) + 900, a, b };
+  trim = { m, text, host, from: Math.min(a, at) - 900, to: Math.max(b, at) + 900, a, b };
   layoutTrim();
-  easeCard(m.id, renderMarks);
-  const card = document.querySelector('.mark.trimming');
+  host.ease(m.id, host.redraw);
+  const card = document.querySelector('.trimming');
   if (card) card.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 }
 // Works out the sentences in view, and the limits the two edges must respect.
 function layoutTrim() {
-  const text = cur.text, at = pointOf(trim.m);
+  const text = trim.text, at = pointOf(trim.m, text);
   const S = trim.sents = sentencesIn(text.text, Math.max(0, trim.from), Math.min(text.text.length, trim.to));
   trim.point = at;
   trim.pointEnd = at + ((/^\S+/.exec(text.text.slice(at, at + 80)) || [' '])[0].length);   // end of the word at the point
@@ -63,7 +72,7 @@ function setTrim(a, b) {
   trim.b = Math.min(S[S.length - 1].b, Math.max(b, trim.pointEnd));
 }
 export function trimEditor() {
-  const S = trim.sents, text = cur.text.text, box = el('div', 'trimmer');
+  const S = trim.sents, text = trim.text.text, box = el('div', 'trimmer');
   const presets = el('div', 'presets');
   const preset = (label, id, range) => {
     const btn = el('button', '', label);
@@ -71,7 +80,7 @@ export function trimEditor() {
     btn.addEventListener('click', () => {
       const [a, b] = range();
       // the capture may reach beyond the text on screen: bring that text in first
-      if (a < S[0].a || b > S[S.length - 1].b) { trim.from = Math.min(trim.from, a - 200); trim.to = Math.max(trim.to, b + 200); trim.a = a; trim.b = b; layoutTrim(); renderMarks(); return; }
+      if (a < S[0].a || b > S[S.length - 1].b) { trim.from = Math.min(trim.from, a - 200); trim.to = Math.max(trim.to, b + 200); trim.a = a; trim.b = b; layoutTrim(); trim.host.redraw(); return; }
       setTrim(a, b); paintTrim();
     });
     presets.append(btn);
@@ -87,7 +96,7 @@ export function trimEditor() {
   const widen = (label, grow) => {
     const btn = el('button', 'more');
     btn.type = 'button'; btn.setAttribute('aria-label', label); btn.append(icon('M12 5v14M5 12h14'));
-    btn.addEventListener('click', () => { grow(); layoutTrim(); renderMarks(); });
+    btn.addEventListener('click', () => { grow(); layoutTrim(); trim.host.redraw(); });
     return btn;
   };
   if (trim.from > 0) box.append(widen('Show earlier text', () => { trim.from -= 1400; }));
@@ -137,7 +146,7 @@ export function trimEditor() {
   const bar = el('div', 'trimbar'), count = el('span', 'count'), buttons = el('div', 'row');
   count.id = 'trimCount';
   const cancel = el('button', '', 'Cancel'), keep = el('button', 'primary', 'Save');
-  cancel.addEventListener('click', () => { const id = trim.m.id; easeCard(id, () => { trim = null; renderMarks(); }, true); });
+  cancel.addEventListener('click', () => { const { m, host } = trim; host.ease(m.id, () => { trim = null; host.redraw(); }, true); });
   keep.addEventListener('click', saveTrim);
   buttons.append(cancel, keep); bar.append(count, buttons); box.append(bar);
   return box;
@@ -207,7 +216,7 @@ window.addEventListener('resize', () => { if (trim) paintTrim(); });
 // frame, however often the screen reports touches (120 Hz screens send twice
 // as many as there are frames to draw at 60).
 function beginDrag(edge, passage, x, y, offsetY) {
-  const sheet = $('marksDlg');
+  const host = trim.host;
   let at = { x, y }, moved = false, raf = 0, prev = 0;
   const follow = () => {
     const w = document.elementsFromPoint(at.x, at.y + offsetY).find((n) => n.classList && n.classList.contains('w') && passage.contains(n));
@@ -219,11 +228,11 @@ function beginDrag(edge, passage, x, y, offsetY) {
     if (trim.a !== a || trim.b !== b) paintTrim();
   };
   const tick = (now) => {
-    // Near the top or bottom of the sheet, the list creeps along (about 600 px a second).
-    const frame = sheet.getBoundingClientRect(), dt = prev ? Math.min(50, now - prev) : 16;
+    // Near the top or bottom of the sheet (or page), the list creeps along (about 600 px a second).
+    const frame = host.frame(), dt = prev ? Math.min(50, now - prev) : 16;
     prev = now;
     const dir = at.y < frame.top + 90 ? -1 : at.y > frame.bottom - 110 ? 1 : 0;
-    if (dir) { sheet.scrollTop += dir * 0.6 * dt; moved = true; }
+    if (dir) { host.scroll(dir * 0.6 * dt); moved = true; }
     if (moved) { moved = false; follow(); }
     raf = requestAnimationFrame(tick);
   };
@@ -284,15 +293,15 @@ function holdToDrag(passage) {
   passage.addEventListener('touchcancel', cancel);
 }
 function saveTrim() {
-  const m = trim.m;
+  const { m, text, host } = trim;
   // Back at what the capture setting gives: no need to remember a custom trim.
   if (trim.a === trim.base[0] && trim.b === trim.base[1]) delete m.trim; else m.trim = [trim.a, trim.b];
-  easeCard(m.id, () => {
+  host.ease(m.id, () => {
     trim = null;
-    requote(m, cur.text);
+    requote(m, text);
     expanded.add(m.id);
-    save(true); renderMarks();
+    save(true); host.redraw();
   }, true);
   toast('Quote trimmed');
 }
-$('marksDlg').addEventListener('close', () => { trim = null; });
+$('marksDlg').addEventListener('close', () => { if (trim && trim.host === sheetHost) trim = null; });

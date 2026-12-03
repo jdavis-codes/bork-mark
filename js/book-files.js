@@ -29,6 +29,29 @@ export async function storeText(id, doc) {
   for (let i = 0; i < doc.images.length; i++) await store('write', id, 'img-' + i, doc.images[i]);
 }
 
+// Another book's text, for trimming its quotes from the library's Quotes view (wall.js), without
+// opening it: the open book's own, or read from the device. Only one is kept, and only until
+// it is let go. Split into words only; the three-word keys for finding a quote are added when
+// a bookmark needs placing (full). Null if there is none, or if the book has not been opened
+// since its text was tidied (its bookmarks' places would not match).
+let other = null;   // { id, text }
+export async function bookTextFor(b, full) {
+  if (cur && cur.book === b) return cur.text || null;
+  if (!other || other.id !== b.id) {
+    other = null;
+    const f = b.hasText && await stored(b.id, 'text'), meta = f && await stored(b.id, 'meta');
+    let info = {};
+    try { info = meta ? JSON.parse(await meta.text()) : {}; } catch (e) {}
+    if (!f || !info.unwrapped) return null;
+    const t0 = performance.now(), text = await f.text();
+    other = { id: b.id, text: { text, ...tokenize(text) } };
+    detail('text of ' + b.title + ' for trimming: ' + other.text.words.length + ' words, ' + Math.round(performance.now() - t0) + ' ms');
+  }
+  if (full && !other.text.grams) other.text = buildBook(other.text.text);
+  return other.text;
+}
+export function letTextGo() { other = null; }
+
 // Loads the open book's text (and what was found in it) once the player is up.
 export async function loadBookText(mine) {
   const book = mine.book, id = book.id, f = await stored(id, 'text');

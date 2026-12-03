@@ -91,6 +91,11 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   check('quotes: New holds the new one, and the books give way', /New 1/.test(await page.textContent('.wallpill')) && (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
   await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
   check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
+  // Trimming from a card, with the Bookmarks sheet's editor.
+  await page.click('#wallList .wallcard:nth-child(2) button[aria-label="Trim quote"]'); await page.waitForTimeout(600);
+  check('quotes: Trim opens the editor in the card', !!(await page.$('#wallList .wallcard.trimming .passage .w.in')));
+  await page.click('#wallList .wallcard.trimming .trimbar button:not(.primary)'); await page.waitForTimeout(500);
+  check('quotes: Cancel closes it', !(await page.$('#wallList .trimming')));
   await page.click('#wallSearchBtn'); await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
   check('quotes: a search with no match says so', /No bookmarks contain/.test(await page.textContent('#wallList')));
   await page.fill('#wallSearch', ''); await page.$eval('#wallSearch', (n) => n.blur()); await page.waitForTimeout(100);

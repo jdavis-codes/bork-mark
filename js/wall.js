@@ -8,8 +8,9 @@ import { shareText } from './quotes.js';
 import { openPlayer } from './screens.js';
 import { save, settings, state } from './state.js';
 import { trashMark } from './trash.js';
-import { pinIcon } from './trim.js';
-import { $, el, fmt, icon, toast } from './ui/dom.js';
+import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
+import { bookTextFor, letTextGo } from './book-files.js';
+import { $, calm, el, fmt, icon, toast } from './ui/dom.js';
 
 // A bookmark is new from the moment it is made with the Bookmark button or the headphones
 // (`fresh`, set in marks.js) until it is looked over here: played, copied, or ticked. Bookmarks
@@ -28,6 +29,9 @@ const GLYPH = {
   seen: 'M5 12.5l4.5 4.5L19 7.5',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+  trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
+  share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+  note: 'M5 5h14v10h-8l-4 4v-4H5z',
 };
 const iconButton = (glyph, label, cls) => {
   const b = el('button', cls || '');
@@ -102,6 +106,7 @@ export function renderWall() {
   if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallSearchBtn').after($('wallSearch'));
   $('libSearchSlot').hidden = !(quotes && up);
   placeBusy();
+  if (!trim || trim.host !== wallHost) letTextGo();
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);
@@ -117,6 +122,7 @@ export function renderWall() {
     return;
   }
   for (const { b, m } of shown) list.append(card(b, m));
+  if (trim && trim.host === wallHost) paintTrim();   // the highlight and handles, once the card is laid out
 }
 
 // New and All, then a chip for each book that has bookmarks (with its count in the current one).
@@ -176,16 +182,22 @@ function card(b, m) {
   playBtn.addEventListener('click', () => playFrom(b, m, img));
   top.append(img, where, playBtn);
   box.append(top);
+  // Trimming: the same editor as in the Bookmarks sheet, in place of the quote.
+  if (trim && trim.m === m && trim.host === wallHost) { box.classList.add('trimming'); box.append(trimEditor()); return box; }
 
   const quote = quoteOf(m);
   if (quote.classList.contains('clamped')) {
-    quote.setAttribute('role', 'button'); quote.tabIndex = 0; quote.setAttribute('aria-label', 'Show all of this quote');
-    const open = () => { quote.classList.toggle('clamped'); quote.setAttribute('aria-label', (quote.classList.contains('clamped') ? 'Show all of' : 'Collapse') + ' this quote'); };
+    if (opened.has(m.id)) quote.classList.remove('clamped');
+    quote.setAttribute('role', 'button'); quote.tabIndex = 0;
+    const label = () => quote.setAttribute('aria-label', (quote.classList.contains('clamped') ? 'Show all of' : 'Collapse') + ' this quote');
+    const open = () => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); };
+    label();
     quote.addEventListener('click', open);
     quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
   box.append(quote);
-  if (m.note) box.append(el('p', 'marknote', m.note));
+  const note = noteBox(b, m);
+  if (note) box.append(note);
 
   const foot = el('div', 'wallfoot'), acts = el('div', 'acts');
   if (isNew(m)) {
@@ -195,6 +207,21 @@ function card(b, m) {
     tick.addEventListener('click', () => settle(box, () => markSeen(m)));
     foot.append(tick);
   } else foot.append(el('span'));
+  if (m.status === 'done' && b.hasText) {
+    const cut = iconButton('trim', 'Trim quote');
+    cut.addEventListener('click', () => trimFrom(b, m));
+    acts.append(cut);
+  }
+  if (said(m)) {
+    const add = iconButton('note', m.note ? 'Edit note' : 'Add a note');
+    add.addEventListener('click', () => easeWall(m.id, () => { noting = noting === m.id ? null : m.id; renderWall(); focusNote(); }));
+    acts.append(add);
+  }
+  if (said(m) && navigator.share) {   // the system share sheet: Are.na, Notes, Messages…
+    const share = iconButton('share', 'Share quote');
+    share.addEventListener('click', () => navigator.share({ text: shareText(b, m) }).catch((e) => { if (e.name !== 'AbortError') toast('Could not share', 'warn'); }));
+    acts.append(share);
+  }
   if (said(m)) {
     const copy = iconButton('copy', 'Copy quote');
     copy.addEventListener('click', async () => {
@@ -205,6 +232,7 @@ function card(b, m) {
   }
   const remove = iconButton('trash', 'Delete bookmark');
   remove.addEventListener('click', () => settle(box, () => {
+    endTrim(m); if (noting === m.id) noting = null;
     b.marks = b.marks.filter((x) => x !== m);
     trashMark(b, m);
     toast('Moved to Recently deleted');
@@ -213,6 +241,76 @@ function card(b, m) {
   foot.append(acts);
   box.append(foot);
   return box;
+}
+
+// ---------- editing, as in the Bookmarks sheet ----------
+const opened = new Set();   // quotes shown in full
+// The book's text is read from the device (or is the open book's), then the quote is trimmed in
+// its card here, with the Bookmarks sheet's editor.
+async function trimFrom(b, m) {
+  const text = await bookTextFor(b, !m.loc);
+  if (!text) { toast(cur && cur.book === b ? 'Book text still loading' : 'Open this book once to trim its quotes', 'warn'); return; }
+  noting = null;
+  document.documentElement.style.setProperty('--libfoot', ($('libFoot').hidden ? 0 : Math.round($('libFoot').getBoundingClientRect().height)) + 'px');
+  startTrim(m, text, wallHost);
+}
+// How the editor redraws here: the whole wall, the card eased to its new height. While an edge is
+// dragged near the top (under the heading) or the bottom (over the mini player), the page scrolls.
+const wallHost = {
+  redraw: () => renderWall(),
+  ease: (id, change, done) => easeWall(id, change, done),
+  frame: () => ({ top: document.querySelector('.libhead').getBoundingClientRect().bottom - 45, bottom: ($('libFoot').hidden ? window.innerHeight : $('libFoot').getBoundingClientRect().top) }),
+  scroll: (dy) => window.scrollBy(0, dy),
+};
+const cardOf = (id) => Array.from(document.querySelectorAll('#wallList .wallcard')).find((n) => n.dataset.id === id);
+// Runs `change` (which redraws), then eases that card from its old height to its new one; after
+// an edit (done), brings it into view under the heading and lights it up briefly.
+function easeWall(id, change, done) {
+  const old = cardOf(id), from = old ? old.getBoundingClientRect().height : null;
+  change();
+  const box = cardOf(id);
+  if (!box) return;
+  const to = box.getBoundingClientRect().height;
+  if (done) {
+    const head = document.querySelector('.libhead').getBoundingClientRect().bottom, r = box.getBoundingClientRect();
+    if (r.top < head || r.top > window.innerHeight * 0.6) window.scrollBy({ top: r.top - head - 12, behavior: calm.matches ? 'auto' : 'smooth' });
+    box.classList.add('flash');
+    setTimeout(() => box.classList.remove('flash'), 1700);
+  }
+  if (from == null || calm.matches || Math.abs(to - from) < 2) return;
+  box.style.height = from + 'px'; box.style.overflow = 'hidden';
+  box.getBoundingClientRect();
+  box.style.transition = 'height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)';
+  box.style.height = to + 'px';
+  setTimeout(() => { box.style.height = ''; box.style.overflow = ''; box.style.transition = ''; if (trim) paintTrim(); }, 280);
+}
+// A note in one's own words, under the quote: tap it to edit, as in the Bookmarks sheet.
+let noting = null;   // the id of the bookmark whose note is being written
+function noteBox(b, m) {
+  if (noting !== m.id) {
+    if (!m.note) return null;
+    const note = el('p', 'marknote', m.note);
+    note.setAttribute('role', 'button'); note.tabIndex = 0; note.setAttribute('aria-label', 'Edit note: ' + m.note);
+    const edit = () => easeWall(m.id, () => { endTrim(); noting = m.id; renderWall(); focusNote(); });
+    note.addEventListener('click', edit);
+    note.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(); } });
+    return note;
+  }
+  const box = el('div', 'noteedit'), field = el('textarea', 'textfield'), row = el('div', 'row'), keep = el('button', 'small primary', 'Save'), drop = el('button', 'small', 'Cancel');
+  field.value = m.note || ''; field.rows = 3; field.placeholder = 'Your note'; field.setAttribute('aria-label', 'Note on this bookmark'); field.maxLength = 2000;
+  const finish = (kept) => easeWall(m.id, () => {
+    if (kept) { const text = field.value.trim(); if (text) m.note = text; else delete m.note; save(true); }
+    noting = null; renderWall();
+  });
+  keep.type = drop.type = 'button';
+  keep.addEventListener('click', () => finish(true)); drop.addEventListener('click', () => finish(false));
+  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+  row.append(keep, drop); box.append(field, row);
+  return box;
+}
+function focusNote() {
+  const field = document.querySelector('#wallList .noteedit textarea');
+  if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
 }
 
 // Does `change`, then redraws. A card that leaves the list (seen, under New; or deleted) fades
