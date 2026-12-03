@@ -331,7 +331,7 @@
   .wallcard.trimming { padding-bottom: 12px; }
   /* On a wide screen a quote is trimmed in a dialog about a book's width (wall.js), its passage
      scrolling under a heading that says which bookmark it is. */
-  #editDlg { width: min(640px, calc(100vw - 48px)); height: min(88vh, 920px); max-height: none; padding: 0; overflow: hidden; }
+  #editDlg { width: min(640px, calc(100vw - 48px)); max-height: min(88vh, 920px); padding: 0; overflow: hidden; }   /* as tall as its text, up to that */
   #editDlg[open] { display: flex; flex-direction: column; animation: edit-in 0.22s cubic-bezier(0.2, 0.85, 0.25, 1); }
   #editDlg.closing { animation: edit-out 0.16s ease-in forwards; }
   @keyframes edit-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
@@ -717,6 +717,7 @@
      scissors where it would be cut. */
   .passage.mouse .handle { opacity: 0; transition: opacity 0.15s; }
   .passage.mouse .handle.near, .passage.mouse .handle.dragging, .passage.mouse .handle:focus-visible { opacity: 1; }
+  .passage.mouse .handle:not(.near):not(.dragging) { pointer-events: none; }   /* hidden, it doesn't cover the words around it */
   .passage.mouse .handle::after { left: 7px; width: 22px; height: 22px; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4'/%3E%3C/svg%3E") center / 13px no-repeat; }
   .passage.mouse .handle.start::after { top: -22px; }
   .passage.mouse .handle.end::after { bottom: -22px; }
