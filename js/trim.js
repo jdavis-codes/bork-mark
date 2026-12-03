@@ -66,11 +66,11 @@ function layoutTrim() {
   setTrim(trim.a, trim.b);
 }
 // The start can be anywhere up to the point, the end anywhere from the end of its word.
-function setTrim(a, b) {
+function clamp(a, b) {
   const S = trim.sents;
-  trim.a = Math.max(S[0].a, Math.min(a, trim.point));
-  trim.b = Math.min(S[S.length - 1].b, Math.max(b, trim.pointEnd));
+  return [Math.max(S[0].a, Math.min(a, trim.point)), Math.min(S[S.length - 1].b, Math.max(b, trim.pointEnd))];
 }
+function setTrim(a, b) { [trim.a, trim.b] = clamp(a, b); }
 export function trimEditor() {
   const S = trim.sents, text = trim.text.text, box = el('div', 'trimmer');
   const presets = el('div', 'presets');
@@ -127,7 +127,9 @@ export function trimEditor() {
     if (!w) return;
     tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
     paintTrim();
+    if (passage.preview) passage.preview(e);
   });
+  if (mouse.matches) withMouse(passage);
   for (const edge of ['start', 'end']) {
     const h = el('span', 'handle ' + edge);
     h.setAttribute('role', 'slider'); h.tabIndex = 0;
@@ -151,6 +153,62 @@ export function trimEditor() {
   buttons.append(cancel, keep); bar.append(count, buttons); box.append(bar);
   return box;
 }
+// ---------- with a mouse ----------
+// No hover on a phone, so this is for a mouse or trackpad only. The handles show as scissors
+// when the pointer comes near an edge, and pointing at the text shows what a click there would
+// do: the words it would add lightly marked, with a + where the quote would then begin or end;
+// the words it would cut faded, with the scissors where it would be cut.
+const mouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+const PLUS = 'M12 6v12M6 12h12', SCISSORS = 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4';
+function withMouse(passage) {
+  passage.classList.add('mouse');
+  const hint = el('span', 'trimhint');
+  hint.setAttribute('aria-hidden', 'true');
+  passage.append(hint);
+  let shown = '';
+  const clear = () => {
+    for (const w of passage.words) if (w.node.classList.contains('add') || w.node.classList.contains('cut')) w.node.classList.remove('add', 'cut');
+    hint.classList.remove('on'); shown = '';
+  };
+  const near = (e) => {
+    for (const h of passage.querySelectorAll('.handle')) {
+      const r = h.getBoundingClientRect(), dx = Math.max(0, Math.abs(e.clientX - (r.left + r.width / 2)) - 6), dy = Math.max(0, r.top - e.clientY, e.clientY - r.bottom);
+      h.classList.toggle('near', Math.hypot(dx, dy) < 44);
+    }
+  };
+  passage.preview = (e) => {
+    if (!trim || passage.querySelector('.handle.dragging')) { clear(); return; }
+    near(e);
+    const w = e.target.closest && e.target.closest('.w');
+    if (!w || e.target.closest('.handle')) { clear(); return; }
+    const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
+    const key = a + ' ' + b + ' ' + trim.a + ' ' + trim.b;
+    if (key === shown) return;
+    clear(); shown = key;
+    if (a === trim.a && b === trim.b) return;
+    let first = null, last = null, adds = false;
+    for (const x of passage.words) {
+      const now = x.a >= trim.a && x.b <= trim.b, then = x.a >= a && x.b <= b;
+      if (now !== then) { x.node.classList.add(then ? 'add' : 'cut'); adds = adds || then; }
+      if (then) { first = first || x; last = x; }
+    }
+    if (!first) return;
+    // The mark sits at the edge that moves: before the new first word, or after the new last one.
+    const atStart = a !== trim.a, x = atStart ? first : last, box = passage.getBoundingClientRect();
+    const r = document.createRange(), t = x.node.firstChild;
+    r.setStart(t, 0); r.setEnd(t, x.b - x.a);
+    const rects = r.getClientRects(), line = atStart ? rects[0] : rects[rects.length - 1];
+    if (!line) return;
+    hint.replaceChildren(icon(adds ? PLUS : SCISSORS));
+    hint.classList.toggle('cutting', !adds);
+    // like a handle's knob: above the line where the quote would start, below it where it would end
+    hint.style.transform = 'translate(' + ((atStart ? line.left : line.right) - box.left) + 'px, ' + ((atStart ? line.top - 9 : line.bottom + 9) - box.top) + 'px)';
+    hint.classList.add('on');
+  };
+  passage.addEventListener('mousemove', passage.preview);
+  passage.addEventListener('mouseleave', () => { clear(); for (const h of passage.querySelectorAll('.handle')) h.classList.remove('near'); });
+}
+
 // The sentence boundaries an edge may rest on: starts up to the bookmarked
 // sentence for the start, ends from it onward for the end.
 const sentenceStops = (edge) => (edge === 'start' ? trim.sents.slice(0, trim.anchor + 1).map((x) => x.a) : trim.sents.slice(trim.anchor).map((x) => x.b));
@@ -166,19 +224,20 @@ function stepEdge(edge, step, passage) {
 }
 // A tap before the bookmark point moves the start, after it the end. A tap on
 // the bookmarked sentence (or word) pulls the end in to it, and tapped again
-// pulls the start in.
-function tapWord(a, b, sentence) {
+// pulls the start in. tapped() is where the edges would then be (shown on hover
+// with a mouse); tapWord() moves them there.
+function tapped(a, b, sentence) {
   if (settings.trimSnap) {
     const S = trim.sents, here = S[trim.anchor];
-    if (sentence < trim.anchor) setTrim(S[sentence].a, trim.b);
-    else if (sentence > trim.anchor) setTrim(trim.a, S[sentence].b);
-    else if (trim.b > here.b) setTrim(trim.a, here.b);
-    else setTrim(here.a, trim.b);
-  } else if (a < trim.point) setTrim(a, trim.b);
-  else if (b > trim.pointEnd) setTrim(trim.a, b);
-  else if (trim.b > trim.pointEnd) setTrim(trim.a, trim.pointEnd);
-  else setTrim(trim.point, trim.b);
+    if (sentence < trim.anchor) return clamp(S[sentence].a, trim.b);
+    if (sentence > trim.anchor) return clamp(trim.a, S[sentence].b);
+    return trim.b > here.b ? clamp(trim.a, here.b) : clamp(here.a, trim.b);
+  }
+  if (a < trim.point) return clamp(a, trim.b);
+  if (b > trim.pointEnd) return clamp(trim.a, b);
+  return trim.b > trim.pointEnd ? clamp(trim.a, trim.pointEnd) : clamp(trim.point, trim.b);
 }
+function tapWord(a, b, sentence) { [trim.a, trim.b] = tapped(a, b, sentence); }
 // Updates the highlight, handles, count and shortcuts without rebuilding the
 // card, so a drag in progress is not interrupted.
 export function paintTrim() {

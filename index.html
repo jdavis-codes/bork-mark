@@ -108,7 +108,7 @@
   }
   .book .thumb { width: 64px; }
   /* No cover: Borky stands in, on the book's own colour, so the layout is the same as with one */
-  .book .thumb:not([src]), #wall .thumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
+  .book .thumb:not([src]), #wall .thumb:not([src]), #editThumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
     background: oklch(var(--nocover-l) var(--nocover-c) var(--hue, 90)) var(--nocover) center / 62% no-repeat;   /* --hue: the book's own, set by hueOf */
     /* a see-through picture in place of none: Safari outlines an image that has none */
     content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
@@ -329,6 +329,19 @@
   .wallcard .trimmer .presets { top: calc(101px + env(safe-area-inset-top)); margin-inline: -13px; padding-inline: 13px; }
   .wallcard .trimbar { bottom: calc(var(--libfoot, 0px) + 10px); margin-inline: -4px; }
   .wallcard.trimming { padding-bottom: 12px; }
+  /* On a wide screen a quote is trimmed in a dialog about a book's width (wall.js), its passage
+     scrolling under a heading that says which bookmark it is. */
+  #editDlg { width: min(640px, calc(100vw - 48px)); height: min(88vh, 920px); max-height: none; padding: 0; overflow: hidden; }
+  #editDlg[open] { display: flex; flex-direction: column; animation: edit-in 0.22s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  #editDlg.closing { animation: edit-out 0.16s ease-in forwards; }
+  @keyframes edit-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+  @keyframes edit-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  .edithead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+  #editThumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; display: block; background-color: var(--soft); }
+  #editThumb[src] { width: auto; max-width: 40px; object-fit: contain; background-color: transparent; }
+  .editbody { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 28px 16px; overscroll-behavior: contain; }
+  #editBody .trimmer .presets { top: -14px; margin-inline: -28px; padding-inline: 28px; }
+  #editBody .passage { font-size: 1.1rem; line-height: 1.7; }
   .walltop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
   #wall .thumb { aspect-ratio: 1; object-fit: cover; display: block; background-color: var(--soft); }
   .walltop .thumb { width: 30px; border-radius: 5px; }
@@ -699,6 +712,25 @@
   .handle::after { transition: transform 0.12s; }
   .handle.dragging::after { transform: scale(1.3); }
   .passage.settling .handle { transition: transform 0.18s; }   /* glide to the sentence boundary on release */
+  /* With a mouse (trim.js): the handles show as scissors when the pointer comes near; pointing at
+     the text previews what a click would do, with a + where the quote would grow to, or the
+     scissors where it would be cut. */
+  .passage.mouse .handle { opacity: 0; transition: opacity 0.15s; }
+  .passage.mouse .handle.near, .passage.mouse .handle.dragging, .passage.mouse .handle:focus-visible { opacity: 1; }
+  .passage.mouse .handle::after { left: 7px; width: 22px; height: 22px; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4'/%3E%3C/svg%3E") center / 13px no-repeat; }
+  .passage.mouse .handle.start::after { top: -22px; }
+  .passage.mouse .handle.end::after { bottom: -22px; }
+  .w.add { color: var(--fg); opacity: 0.9; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .w.in.cut { color: var(--muted); opacity: 0.75; background: color-mix(in srgb, var(--accent) 5%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+  .trimhint {
+    position: absolute; left: 0; top: 0; z-index: 2; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgba(0, 0, 0, 0.18);
+    pointer-events: none; opacity: 0; scale: 0.6; transition: opacity 0.12s, scale 0.12s;
+  }
+  .trimhint.on { opacity: 1; scale: 1; }
+  .trimhint svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .trimhint.cutting { background: var(--accent); color: var(--accent-fg); }
+  @media (prefers-reduced-motion: reduce) { .trimhint, .passage.mouse .handle { transition: none; } }
   /* Cancel and Save float over the text as their own rounded bar, clear of the sheet's bottom edge */
   .trimbar {
     position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -1799,6 +1831,10 @@
   <ol id="chapList" class="picklist"></ol>
 </dialog>
 
+<dialog id="editDlg" aria-labelledby="editTitle">
+  <div class="edithead"><img id="editThumb" class="thumb" alt=""><div class="wallwhere"><b id="editTitle"></b><span id="editWhere" class="muted"></span></div><button id="editClose" class="iconbtn" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="editBody" class="editbody"></div>
+</dialog>
 <dialog id="marksDlg" class="bottom tall">
   <div class="markshead">
     <h2 tabindex="-1" autofocus>Bookmarks <span id="markCount" class="muted"></span></h2>
