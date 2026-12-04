@@ -40,6 +40,9 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
+  lockBar: 'book',               // the lock screen's progress bar spans: book | chapter
+  holdOn: true,                  // a pause in the Home Screen app plays silence, so play works from the lock screen (see hold in player.js)
+  holdFor: 60,                   // minutes a pause keeps play working from the lock screen (Home Screen app); 0: until the book is closed
   bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
@@ -73,6 +76,7 @@ export const settings = state.settings = {
 // off had never been asked, and may turn it off again in Settings.
 if (!settings.bgOn) { settings.bgOn = 1; settings.bgQuotes = true; }
 if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
+delete settings.keepLoop; delete settings.audioPlayback; delete settings.holdDelay; delete settings.holdSilence;   // switches tried for the lock screen (2026-11-30), gone
 export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;

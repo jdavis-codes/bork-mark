@@ -1,7 +1,7 @@
 // The Settings sheet.
 
 import { formatCitation, STYLES } from './cite.js';
-import { logLines } from './log.js';
+import { log, logLines } from './log.js';
 import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
@@ -12,7 +12,6 @@ import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
 import { $, fillRange, fmt, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
-import { CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
 // Each slider: element id, where its value lives, and how to show it.
 const secs = (v) => v + ' s';
@@ -29,18 +28,8 @@ const isSkip = (a) => a === 'fwd' || a === 'back';
 // The sound chosen for each event. Older settings had one style for all and a switch for each.
 const EVENT_SOUNDS = ['soundMark', 'soundSkip', 'soundFigure'];
 const soundChoice = (id) => (settings[id] === false ? 'none' : typeof settings[id] === 'string' ? settings[id] : settings.soundStyle || 'chime');
-// Feedback is a new issue on GitHub, opened with what a report needs already
-// written under the space for the message: which copy this is and the browser.
-// The log is left out, because issues are public and it names the books.
-function feedbackUrl() {
-  const home = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const copy = CHANNEL === 'local' ? 'local copy' : VERSION + (COMMIT ? ' (' + COMMIT.slice(0, 7) + ')' : '');
-  const body = '\n\n\n---\nBorkMark ' + copy + ', ' + (home ? 'Home Screen app' : 'in the browser') + '\n' + navigator.userAgent;
-  return SOURCE + '/issues/new?body=' + encodeURIComponent(body);
-}
 export function renderSettings() {
   renderTrash();
-  $('feedbackLink').href = feedbackUrl();
   for (const [id, obj, key, show] of SLIDERS) {
     const input = $(id);
     input.value = Math.max(Number(input.min), Math.min(Number(input.max), obj[key]));
@@ -55,6 +44,9 @@ export function renderSettings() {
   $('capTime').hidden = settings.capture.mode !== 'time';
   $('capParas').hidden = settings.capture.mode !== 'paras';
   $('lockSeek').value = settings.lockSeek ? 'skip' : 'track';
+  $('lockBar').value = settings.lockBar === 'chapter' ? 'chapter' : 'book';
+  $('holdOn').checked = settings.holdOn !== false; $('holdForField').hidden = settings.holdOn === false;
+  $('holdFor').value = String([15, 60, 0].includes(settings.holdFor) ? settings.holdFor : 60);
   $('bgQuotes').checked = settings.bgQuotes; $('trimSnap').checked = settings.trimSnap;
   $('trashDays').value = String(settings.trashDays);
   $('speechRuntime').value = settings.speechRuntime;
@@ -84,12 +76,26 @@ function renderCitePreview() {
     { style: $('citeStyle').value, audioTime: $('citeTime').checked, audioText: wording })
     : formatCitation(CITE_SAMPLE, { style: $('citeStyle').value, audioTime: $('citeTime').checked, audioText: wording });
 }
+// The settings as one line, for the log and its copies: what was set is half of working out
+// what happened.
+const settingsLine = () => 'settings: ' + JSON.stringify(settings);
+log(settingsLine());
+// The settings that differ between two copies, as `name: old -> new`.
+function changedSettings(before) {
+  const now = JSON.parse(JSON.stringify(settings));
+  return Object.keys({ ...before, ...now }).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(now[k]))
+    .map((k) => k + ': ' + JSON.stringify(before[k]) + ' -> ' + JSON.stringify(now[k]));
+}
 function readSettings() {
+  const before = JSON.parse(JSON.stringify(settings));
   const was = JSON.stringify(settings.capture), runtime = settings.speechRuntime + settings.speechModel, heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVolume;
   for (const [id, obj, key] of SLIDERS) obj[key] = Number($(id).value);
   settings.next.action = $('nextAction').value; settings.prev.action = $('prevAction').value;
   settings.capture.mode = $('capMode').value;
   settings.lockSeek = $('lockSeek').value === 'skip';
+  settings.lockBar = $('lockBar').value === 'chapter' ? 'chapter' : 'book';
+  settings.holdFor = Number($('holdFor').value);
+  settings.holdOn = $('holdOn').checked;
   settings.bgQuotes = $('bgQuotes').checked; settings.trimSnap = $('trimSnap').checked;
   settings.citeStyle = STYLES[$('citeStyle').value] ? $('citeStyle').value : 'simple';
   settings.trashDays = Number($('trashDays').value) || 0;
@@ -104,6 +110,8 @@ function readSettings() {
   const changed = EVENT_SOUNDS.findIndex((id, k) => settings[id] !== heard[k]);
   if (settings.sounds && (changed >= 0 || settings.soundVolume !== loud)) retuneSounds(['mark', 'fwd', 'figure'][Math.max(0, changed)]);
   save(true);
+  const differ = changedSettings(before);
+  if (differ.length) log('setting changed: ' + differ.join(', '));
   if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
   renderSettings(); setMediaSession(); runQueue();
   if (JSON.stringify(settings.capture) !== was) requoteAll();
@@ -117,7 +125,22 @@ $('settingsDlg').addEventListener('input', (e) => {
 });
 for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', () => { renderSettings(); $('settingsDlg').showModal(); $('settingsDlg').scrollTop = 0; });
 $('settingsClose').addEventListener('click', () => closeSheet($('settingsDlg')));
-$('logCopy').addEventListener('click', async () => {
-  const text = logLines.join('\n') + '\n' + navigator.userAgent;
-  try { await navigator.clipboard.writeText(text); toast('Log copied'); } catch (e) { toast('Copy failed', 'warn'); }
-});
+// The lines of the last `ms`, or every line. A line carries only its time of day, so its age is
+// counted back from now through midnight; the lines are in order, so the first one too old ends it.
+function recentLines(ms) {
+  if (!ms) return logLines;
+  const now = new Date(), day = 86400000, at = ((now.getHours() * 60 + now.getMinutes()) * 60 + now.getSeconds()) * 1000 + now.getMilliseconds();
+  let k = logLines.length;
+  while (k > 0) {
+    const m = /^(\d{1,2}):(\d{2}):(\d{2})\.(\d{3})/.exec(logLines[k - 1]);
+    if (m && ((at - (((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000 + +m[4])) % day + day) % day > ms) break;
+    k--;
+  }
+  return logLines.slice(k);
+}
+async function copyLog(ms, said) {
+  const text = recentLines(ms).join('\n') + '\n' + settingsLine() + '\n' + navigator.userAgent;
+  try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast('Copy failed', 'warn'); }
+}
+$('logCopy').addEventListener('click', () => copyLog(0, 'Log copied'));
+$('logCopyRecent').addEventListener('click', () => copyLog(5 * 60 * 1000, 'Last 5 minutes copied'));

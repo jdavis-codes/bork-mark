@@ -394,6 +394,33 @@
   .marknote[role="button"] { cursor: pointer; }
   .noteedit { display: grid; gap: 8px; }
   .noteedit textarea { resize: none; line-height: 1.45; }
+  #feedbackText { resize: none; line-height: 1.45; display: block; }
+  /* A label as GitHub draws it: a pill in the label's own colour (--c), with dark or light words
+     by how bright that is; in the dark, tinted instead of filled, as GitHub does there. */
+  .ghlabel { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: var(--c); color: #1c1b19; font-size: 0.78rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+  .ghlabel.deep { color: #fff; }
+  .ghlabel.pale { border-color: var(--line); }   /* nearly white: an edge, to be seen on the page */
+  @media (prefers-color-scheme: dark) {
+    .ghlabel, .ghlabel.deep { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 65%, #fff); }
+  }
+  /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
+     label's colours. What happened is said underneath. */
+  .feedbackrow { align-items: stretch; }
+  .feedbackrow #feedbackSend { border: 1px solid transparent; }
+  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
+  #feedbackLabel:not(.ghlabel) { color: var(--muted); }
+  #feedbackLabel::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+  /* The other way, at the end of the row: writing the issue on GitHub oneself. */
+  #feedbackLink { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 2px; color: var(--muted); font-size: 0.9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  #feedbackLink svg { width: 18px; height: 18px; fill: currentColor; }
+  #feedbackLink:active { color: var(--fg); }
+  #feedbackDone { flex-basis: 100%; }
+  #feedbackDone:empty { display: none; }
+  /* Sent: a tinted panel with a tick, and the link to the issue at its end. */
+  #feedbackDone.sent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 11px 12px; border-radius: 10px; background: var(--tint); color: var(--fg); font-size: 0.9rem; font-weight: 600; animation: fadein 0.25s; }
+  #feedbackDone.sent svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #feedbackDone.sent a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  #menu button .labelwhat { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
@@ -600,6 +627,12 @@
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
   #addPaste { display: flex; margin: 14px auto 0; padding: 7px 13px; font-size: 0.85rem; }   /* a chip, centred under the rows */
   #addPaste[hidden] { display: none; }
+  /* nothing to take from the clipboard: the chip says so itself, shakes once, and fades back to what it was */
+  #addPaste, #addPasteText { transition: color 0.4s, border-color 0.4s, opacity 0.25s; }
+  #addPaste.no { color: var(--warn); border-color: var(--warn); animation: nope 0.4s; }
+  #addPaste.fading #addPasteText { opacity: 0; }
+  @keyframes nope { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+  @media (prefers-reduced-motion: reduce) { #addPaste.no { animation: none; } }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -777,6 +810,28 @@
   .accessnote .row { gap: 8px; }
   .accessnote a { color: var(--accent); font-weight: 600; }
   .accessnote a[hidden], .accessnote button[hidden] { display: none; }
+  .accessnote .row:not(:has(> :not([hidden]))) { display: none; }
+  .accessnote button.chip { color: var(--fg); padding: 5px 11px; font-size: 0.82rem; }
+  /* The Google account: a picture, who it is, and one button, in a box like the one above it. */
+  .sharebox.account { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .sharebox.account[hidden] { display: none; }
+  .sharebox.account .avatar { width: 32px; height: 32px; vertical-align: 0; }
+  .accountwho { display: grid; gap: 1px; min-width: 0; }
+  .accountwho b { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .accountwho .muted { font-size: 0.82rem; overflow-wrap: anywhere; }
+  .accountwho .muted:empty { display: none; }
+  .sharebox.account > button { padding: 8px 12px; font-size: 0.9rem; white-space: nowrap; }
+  /* After a shared book has come down: the sheet keeps its heading, the book and what is said,
+     and shows the offer to sign in (joinCard), in the same kind of box. */
+  dialog.joined > :not(.sheethd):not(.gotbook):not(.joincard):not(#gotStatus):not(#addStatus) { display: none; }
+  .joincard { margin-top: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; }
+  .joincard p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+  .joincard p.warn { color: var(--warn); }
+  .joincard .row { gap: 8px; }
+  .joincard .row { flex-wrap: nowrap; }
+  .joincard .row > .primary, .joincard .row > .filebtn { padding: 10px 12px; font-size: 0.92rem; white-space: nowrap; }
+  .joincard .row > .filebtn, .joincard .row > .primary, #accountBtn { display: inline-flex; align-items: center; gap: 6px; }
+  .joincard .row > .filebtn svg, .joincard .row > .primary svg, #accountBtn svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .sharebox p { margin: 0; font-size: 0.9rem; }
   .sharebox p:empty { display: none; }
   .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
@@ -882,11 +937,11 @@
   #introKinds svg { width: 22px; height: 22px; margin-top: 1px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #introKinds b { display: block; color: var(--fg); }
   /* the text of a step reads from the left, in a column that is itself centred: centred lines of this length broke raggedly at both ends */
-  #introBody { margin: 0 auto; max-width: 34ch; min-height: 6em; color: var(--muted); text-align: left; text-wrap: pretty; }
+  #introBody { margin: 0 auto; max-width: var(--measure, 32ch); min-height: var(--tallest, 6em); color: var(--muted); text-align: justify; text-align-last: center; hyphens: manual; -webkit-hyphens: manual; }   /* --tallest: the longest of the short steps' texts (sizeBody), so they are all one height and the text starts at the same place */
   #introBody svg.inline { width: 1.05em; height: 1.05em; vertical-align: -0.16em; margin: 0 1px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #introStep.compact #introArt { width: 48px; height: 48px; margin: 4px auto 8px; }
   #introStep.compact #introArt svg { width: 24px; height: 24px; }
-  #introStep.compact #introBody { min-height: 0; }
+  #introStep.compact #introBody { min-height: 0; text-align: center; }   /* a line over a list (what a book is made of): centred like the title, not set as a paragraph */
   #introHow { list-style: none; counter-reset: how; margin: 14px auto 0; padding: 0; max-width: 34ch; text-align: left; display: grid; gap: 10px; }
   #introHow[hidden], #introArrow[hidden], #introHow li[hidden], #introBody[hidden] { display: none; }
   #introCopy { margin: 16px auto 0; padding: 11px 22px; }
@@ -1236,7 +1291,7 @@
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
   </div>
-  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Add shared book from clipboard</button>
+  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="addPasteText" aria-live="polite">Add shared book from clipboard</span></button>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
   <button id="addGo" class="primary" disabled>Add book</button>
@@ -1395,6 +1450,18 @@
         <div class="fieldhead"><label for="lockSeek">Buttons shown</label></div>
         <div class="select"><select id="lockSeek"><option value="skip">Skip back / forward</option><option value="track">Previous / next track</option></select></div>
       </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="lockBar">Progress bar shows</label></div>
+        <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
+      </div>
+      <div class="field">
+        <div class="switchrow"><div class="fieldhead"><label for="holdOn">Keep player awake in background</label><button type="button" class="tipbtn" popovertarget="tipHoldOn" aria-label="About keeping the player awake"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldOn" class="tip" popover>IOS kills paused audio streams from web apps. Turning this setting on plays a silent track while paused which prevents the player from closing, but has minor glitches with the play pause state on the IOS player</div></div><input id="holdOn" type="checkbox" class="switch"></div>
+        <p class="muted">Enables pauses over 1 min; has visual glitches.</p>
+      </div>
+      <div id="holdForField" class="field beside">
+        <div class="fieldhead"><label for="holdFor">For</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About how long"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>How long a pause keeps the player awake. The silence uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. Applies from the next pause.</div></div>
+        <div class="select"><select id="holdFor"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="0">Until the book is closed</option></select></div>
+      </div>
       <div class="field">
         <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
         <p class="muted">Only works while audio is playing. If iOS runs short of memory it may close the app and stop playback: turn this off if that happens.</p>
@@ -1431,14 +1498,17 @@
 
     <section>
       <h3>Feedback</h3>
-      <p class="muted">Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a GitHub account is needed. The app’s version and your browser are filled in.</p>
-      <a id="feedbackLink" class="filebtn" target="_blank" rel="noopener">Send feedback</a>
+      <p id="feedbackNote" class="muted"></p>
+      <div id="feedbackForm" class="field" hidden>
+        <textarea id="feedbackText" class="textfield" rows="4" aria-label="Your feedback" placeholder="What happened, or what would you like?"></textarea>
+        <div class="row feedbackrow"><button id="feedbackSend" class="primary" disabled>Send</button><button id="feedbackLabel" type="button" aria-haspopup="menu" aria-label="Label">Label</button><a id="feedbackLink" target="_blank" rel="noopener" aria-label="Write it on GitHub"><span aria-hidden="true">→</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.292 24 17.797 24 12.5 24 5.87 18.627.5 12 .5z"/></svg>GitHub</a><span id="feedbackDone" class="muted" role="status"></span></div>
+      </div>
     </section>
 
     <section>
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
-      <button id="logCopy">Copy log</button>
+      <div class="row"><button id="logCopy">Copy log</button><button id="logCopyRecent">Copy last 5 minutes</button></div>
       <div class="field beside">
         <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
@@ -1560,7 +1630,7 @@
       <p id="shareAccessText"></p>
       <div class="row">
         <a id="shareNotes" target="_blank" rel="noopener" hidden>Open Notes in Google Drive</a>
-        <button id="shareRetry" class="small" hidden>Check edit access</button>
+        <button id="shareRetry" class="chip" type="button" hidden>Check access</button>
       </div>
     </div>
     <button id="shareGo" class="primary">Share this book…</button>
@@ -1569,6 +1639,12 @@
       <button id="shareCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy link</button>
     </div>
     <a id="shareFolder" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open in Google Drive</a>
+  </div>
+  <!-- the Google account in use on this device, and the way in or out (renderAccount) -->
+  <div id="shareAccount" class="sharebox account" hidden>
+    <span id="accountFace"></span>
+    <div class="accountwho"><b id="accountName"></b><span id="accountMail" class="muted"></span></div>
+    <button id="accountBtn" class="small" type="button"></button>
   </div>
 
   <!-- where everyone is in the book (renderProgress): the chapters as numbered marks, the readers as dots; a finger slid along it names what is under it -->

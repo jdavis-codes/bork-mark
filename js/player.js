@@ -12,11 +12,11 @@ import { runQueue } from './queue.js';
 import { afterMotion, renderMini, showPlayer } from './screens.js';
 import { loadShared } from './shared.js';
 import { checkSleep, setSleep, sleep } from './sleep.js';
-import { keepAlive, keepAliveLater, keepOn, primeSounds, sound } from './sounds.js';
+import { onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
 import { save, settings, state } from './state.js';
 import { stored } from './storage.js';
-import { $, audio, el, fillRange, fmt, setAttr, setText, toast } from './ui/dom.js';
+import { $, audio, bookPaused, bookTime, el, fillRange, fmt, holding, setAttr, setHeld, setText, toast } from './ui/dom.js';
 import { setScroll } from './ui/marquee.js';
 import { outline } from './sources/extras.js';
 import { busyWhile } from './ui/busy.js';
@@ -118,9 +118,10 @@ export function closeBook() {
   setSleep(null);
   resetFigureTracking();
   wantPlaying = false; clearTimeout(playCheck);
+  const at = bookTime();
+  endHold();
   audio.pause();
-  keepAlive(false);
-  cur.book.position = audio.currentTime || cur.book.position || 0;
+  cur.book.position = at || cur.book.position || 0;
   save(true);
   audio.removeAttribute('src'); audio.load();
   if (cur.audioUrl) URL.revokeObjectURL(cur.audioUrl);
@@ -129,19 +130,21 @@ export function closeBook() {
 }
 
 audio.addEventListener('loadedmetadata', () => {
+  if (cur && holding()) { holdPlace(); audio.playbackRate = HOLD_RATE; updatePositionState(); return; }   // the silent track: to the book's place, slowed
   if (!cur) return;
   const p = cur.book.position || 0;
   if (p > 0 && p < audio.duration - 1) audio.currentTime = p;
   updatePositionState();
 });
 audio.addEventListener('timeupdate', () => {
-  if (!cur || audio.readyState < 1) return;
+  if (!cur || holding() || audio.readyState < 1) return;
   cur.book.position = audio.currentTime;
   save();
   if (!scrubbing) renderTime(audio.currentTime);
   if (!$('mini').hidden) renderMini();
   if (sleep && sleep.end != null) checkSleep();
   trackFigures();
+  if (bar.chapter >= 0 && chapterAt(cur.book, audio.currentTime).i !== bar.chapter) updatePositionState();   // into another chapter: the lock screen's bar starts again
 });
 audio.addEventListener('error', () => {
   // Unloading the previous book can raise a stray error; only a real one for this book counts.
@@ -153,19 +156,30 @@ audio.addEventListener('error', () => {
 });
 const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h4v14H7zM13 5h4v14h-4z';
 function syncPlayState() {
-  const playing = !audio.paused;
+  const playing = !bookPaused();
   $('playIcon').setAttribute('d', playing ? PAUSE : PLAY);
   $('playBtn').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   $('miniPlayIcon').setAttribute('d', playing ? PAUSE : PLAY);
   $('miniPlay').setAttribute('aria-label', playing ? 'Pause' : 'Play');
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+  // …and the place again, which has the lock screen drawn afresh: with the silent loop running it
+  // has kept the wrong button after a press (seen on an iPhone, 2026-11-30).
+  updatePositionState();
   if (!playing && cur) save(true);
 }
 audio.addEventListener('play', syncPlayState);
+// iOS has started a paused book by itself as the app came back on screen (seen 2026-11-30, a few
+// milliseconds after "page visible", with the silent loop running). Everything that plays goes
+// through play(), so a start nobody asked for is paused again.
+audio.addEventListener('play', () => { if (cur && !wantPlaying && !holding()) { log('playing without being asked: paused again'); audio.pause(); } });
 audio.addEventListener('pause', syncPlayState);
-audio.addEventListener('ratechange', updatePositionState);
-audio.addEventListener('seeked', updatePositionState);
-audio.addEventListener('seeked', forgetTrackPosition);
+// After every start, the lock screen is sent everything again: the switch between the book and the
+// silence (at a pause, and at play) passes through an empty player, and iOS could draw the lock
+// screen then and not again, showing "paused" while the book played or the other way about (an
+// iPhone, 2026-12-01). Sending it again is what set it right after a tone (`onToneEnd`).
+audio.addEventListener('playing', () => { setTimeout(() => { if (cur) { detail('playing: lock screen sent the book again'); setMediaSession(); } }, 250); });
+audio.addEventListener('ratechange', () => { if (!holding()) updatePositionState(); });
+audio.addEventListener('seeked', () => { if (!holding()) { updatePositionState(); forgetTrackPosition(); } });
 document.addEventListener('visibilitychange', () => {
   log('page ' + document.visibilityState);
   showPendingFigure();
@@ -206,12 +220,13 @@ export function seek(t) {
   if (!cur) return;
   t = Math.max(0, Math.min(cur.book.duration - 0.5, t));
   cur.book.position = t;
-  try { audio.currentTime = t; } catch (e) {}
+  if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
+  else try { audio.currentTime = t; } catch (e) {}
   renderTime(t);
 }
 $('scrub').addEventListener('input', () => {
   scrubbing = true;
-  const t = Number($('scrub').value), c = chapterAt(cur.book, audio.currentTime);
+  const t = Number($('scrub').value), c = chapterAt(cur.book, bookTime());
   setText($('elapsed'), fmt(t - c.start));
   setText($('remaining'), '−' + fmt(c.end - t));
   renderOverall(t);
@@ -224,7 +239,12 @@ let wantPlaying = false, playCheck = null;
 export function play(isRetry) {
   if (!cur) return;
   wantPlaying = true;
-  keepAlive(true);
+  if (holding()) {   // the book goes back into its player; `loadedmetadata` above finds the place
+    cur.book.position = bookTime();
+    endHold();
+    if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }   // still there if the silence had not begun
+    log('hold: off, the book is back at ' + fmt(cur.book.position));
+  }
   primeSounds();
   const from = audio.currentTime;
   const p = audio.play();
@@ -250,23 +270,93 @@ function unstick() {
 export function pause() {
   wantPlaying = false;
   clearTimeout(playCheck);
+  if (holding()) return;
+  if (cur && !audio.paused && holds()) { hold(); return; }
   audio.pause();
-  keepAliveLater();
+}
+// ---------- a pause that keeps the player going ----------
+// In the Home Screen app, iOS will not let the app start audio from the lock screen once it has
+// been silent for a while: play reports "playing" and nothing is heard until the app is opened.
+// So at a pause the book's own player is not paused but given silence to play, and at play the
+// book is put back (after ajaxsys/pwa-audio-player). iOS then never sees the app stop playing.
+// It is one player, not two, because the lock screen is drawn from one of the page's players and
+// reads the place and the length from that player itself: a second one put its own there (see
+// "The lock screen" in CLAUDE.md). So the silence is a track as long as the book (`silenceUrl`),
+// put at the book's place and played as slowly as a player goes, and set back there now and then.
+// While it lasts, `bookTime` and `bookPaused` (js/ui/dom.js) answer for the book, and the
+// player's own events are the silence's and are ignored. After settings.holdFor minutes (0: until
+// the book is closed) the book is put back, paused: the silence costs about what playing does.
+const homeScreen = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const holds = () => settings.holdOn !== false && (homeScreen || window.holdInBrowser === true);   // the tests set holdInBrowser
+const HOLD_RATE = 0.0625;
+const holdMinutes = () => (Number.isFinite(settings.holdFor) && settings.holdFor >= 0 ? settings.holdFor : 60);
+let holdTimer = null, holdTick = null;
+// The silence spans what the lock screen's bar spans (`barSpan`): the whole book, or the chapter,
+// at the same place in it, since iOS reads the length and place from the player itself. A silence
+// as long as the book had the bar show the whole book for a moment at each pause, with the bar set
+// to the chapter (an iPhone, 2026-12-02).
+let holdSpan = { start: 0, length: 0 };
+function holdPlace() {
+  const at = Math.max(0, Math.min(holdSpan.length - 0.5, bookTime() - holdSpan.start));
+  if (audio.readyState < 1 || Math.abs(audio.currentTime - at) < 0.3) return;
+  try { audio.currentTime = at; } catch (e) {}
+}
+// The book's place has moved into another span (a skip during a pause, or the bar's setting changed).
+function holdRespan() {
+  const s = barSpan(bookTime());
+  if (s.start !== holdSpan.start || Math.abs(s.length - holdSpan.length) > 0.5) startSilence(); else holdPlace();
+}
+// Should the silence run out (a pause in the last moment of a chapter), it starts again at its end.
+audio.addEventListener('ended', () => { if (cur && holding()) { holdPlace(); const p = audio.play(); if (p) p.catch(() => {}); } });
+function hold() {
+  setHeld(audio.currentTime);
+  cur.book.position = bookTime();
+  // Changing the source of a playing player lets a short glitch through at each pause. Tried against
+  // it on an iPhone (2026-12-01) and dropped: pausing first (with the phone locked, iOS then would
+  // not start the silence, and play was lost); muting across the swap (unmuting the silence had the
+  // lock screen show "playing" again); keeping the silence muted (iOS paused it once the app was
+  // hidden, and the app was let go).
+  // A real pause first, and the silence a moment later, was tried too (2026-12-01): after 1 s the
+  // silence started and the lock screen went back to "playing"; after 3 s iOS would not start it.
+  startSilence();
+  clearTimeout(holdTimer); if (holdMinutes()) holdTimer = setTimeout(unhold, holdMinutes() * 60000);
+  clearInterval(holdTick); holdTick = setInterval(holdPlace, 10000);   // 10 s of silence at this speed is 0.6 s
+  syncPlayState(); save(true); setMediaSession();
+}
+function startSilence() {
+  if (!holding() || !cur) return;
+  holdSpan = barSpan(bookTime());
+  audio.loop = false; audio.src = silenceUrl(holdSpan.length);
+  const p = audio.play();
+  if (p) p.then(() => log('hold: on, the book kept at ' + fmt(bookTime())), (e) => { log('hold refused: ' + e.name); unhold(); });
+  // A start that hangs says nothing by itself (it did, with the phone locked): said here.
+  setTimeout(() => { if (holding() && audio.getAttribute('src') !== cur.audioUrl && (audio.paused || audio.readyState < 3)) log('hold: the silence has not started (paused=' + audio.paused + ', ready ' + audio.readyState + ')'); }, 3000);
+}
+function endHold() { clearTimeout(holdTimer); clearInterval(holdTick); setHeld(null); }
+// The book goes back into its player, paused, when the time chosen for a pause has run out.
+function unhold() {
+  if (!holding() || !cur) return;
+  cur.book.position = bookTime();
+  endHold();
+  audio.pause();
+  if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }
+  log('hold: off, paused at ' + fmt(cur.book.position));
+  syncPlayState(); setMediaSession();
 }
 $('playBtn').addEventListener('click', () => {
-  log('screen: ' + (audio.paused ? 'play' : 'pause'));
-  if (audio.paused) play(); else pause();
+  log('screen: ' + (bookPaused() ? 'play' : 'pause'));
+  if (bookPaused()) play(); else pause();
 });
 for (const ev of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'emptied', 'loadedmetadata']) {
   audio.addEventListener(ev, () => log('audio: ' + ev + ' at ' + fmt(audio.currentTime) + ' (ready ' + audio.readyState + ')'));
 }
-$('backward').addEventListener('click', () => seek(audio.currentTime - settings.skipBack));
-$('forward').addEventListener('click', () => seek(audio.currentTime + settings.skipFwd));
+$('backward').addEventListener('click', () => seek(bookTime() - settings.skipBack));
+$('forward').addEventListener('click', () => seek(bookTime() + settings.skipFwd));
 
 // Runs whatever a track button is set to do.
 function runAction(cfg) {
   if (!cur) return;
-  const t = audio.currentTime, c = chapterAt(cur.book, t), ch = chaptersOf(cur.book);
+  const t = bookTime(), c = chapterAt(cur.book, t), ch = chaptersOf(cur.book);
   switch (cfg.action) {
     case 'mark': addMark(); break;
     case 'fwd': seek(t + cfg.secs); sound('fwd'); break;
@@ -292,7 +382,7 @@ $('speedBtn').addEventListener('click', () => {
     if (v === now) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => {
       cur.book.speed = v; audio.playbackRate = v;
-      save(true); renderSpeed(); renderOverall(audio.currentTime || cur.book.position || 0);
+      save(true); renderSpeed(); renderOverall(bookTime() || cur.book.position || 0);
       closeSheet($('speedDlg'));
     });
     const li = el('li'); li.append(btn); ol.append(li);
@@ -303,7 +393,7 @@ $('speedClose').addEventListener('click', () => closeSheet($('speedDlg')));
 
 // chapters
 $('chapterBtn').addEventListener('click', () => {
-  const b = cur.book, now = chapterAt(b, audio.currentTime).i, ol = $('chapList');
+  const b = cur.book, now = chapterAt(b, bookTime()).i, ol = $('chapList');
   ol.textContent = '';
   let current = null;
   const places = chapterOutline(b);
@@ -327,31 +417,54 @@ export function setMediaSession() {
   const ms = navigator.mediaSession, b = cur.book;
   if (window.MediaMetadata) {
     ms.metadata = new MediaMetadata({
-      title: b.title, artist: b.author, album: 'BorkMark',
+      // During a pause the lock screen's button can show "pause" (see "The lock screen" in
+      // CLAUDE.md), so the title says the book is paused.
+      title: (holding() ? 'Paused · ' : '') + b.title, artist: b.author, album: 'BorkMark',
       artwork: cur.coverUrl ? [{ src: cur.coverUrl, sizes: '512x512' }] : [],
     });
   }
-  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) {} };
+  const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (e) { if (fn) log('lock screen: ' + action + ' refused (' + e.name + ')'); } };
   on('play', () => { log('button: play'); play(); });
   on('pause', () => {
-    // With the silent loop running, iOS can show "pause" while the book is
-    // already paused; pressing it then means play.
-    if (audio.paused && keepOn) { log('button: pause (book already paused, so play)'); play(); return; }
+    // During a pause the player plays silence, and iOS can show "pause" while the book is
+    // paused; pressing it then means play.
+    if (bookPaused() && holding()) { log('button: pause (book already paused, so play)'); play(); return; }
     log('button: pause'); pause();
   });
   // With seek handlers set, the lock screen shows skip buttons, while a watch
   // or headset still sends next / previous.
-  on('seekbackward', settings.lockSeek ? () => { log('button: skip back'); seek(audio.currentTime - settings.skipBack); sound('back'); } : null);
-  on('seekforward', settings.lockSeek ? () => { log('button: skip forward'); seek(audio.currentTime + settings.skipFwd); sound('fwd'); } : null);
+  on('seekbackward', settings.lockSeek ? () => { log('button: skip back'); seek(bookTime() - settings.skipBack); sound('back'); } : null);
+  on('seekforward', settings.lockSeek ? () => { log('button: skip forward'); seek(bookTime() + settings.skipFwd); sound('fwd'); } : null);
+  // Dragging the lock screen's progress bar.
+  on('seekto', (d) => { if (d.seekTime == null) return; const t = bar.start + d.seekTime; log('button: seek to ' + fmt(t)); seek(t); });
   on('nexttrack', settings.next.action === 'none' ? null : () => { log('button: next track -> ' + settings.next.action); runAction(settings.next); });
   on('previoustrack', settings.prev.action === 'none' ? null : () => { log('button: previous track -> ' + settings.prev.action); runAction(settings.prev); });
+  if (holding() && !holds()) unhold();   // switched off during a pause
+  else if (holding()) holdRespan();   // the bar's setting may have changed
+  updatePositionState();
+}
+// What the lock screen's progress bar spans: the whole book, or (settings.lockBar) the chapter
+// being played, when the book has more than one. `bar` is where the bar starts in the book and
+// which chapter it shows (-1: the whole book).
+const bar = { start: 0, chapter: -1 };
+// A tone has ended, and the lock screen may now be drawn from its player: everything it is shown
+// is sent again, so that iOS chooses afresh (see sounds.js). Logged in the dev copy, to compare
+// with what the lock screen showed.
+onToneEnd(() => { if (!cur) return; detail('tone ended: lock screen sent the book again'); setMediaSession(); });
+// The stretch of the book the lock screen's bar spans at the book's place `t`.
+function barSpan(t) {
+  const whole = cur.book.duration || audio.duration, c = chapterAt(cur.book, Math.min(t, whole)), byChapter = settings.lockBar === 'chapter' && c.count > 1;
+  return byChapter ? { start: c.start, length: Math.min(c.end, whole) - c.start, chapter: c.i } : { start: 0, length: whole, chapter: -1 };
 }
 function updatePositionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
-  if (!isFinite(audio.duration) || !audio.duration) return;
+  const whole = cur && holding() ? cur.book.duration : audio.duration;   // during a hold the player's own length is the silent track's
+  if (!cur || !isFinite(whole) || !whole) return;
+  const t = Math.min(bookTime(), whole), { start, length, chapter } = barSpan(t), byChapter = chapter >= 0;
+  if (!(length > 0)) return;
+  detail('lock screen told: ' + fmt(t - start) + ' of ' + fmt(length) + (bookPaused() ? ', paused' : ', playing'));
+  bar.start = start; bar.chapter = byChapter ? chapter : -1;
   try {
-    navigator.mediaSession.setPositionState({
-      duration: audio.duration, playbackRate: audio.playbackRate, position: Math.min(audio.currentTime, audio.duration),
-    });
+    navigator.mediaSession.setPositionState({ duration: length, playbackRate: holding() ? audio.playbackRate : audio.playbackRate || 1, position: Math.max(0, Math.min(length, t - start)) });
   } catch (e) {}
 }

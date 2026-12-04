@@ -12,7 +12,7 @@ import { chapterNumber, outline, sameChapter } from './sources/extras.js';
 import { byWords, canWork, save, settings } from './state.js';
 import { stored } from './storage.js';
 import { entryAt, findInBook } from './text/book.js';
-import { $, audio, el, fmt, icon, tabState, toast } from './ui/dom.js';
+import { $, bookPaused, bookTime, el, fmt, icon, tabState, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 import { figureName, openFigure } from './viewer.js';
 
@@ -160,9 +160,9 @@ const chapterOf = (at, list) => entryAt(list, at) || entryAt(cur.meta.toc, at);
 // the place in the text when that is known, otherwise by matching the audio
 // chapter's name to the contents.
 function sectionNow(list) {
-  const est = cur.text ? textAt(audio.currentTime, anchorList()) : null;
+  const est = cur.text ? textAt(bookTime(), anchorList()) : null;
   if (est != null) { const sec = chapterOf(est, list); return sec ? sec.label : null; }
-  const c = chapterAt(cur.book, audio.currentTime || cur.book.position || 0);
+  const c = chapterAt(cur.book, bookTime() || cur.book.position || 0);
   const match = c.count > 1 ? list.find((e) => sameChapter(c.title, e.label)) : null;
   return match ? match.label : null;
 }
@@ -173,7 +173,7 @@ export function renderFigList() {
   const box = $('figList'), figs = cur.meta.figures, chapters = chapterEntries(), now = sectionNow(chapters);
   box.textContent = '';
   $('figStatus').textContent = '';
-  const est = cur.text ? textAt(audio.currentTime, anchorList()) : null;
+  const est = cur.text ? textAt(bookTime(), anchorList()) : null;
   let nextOne = null, listening = null, group = null, name = null;
   // Chapters inside a part are set in, under the part's name when the part has no figures itself.
   const used = [...new Set(figs.map((f) => { const sec = chapterOf(f.at, chapters); return sec ? sec.label : null; }).filter(Boolean))];
@@ -262,8 +262,8 @@ const reached = new Map();    // figure index -> audio time it was announced at
 export function trackFigures() {
   if (Date.now() - trackChecked < 2000) return;
   trackChecked = Date.now();
-  if (!cur || !settings.figAlert || !cur.text || !cur.meta.figures.length || audio.paused) return;
-  const t = audio.currentTime, list = anchorList(), est = textAt(t, list), figs = cur.meta.figures;
+  if (!cur || !settings.figAlert || !cur.text || !cur.meta.figures.length || bookPaused()) return;
+  const t = bookTime(), list = anchorList(), est = textAt(t, list), figs = cur.meta.figures;
   const gap = list.reduce((best, a) => Math.min(best, Math.abs(a.t - t)), Infinity);
   const next = est == null ? null : figs.find((f) => f.at > est);
   const soon = !!next && (next.at - est) / pace(list, t) < 90;
@@ -283,7 +283,7 @@ export function trackFigures() {
 }
 function reachFigure(i) {
   const f = cur.meta.figures[i], what = (f.kind === 'table' ? 'Table' : 'Picture') + (f.cap ? ': ' + f.cap : '');
-  log('figure reached at ' + fmt(audio.currentTime) + ': ' + what.slice(0, 60));
+  log('figure reached at ' + fmt(bookTime()) + ': ' + what.slice(0, 60));
   sound('figure');
   if (settings.figPause) pause();
   pendingFigure = i;

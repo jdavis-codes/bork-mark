@@ -79,6 +79,43 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('.swatch[data-i="1"]'); say('accent', await page.textContent('#accentOut'), await page.$eval('html', (n) => n.style.cssText));
   say('feedback', decodeURIComponent(await page.getAttribute('#feedbackLink', 'href')).split('\n').slice(0, 5).join('|'));
   say('version', (await page.textContent('#appVersion')).replace(/published.*/, ''), 'switch hidden', await page.$eval('#channelRow', (n) => n.hidden));
+  // The lock screen's bar: the whole book, or the chapter being played.
+  await page.evaluate(() => { const ms = navigator.mediaSession; window.barSaid = null; if (ms && ms.setPositionState) ms.setPositionState = (s) => { window.barSaid = Math.round(s.duration) + ' at ' + Math.round(s.position); }; });
+  await page.selectOption('#lockBar', 'chapter'); await page.waitForTimeout(100); const byChapter = await page.evaluate(() => window.barSaid);
+  await page.selectOption('#lockBar', 'book'); await page.waitForTimeout(100);
+  say('lock screen bar', 'chapter', byChapter, 'book', await page.evaluate(() => window.barSaid));
+  // A pause that keeps the player going on silence (the Home Screen app).
+  say('hold', await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true;
+    seek(30); play();
+    const played = await until(() => !a.paused && a.currentTime > 30.2);
+    pause(); await new Promise((r) => setTimeout(r, 1200));
+    const held = [dom.holding(), !a.paused, dom.bookPaused(), Math.floor(dom.bookTime()) === 30, Math.abs(a.currentTime - dom.bookTime()) < 1, Math.abs(a.duration - (await import('./js/player.js')).cur.book.duration) < 6, a.playbackRate, document.getElementById('playBtn').getAttribute('aria-label')].join();
+    const far = [a.currentTime, dom.bookTime(), a.duration, a.error && a.error.code].join('/');
+    seek(40); await new Promise((r) => setTimeout(r, 400));
+    const moved = dom.bookTime() === 40 && Math.abs(a.currentTime - 40) < 1;
+    play();
+    const back = await until(() => !dom.holding() && !a.paused && a.currentTime >= 40.2 && a.currentTime < 45);
+    const whole = !a.loop && a.duration > 100;
+    window.holdInBrowser = false; pause(); seek(from);
+    return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
+  }));
+  // With the bar set to the chapter, the silence is the chapter's length, at the place in the chapter.
+  say('hold by chapter', await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), { settings } = await import('./js/state.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true; settings.lockBar = 'chapter';
+    seek(90); play(); await until(() => !a.paused && a.currentTime > 90.2);
+    pause(); await until(() => dom.holding() && !a.paused && a.readyState >= 1);
+    await new Promise((r) => setTimeout(r, 500));
+    const got = Math.round(a.duration) + ' long, at ' + Math.round(a.currentTime);
+    window.holdInBrowser = false; settings.lockBar = 'book'; play(); await until(() => !dom.holding()); pause(); seek(from);
+    return got;
+  }));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
   say('saved settings', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('borkmark.v1')).settings; return [s.skipBack, s.citeStyle, s.capture.mode, s.accent].join(','); }));
 

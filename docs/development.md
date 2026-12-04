@@ -24,7 +24,40 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `js/store-worker.js` | Saving files to the browser's private storage |
 | `sw.js` | Service worker, so the app opens without signal. Its list of app files needs updating when a module is added |
 | `shared.html` | The page a shared book's link points at: it carries the link preview and passes on to the app |
+| `worker/` | The Cloudflare Worker that passes feedback on to GitHub (see [The worker](#the-worker)); not part of the published site |
 | `buttons.html`, `tests.html`, `stream.html` | Test pages: media buttons; alignment and which audio formats the browser plays; playing straight from a Drive folder |
+
+## The worker
+
+The app has no server, with one exception: `worker/`, a small Cloudflare Worker. It exists to hold a secret that the app cannot, because everything in the app is public. So far it does one thing: **feedback**. Settings, Feedback sends a message to the worker, and the worker writes it as an issue on GitHub, so nobody needs a GitHub account to send one. Until the worker's address is set in the app, Settings only links to GitHub's own new-issue page.
+
+Setting it up, once:
+
+1. Make a GitHub token for the issues to be written with: Settings, Developer settings, Fine-grained tokens. Give it access to this repository only, with **Issues: Read and write** and nothing else. Issues are written in the name of whoever owns the token, so a separate account for the bot keeps them out of yours.
+2. With a free Cloudflare account, from `worker/`:
+   ```sh
+   npx wrangler login
+   npx wrangler secret put GITHUB_TOKEN   # paste the token
+   npx wrangler deploy                    # prints the worker's address
+   ```
+3. Put that address (no trailing slash) in `WORKER` in `js/helper.js`.
+
+`worker/wrangler.toml` names the repository the issues go to and the sites allowed to send them (`ORIGINS`), and limits each address to five messages a minute. `LABELS` there names the repository's labels a message may be given; the app lists them, drawn as GitHub draws them, under the Label button. The token is never in the repository. The deploy workflow does not publish `worker/`; a change to it goes out with `npx wrangler deploy`.
+
+Without a terminal, Cloudflare can build it from the repository instead: Workers & Pages, Create, import the repository, with the root directory `worker` and the deploy command `npx wrangler deploy`; then add `GITHUB_TOKEN` as a secret under the worker's Settings, Runtime variables and secrets (not under Build, and as a Secret, not a variable: a variable's value is printed in build logs), and deploy. That is how the running worker is set up, so a push to the production branch chosen there (Settings, Build) publishes it.
+
+Every other branch is built as a preview, a second copy of the worker with an address named after the branch. The one for `develop` is `https://develop-bork-mark.jdavis-codes.workers.dev`, and the development copy of the app sends its feedback there. A preview takes nothing from the worker's own settings: its variables and rate limit are the `previews` part of `wrangler.toml`, and its `GITHUB_TOKEN` is a second secret, under Previews Base. The preview command (Settings, Build, Previews Base) is `npx wrangler preview --cwd worker`, because preview builds start at the top of the repository whatever their root directory says.
+
+### Keeping a Google sign-in
+
+A sign-in to Google made in the browser alone lasts an hour, after which a shared book's reader has to tap to sign in again. The worker can keep it going. For that it needs the secret of the Google client the app signs in with (the client ID in `js/drive.js`, and `GOOGLE_CLIENT_ID` in `wrangler.toml`):
+
+1. In the Google Cloud console, under APIs & Services, Credentials, open that OAuth client (it must be of the type Web application) and copy its client secret, or add a new one.
+2. In Cloudflare, add it to the worker as a secret named `GOOGLE_CLIENT_SECRET`: under Settings, Runtime variables and secrets, for Production, and again on each preview that should keep sign-ins (and under Previews Base, for previews made later).
+
+Until the secret is there the worker answers `{ "keeps": false }` at `/google` and the app signs in as before, an hour at a time. With it, Google's window gives the app a code, which the worker exchanges for a sign-in and for what renews one (a refresh token). The worker stores nothing: it seals the refresh token with a key made from the client's secret and hands it to the app, which keeps it on the device and shows it to the worker whenever it needs another hour. Signing out has Google forget it. Changing the client's secret ends every kept sign-in.
+
+While the Google project's consent screen is in Testing, Google ends a kept sign-in after seven days whatever the app does.
 
 ## Tests
 
@@ -44,6 +77,7 @@ Publishing is done by a GitHub Actions workflow, `.github/workflows/deploy.yml`.
 |---|---|---|
 | `main` | https://bork.fyi/ | a git tag and a GitHub release |
 | `develop` | https://bork.fyi/dev/ | |
+| `desk` | https://bork.fyi/desk/ | while the branch exists: a trial of the desktop layout, sharing the dev copy's books |
 
 - Pages serves one site per repository, so every run publishes both copies together: the latest release at the top and the head of `develop` under `dev/`. A push to `develop` republishes the latest release unchanged.
 - Changes reach `main` through a pull request, which runs `tests/run.sh full` on GitHub.

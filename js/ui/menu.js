@@ -6,7 +6,7 @@ import { el, icon } from './dom.js';
 let open = null;   // { shade, menu, onClose }
 export const TICK = 'M5 12.5l4.5 4.5L19 7';
 
-// box: the rectangle to sit under (or over, near the bottom). items: [{ label, icon, danger, run, on }];
+// box: the rectangle to sit under (or over, near the bottom). items: [{ label, icon, danger, run, on }], label being words or a node;
 // an item with `on` (true or false) is one of a set of choices, the chosen one ticked.
 // foot: something to put under the items, which taps don't close the menu from (the Bookmarks menu's row of readers).
 // inside: an open sheet to put it in (outside one, Safari won't let it be tapped).
@@ -18,7 +18,8 @@ export function showMenu(box, items, { inside = null, live = true, onClose = nul
   shade.id = 'menuShade'; menu.id = 'menu';
   menu.setAttribute('role', 'menu');
   for (const it of items) {
-    const b = el('button', it.danger ? 'danger' : '', it.label);
+    const b = el('button', it.danger ? 'danger' : '');
+    b.append(it.label);   // words, or something drawn (a label's pill)
     b.setAttribute('role', it.on == null ? 'menuitem' : 'menuitemradio');
     if (it.on != null) b.setAttribute('aria-checked', String(!!it.on));
     if (it.icon) b.prepend(icon(it.icon));

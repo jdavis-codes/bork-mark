@@ -1,18 +1,10 @@
-// Generated sounds: short confirmation tones, and a silent loop that keeps the iOS audio
-// session alive across a pause.
+// Generated sounds: short confirmation tones, and the silent track the book's player plays during a
+// pause (see `hold` in js/player.js).
 
 import { log } from './log.js';
 import { settings } from './state.js';
+import { audio } from './ui/dom.js';
 
-// Installed to the home screen, iOS will not let the app restart audio from
-// the lock screen once it has fully paused: the player reports "playing" but
-// stays silent until the app is opened. Playing a silent loop alongside keeps
-// the audio session open across a pause, so play works again from the lock
-// screen. It stops itself after a while so a forgotten pause costs no battery.
-const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const KEEP_ALIVE_MS = 15 * 60 * 1000;
-let keep = null, keepTimer = null;
-export let keepOn = false;
 // A mono PCM WAV file of n samples, 8 or 16 bits. Returns the buffer and a
 // view on it; the samples start at byte 44.
 function wav(rate, n, bits) {
@@ -24,28 +16,49 @@ function wav(rate, n, bits) {
   str(36, 'data'); v.setUint32(40, n * bytes, true);
   return { buf, v };
 }
-function silentWav(seconds) {
-  const rate = 8000, { buf } = wav(rate, rate * seconds, 8);
-  new Uint8Array(buf, 44).fill(128);   // 8-bit silence is the midpoint
-  return new Blob([buf], { type: 'audio/wav' });
+// A silent track as long as a book, for the book's own player during a pause (`hold` in
+// js/player.js): AAC in an MP4 file, where silence is the same 4 bytes for every frame, so nine
+// hours are under 3 MB and made in a few hundredths of a second. The frame is what ffmpeg's
+// encoder writes for silence (mono, AAC-LC); the boxes are the fewest a player needs, with the
+// index ahead of the sound so any place can be found at once.
+function silentTrack(seconds) {
+  const RATE = 22050, FRAME = [0x01, 0x18, 0x20, 0x07], PER = 100;   // PER frames to a chunk
+  // n frames of 1024 samples (46 ms each), in chunks of PER; the last chunk holds what is left, so the
+  // length is right to the frame (the lock screen shows it).
+  const n = Math.max(1, Math.round(seconds * RATE / 1024)), chunks = Math.ceil(n / PER), rest = n - (chunks - 1) * PER, dur = n * 1024;
+  const u32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255], u16 = (v) => [(v >> 8) & 255, v & 255];
+  const str = (s) => [...s].map((c) => c.charCodeAt(0));
+  const box = (type, ...parts) => { const body = parts.flat(); return [...u32(body.length + 8), ...str(type), ...body]; };
+  const full = (type, flags, ...parts) => box(type, u32(flags), ...parts);
+  const matrix = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].flatMap(u32);
+  const config = [(2 << 3) | (7 >> 1), ((7 & 1) << 7) | (1 << 3)];   // AAC-LC, 22050 Hz (index 7), one channel
+  const esds = full('esds', 0, [3, 23 + config.length, 0, 1, 0, 4, 15 + config.length, 0x40, 0x15, 0, 0, 0, ...u32(8000), ...u32(8000), 5, config.length, ...config, 6, 1, 2]);
+  const mp4a = box('mp4a', [0, 0, 0, 0, 0, 0], u16(1), u32(0), u32(0), u16(1), u16(16), u16(0), u16(0), u32(RATE * 65536), esds);
+  const moov = (offsets) => box('moov',
+    full('mvhd', 0, u32(0), u32(0), u32(RATE), u32(dur), u32(0x10000), u16(0x100), u16(0), u32(0), u32(0), matrix, new Array(24).fill(0), u32(2)),
+    box('trak',
+      full('tkhd', 3, u32(0), u32(0), u32(1), u32(0), u32(dur), u32(0), u32(0), u16(0), u16(0), u16(0x100), u16(0), matrix, u32(0), u32(0)),
+      box('mdia',
+        full('mdhd', 0, u32(0), u32(0), u32(RATE), u32(dur), u16(0x55c4), u16(0)),
+        full('hdlr', 0, u32(0), str('soun'), u32(0), u32(0), u32(0), [0]),
+        box('minf', full('smhd', 0, u16(0), u16(0)), box('dinf', full('dref', 0, u32(1), full('url ', 1))),
+          box('stbl', full('stsd', 0, u32(1), mp4a), full('stts', 0, u32(1), u32(n), u32(1024)), (rest === PER || chunks === 1 ? full('stsc', 0, u32(1), u32(1), u32(rest), u32(1)) : full('stsc', 0, u32(2), u32(1), u32(PER), u32(1), u32(chunks), u32(rest), u32(1))),
+            full('stsz', 0, u32(FRAME.length), u32(n)), full('stco', 0, u32(chunks), offsets))))));
+  const ftyp = box('ftyp', str('M4A '), u32(0), str('M4A '), str('mp42'), str('isom'));
+  const bytes = n * FRAME.length, first = ftyp.length + moov(new Array(chunks * 4).fill(0)).length + 8, offsets = [];
+  for (let c = 0; c < chunks; c++) offsets.push(...u32(first + c * PER * FRAME.length));
+  const head = Uint8Array.from([...ftyp, ...moov(offsets), ...u32(bytes + 8), ...str('mdat')]), out = new Uint8Array(head.length + bytes);
+  out.set(head); out.set(FRAME, head.length);
+  for (let done = FRAME.length; done < bytes; done *= 2) out.copyWithin(head.length + done, head.length, head.length + Math.min(done, bytes - done));
+  return new Blob([out], { type: 'audio/mp4' });
 }
-export function keepAlive(on) {
-  clearTimeout(keepTimer);
-  if (!standalone) return;
-  if (on) {
-    if (!keep) { keep = new Audio(URL.createObjectURL(silentWav(10))); keep.loop = true; }
-    if (keepOn && !keep.paused) return;
-    keepOn = true;
-    keep.play().then(() => log('keep-alive: on'), (e) => { keepOn = false; log('keep-alive failed: ' + e.name); });
-  } else if (keepOn) {
-    keepOn = false;
-    keep.pause();
-    log('keep-alive: off');
-  }
-}
-// After a pause, the silent loop runs on for a while, then stops.
-export function keepAliveLater() {
-  if (keepOn) keepTimer = setTimeout(() => keepAlive(false), KEEP_ALIVE_MS);
+// (Silence as MP3, and AAC played at full speed for its first second, were compared against the
+// glitch heard at each pause on an iPhone, 2026-12-01; AAC as it is was no worse.)
+const quiet = { seconds: 0, url: '' };
+export function silenceUrl(seconds) {
+  const whole = Math.round(seconds * 10) / 10;
+  if (quiet.seconds !== whole) { if (quiet.url) URL.revokeObjectURL(quiet.url); quiet.seconds = whole; quiet.url = URL.createObjectURL(silentTrack(whole)); }
+  return quiet.url;
 }
 
 // ---------- sounds ----------
@@ -123,33 +136,56 @@ function toneWav(notes, name) {
 }
 const fx = {};
 let fxReady = false;
-// iOS only lets a page start sound it has already started once from a tap,
-// so each tone is played silently the first time the user presses play.
+// The lock screen is drawn from one of the page's players, and after a tone has played it is drawn
+// from the tone: paused, at 0:00, while the book plays on (an iPhone, iOS 18.7, 2026-11-30). What
+// was tried against that and dropped: emptying the tone's player when it ends (no better, and the
+// tone came late); pausing and playing the book when a tone ends (it cut into the book, and after a
+// skip it left the book stuck); the tones from Web Audio (iOS interrupts it on every other tone
+// while the phone is locked, and swaps the lock screen's skip buttons for track buttons); a silent
+// second player kept in step with the book (the lock screen went wrong in other ways). What works
+// (2026-12-01): when a tone ends, the lock screen is sent the book's title and place again
+// (`onToneEnd`, then `setMediaSession` in js/player.js), which has iOS choose afresh which player
+// to show, without touching any playback.
+let toneEnded = () => {};
+export function onToneEnd(fn) { toneEnded = fn; }
+function made(a) { a.addEventListener('ended', () => toneEnded()); return a; }
+// After a tone is started from a tap, the book's player is told again what it is already doing,
+// so that it is the last player the tap touched.
+function bookLast() {
+  try { if (audio.paused) audio.pause(); else { const p = audio.play(); if (p) p.catch(() => {}); } } catch (e) {}
+}
+// iOS only lets a page start sound it has already started once from a tap, so each tone is
+// started the first time the user presses play, and stopped again at once, before a sound of it
+// is made. Asking from the tap is what counts. A tone that was played out here, even muted, ended
+// just after the book had started, and the lock screen was then drawn from it (wrong place and
+// state on first locking, until a pause and play; an iPhone, iOS 18.7, 2026-12-01).
 export function primeSounds() {
   if (fxReady || !settings.sounds) return;
   fxReady = true;
   for (const key of Object.keys(SOUNDS)) {
-    const a = fx[key] || (fx[key] = new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)))));
-    a.preload = 'auto'; a.muted = true;
-    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }, () => { a.muted = false; fxReady = false; });
+    const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))))));
+    a.preload = 'auto';
+    const p = a.play();
+    a.pause();
+    if (p) p.catch((e) => { if (e.name === 'NotAllowedError') { fxReady = false; log('sound "' + key + '" not allowed: ' + e.message); } });
   }
 }
 // A sound or the loudness changed: make the tones again, and play one to hear it.
 // Called from a tap in Settings, which is also what lets iOS play them later.
 export function retuneSounds(preview) {
   for (const key of Object.keys(SOUNDS)) {
-    const a = fx[key] || (fx[key] = new Audio());
+    const a = fx[key] || (fx[key] = made(new Audio()));
     if (a.src) URL.revokeObjectURL(a.src);
     a.src = URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)));
     a.preload = 'auto'; a.muted = false;
   }
   fxReady = false;   // the silent first play happens again at the next press of play
-  if (preview && fx[preview] && voiceOf(preview) !== 'none') fx[preview].play().catch(() => {});
+  if (preview && fx[preview] && voiceOf(preview) !== 'none') { fx[preview].play().catch(() => {}); bookLast(); }
 }
 // Makes a sound's player ahead of its first use, so that use does not wait for it to load.
 export function readySound(key) {
   if (fx[key]) return fx[key];
-  const a = fx[key] = new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))));
+  const a = fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)))));
   a.preload = 'auto'; a.load();
   return a;
 }
@@ -159,8 +195,10 @@ export function readySound(key) {
 export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
   const a = readySound(key);
+  a.muted = false;   // it may still be on its silent first play
   try { a.currentTime = 0; } catch (e) {}
   const p = a.play();
   if (p) p.catch((e) => log('sound "' + key + '" did not play: ' + e.name));
+  bookLast();
   return a;
 }
