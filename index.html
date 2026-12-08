@@ -408,7 +408,13 @@
   .qswitch svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   /* the nearest quotes above and below what is on screen, pinned over the margin */
   .qnear { position: absolute; left: 14px; right: 26px; display: grid; gap: 3px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; font-size: 0.8rem; color: var(--fg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1); cursor: pointer; }
-  .qnear[hidden], html.qlist .qnear, html.editing .qnear { display: none; }
+  .qnear { opacity: 0; transform: translateY(var(--from, 6px)); pointer-events: none !important; transition: opacity 0.18s, transform 0.18s; }
+  .qnear.prev { --from: -6px; }
+  .qnear.shown { opacity: 1; transform: none; pointer-events: auto !important; }
+  .qnear.swap { animation: near-in 0.22s ease-out; }
+  @keyframes near-in { from { opacity: 0.2; } }
+  html.qlist .qnear, html.editing .qnear { display: none; }
+  @media (prefers-reduced-motion: reduce) { .qnear { transition: none; } .qnear.swap { animation: none; } }
   .qnear.prev { top: calc(52px + env(safe-area-inset-top)); }
   .qnear.next { bottom: 12px; }
   .qnear:hover { border-color: color-mix(in srgb, var(--fg) 30%, var(--line)); }
@@ -1781,8 +1787,8 @@
   </aside>
   <aside id="deskRail" class="deskrail" aria-label="Quotes in this book">
     <div class="deskrailhead"><b>Quotes</b><span id="deskCount" class="muted"></span><span class="qswitch" role="group" aria-label="How the quotes show"><button id="qFollow" type="button" aria-label="Beside the text, following it" title="Beside the text, following it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button><button id="qList" type="button" aria-label="All of them, as a list" title="All of them, as a list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button></span></div>
-    <button id="qPrev" type="button" class="qnear prev" hidden></button>
-    <button id="qNext" type="button" class="qnear next" hidden></button>
+    <button id="qPrev" type="button" class="qnear prev"></button>
+    <button id="qNext" type="button" class="qnear next"></button>
     <div id="deskQuotes" class="deskquotes"></div>
     <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
   </aside>
