@@ -262,14 +262,61 @@
      read in the middle (or the cover, with the text turned off), the book's quotes on the right, and
      the controls in a bar along the bottom, lined up with the three columns: the transport under the
      contents, the timeline under the text, the tabs and Bookmark under the quotes. */
-  #deskSide, #deskRail, #deskBar, #deskTicks { display: none; }
+  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip { display: none; }
   html.desk #player {
-    display: grid; padding: 0; gap: 0;
+    display: grid; padding: 0 0 0 60px; gap: 0;   /* the strip (panels.js) in the 60px on the left */
     grid-template-columns: 264px minmax(0, 1fr) 352px;
     grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
   }
   html.desk #player > * { min-width: 0; }
-  html.desk #player > .row.spread { grid-column: 2 / 4; grid-row: 1; padding: calc(10px + env(safe-area-inset-top)) 20px 0 32px; }
+  html.desk #player > .row.spread { display: none; }   /* its buttons are in the strip */
+  html.desk #searchBtn, html.desk #figsBtn, html.desk #settingsBtn2 { display: none; }   /* …and these */
+  /* The strip: the book's own buttons down the left edge; the panels they open slide out beside it. */
+  html.desk #deskStrip {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 60px; z-index: 8;
+    padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line);
+  }
+  #deskStrip button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--muted); }
+  #deskStrip button[hidden] { display: none; }
+  #deskStrip button:hover { background: var(--soft); color: var(--fg); }
+  #deskStrip button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
+  #deskStrip button.off { opacity: 0.35; }
+  #deskStrip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #deskStrip .gap { height: 10px; flex: none; }
+  #deskStrip .end { flex: 1; }
+  html.desk #deskSide { padding-top: calc(18px + env(safe-area-inset-top)); }
+  html.desk #deskRail { padding-top: calc(10px + env(safe-area-inset-top)); }
+  html.desk.follow #follow { padding-top: calc(18px + env(safe-area-inset-top)); }
+  /* The panels: About this book, Sharing, Search, Figures, Settings, as a column sliding out of the
+     strip over the contents, down to the bottom bar. Not modal: the player stays in use beside them. */
+  html.desk dialog.panel, html.desk #settingsDlg.panel {
+    position: fixed; inset: 0 auto var(--deskbar, 84px) 60px; margin: 0; z-index: 7;
+    width: 420px; max-width: calc(100vw - 120px); height: auto; max-height: none;
+    border: none; border-right: 1px solid var(--line); border-radius: 0; transform: none;
+    box-shadow: 10px 0 30px -12px rgba(0, 0, 0, 0.25); overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
+    animation: panel-in 0.24s cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing { animation: panel-out 0.18s ease-in forwards; }
+  html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before { display: none; }   /* no grab handle */
+  html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead { top: calc(-16px - env(safe-area-inset-top)); }
+  @keyframes panel-in { from { transform: translateX(-100%); } }
+  @keyframes panel-out { to { transform: translateX(-100%); } }
+  @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } }
+  /* The speed and sleep menus (desk/menus.js): a small menu above the button. */
+  .deskmenu {
+    position: fixed; inset: auto auto 0 0; margin: 0; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); color: var(--fg); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2); display: none;
+  }
+  .deskmenu:popover-open { display: grid; animation: menu-in 0.14s ease-out; }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(6px); } }
+  .deskmenuhead { padding: 6px 10px 6px; font-size: 0.75rem; font-weight: 650; color: var(--muted); }
+  .deskmenu button { display: flex; justify-content: space-between; gap: 16px; align-items: center; width: 100%; padding: 8px 10px 8px 28px; border: none; border-radius: 8px; background: none; text-align: left; font-size: 0.92rem; position: relative; }
+  .deskmenu button:hover, .deskmenu button:focus-visible { background: var(--soft); outline: none; }
+  .deskmenu button[aria-checked="true"] { font-weight: 650; color: var(--accent); }
+  .deskmenu button[aria-checked="true"]::before { content: ""; position: absolute; left: 10px; top: 50%; width: 10px; height: 6px; margin-top: -5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+  .deskmenu .muted { font-size: 0.8rem; }
+  @media (prefers-reduced-motion: reduce) { .deskmenu:popover-open { animation: none; } }
   html.desk #deskSide { display: flex; flex-direction: column; grid-column: 1; grid-row: 1 / 5; min-height: 0; border-right: 1px solid var(--line); background: var(--card); padding: calc(18px + env(safe-area-inset-top)) 12px 12px; }
   html.desk #deskRail { display: flex; flex-direction: column; grid-column: 3; grid-row: 2 / 5; min-height: 0; padding: 4px 20px 12px 8px; position: relative; }
   html.desk #deskBar { display: block; order: -1; grid-column: 1 / -1; grid-row: 5 / 7; background: var(--card); border-top: 1px solid var(--line); }   /* first, so it is under the controls */

@@ -12,7 +12,7 @@ import { save } from './state.js';
 import { store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
 import { $, bookTime, el, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 import { showViewer } from './viewer.js';
 
 // Reads an extras PDF and keeps it, with the list of what was found in it.
@@ -229,7 +229,7 @@ $('figsBtn').addEventListener('click', () => {
   bookSpot = cur.meta.figures.length ? renderFigList() : null;
   extrasSpot = cur.extras ? renderContents() : null;
   setView(source);
-  $('figsDlg').showModal();
+  openSheet($('figsDlg'));
   $('figsDlg').scrollTop = 0;
   goToSpot();
   if (cur.extras) openPdfOnce().catch(() => {});

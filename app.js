@@ -31,7 +31,10 @@ import './js/theme.js';
 import './js/trim.js';
 import './js/viewer.js';
 import './js/wall.js';
-import './js/desk.js';
+import './js/desk/layout.js';
+import './js/desk/panels.js';
+import './js/desk/menus.js';
+import './js/phone/menus.js';
 
 // No pinch zoom: the app is laid out for the screen, like a native one. iOS
 // ignores user-scalable=no in the viewport tag, so its pinch gesture is stopped here.

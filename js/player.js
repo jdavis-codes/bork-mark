@@ -388,30 +388,19 @@ function runAction(cfg) {
     case 'prevChapter': seek(t - c.start > 3 || c.i === 0 ? c.start : ch[c.i - 1].start); break;
   }
 }
-const SPEEDS = [0.8, 1, 1.1, 1.25, 1.5, 1.75, 2];
+// Playback speed. Choosing one is the phone's speed sheet or the desk's menu (js/phone/menus.js, js/desk/menus.js).
+export const SPEEDS = [0.8, 1, 1.1, 1.25, 1.5, 1.75, 2];
+export function setSpeed(v) {
+  if (!cur) return;
+  cur.book.speed = v; audio.playbackRate = v;
+  save(true); renderSpeed(); renderOverall(bookTime() || cur.book.position || 0);
+}
 function renderSpeed() {
   const v = (cur && cur.book.speed) || 1;
   $('speedLabel').textContent = v + '×';
   $('speedBtn').setAttribute('aria-label', 'Playback speed, ' + v + ' times');
   $('speedBtn').classList.toggle('on', v !== 1);
 }
-$('speedBtn').addEventListener('click', () => {
-  const ol = $('speedList'), now = cur.book.speed || 1;
-  ol.textContent = '';
-  for (const v of SPEEDS) {
-    const btn = el('button');
-    btn.append(el('span', '', v + '×' + (v === 1 ? '  (normal)' : '')));
-    if (v === now) btn.setAttribute('aria-current', 'true');
-    btn.addEventListener('click', () => {
-      cur.book.speed = v; audio.playbackRate = v;
-      save(true); renderSpeed(); renderOverall(bookTime() || cur.book.position || 0);
-      closeSheet($('speedDlg'));
-    });
-    const li = el('li'); li.append(btn); ol.append(li);
-  }
-  $('speedDlg').showModal();
-});
-$('speedClose').addEventListener('click', () => closeSheet($('speedDlg')));
 
 // chapters
 $('chapterBtn').addEventListener('click', () => {

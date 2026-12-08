@@ -11,7 +11,7 @@ import { DEFAULTS, save, settings } from './state.js';
 import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
 import { $, fillRange, fmt, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 
 // Each slider: element id, where its value lives, and how to show it.
 const secs = (v) => v + ' s';
@@ -123,7 +123,7 @@ $('settingsDlg').addEventListener('input', (e) => {
   if (row) $(row[0] + 'Out').textContent = row[3](Number(e.target.value));
   if (e.target.id === 'citeTimeText') renderCitePreview();
 });
-for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', () => { renderSettings(); $('settingsDlg').showModal(); $('settingsDlg').scrollTop = 0; });
+for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', () => { renderSettings(); openSheet($('settingsDlg')); $('settingsDlg').scrollTop = 0; });
 $('settingsClose').addEventListener('click', () => closeSheet($('settingsDlg')));
 // The lines of the last `ms`, or every line. A line carries only its time of day, so its age is
 // counted back from now through midnight; the lines are in order, so the first one too old ends it.
