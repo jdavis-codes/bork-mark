@@ -5,7 +5,7 @@ import { renderMarks } from './marks.js';
 import { chapterAt, cur } from './player.js';
 import { pageOf } from './sources/pdf.js';
 import { save, settings } from './state.js';
-import { entryAt, findInBook, pageNumber } from './text/book.js';
+import { entryAt, findInBook, pageNumber, tokenize } from './text/book.js';
 import { quoteAt } from './text/quote.js';
 import { fmt } from './ui/dom.js';
 
@@ -21,12 +21,28 @@ export function applyPlace(m, loc, text) {
   requote(m, text);
   delete m.words; delete m.split; delete m.transcript;
 }
+// Where the quote's bookmark mark sits, as a word of the text: where the bookmark was heard (loc[1]),
+// unless it was moved by hand while trimming (pin), for a bookmark pressed early or late. The heard
+// place stays as it was, since it also ties the audio to the text (anchorList in figures.js).
+export const keyOf = (m) => (m.pin != null ? m.pin : m.loc[1]);
+// Finds a bookmark's place again from its quote's words, in a text that lost it (replaced, or on
+// another device). The quote splits at its mark; `moved` (from an export, or kept when the text was
+// replaced) says how many words that is from where it was heard.
+export function placeQuote(m, text) {
+  const before = tokenize(m.before || '').words, loc = findInBook(text, before.concat(tokenize(m.after || '').words), before.length);
+  if (!loc) return false;
+  const moved = Number(m.moved) || 0;
+  m.loc = [loc.start, Math.max(0, loc.split - moved), loc.end];
+  if (moved) m.pin = loc.split; else delete m.pin;
+  delete m.moved;
+  return true;
+}
 export function requote(m, text) {
-  const point = text.starts.length ? text.starts[Math.min(m.loc[1], text.starts.length - 1)] : 0;
+  const point = text.starts.length ? text.starts[Math.min(keyOf(m), text.starts.length - 1)] : 0;
   if (m.trim && m.trim[0] <= point && m.trim[1] >= point) {   // trimmed by hand: exactly those characters
     m.before = text.text.slice(m.trim[0], point); m.after = text.text.slice(point, m.trim[1]);
   } else {
-    const q = quoteAt(text, { start: m.loc[0], split: m.loc[1], end: m.loc[2] }, settings.capture);
+    const q = quoteAt(text, { start: m.loc[0], split: keyOf(m), end: m.loc[2] }, settings.capture);
     m.before = q.before; m.after = q.after;
   }
   if (cur && cur.text === text && text.starts.length) {

@@ -702,6 +702,13 @@
   .w.in { color: var(--fg); opacity: 1; background: var(--tint); }
   .sent.anchor { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .passage .pin { opacity: 1; }
+  /* The bookmark's mark can be moved (trim.js): dragged, on a target wider than it looks, or with
+     the arrow keys. While it is dragged it fades, and a copy shows where it would go. */
+  .passage .keypin { position: relative; z-index: 2; cursor: grab; touch-action: none; border-radius: 3px; }   /* above the handles where they meet */
+  .passage .keypin::before { content: ""; position: absolute; inset: -10px -9px; }
+  .passage .keypin:hover { filter: brightness(1.25); }
+  .passage.pinning .keypin { opacity: 0.3; }
+  .passage .pinghost { position: absolute; left: 0; top: 0; z-index: 3; margin-left: -3px; pointer-events: none; opacity: 0.9; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3)); }
   /* drag handles: a bar at each edge of the quote with a knob, on a touch target wider than it looks */
   /* placed with transform (set from script), so following a finger never re-lays-out the text */
   .handle { position: absolute; left: 0; top: 0; width: 36px; margin-left: -18px; touch-action: none; cursor: grab; z-index: 1; }
