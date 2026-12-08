@@ -141,7 +141,7 @@ function markWords(nodes) {
 const quoteLength = (m) => ((m.before || '') + (m.after || '') || m.transcript || '').length;
 const byLength = (dir) => (x, y) => (!quoteLength(x) - !quoteLength(y)) || dir * (quoteLength(x) - quoteLength(y));
 const ATTENTION = { error: 0, nomatch: 1, transcribed: 2, pending: 3, working: 3, done: 4 };
-const ORDERS = {
+export const ORDERS = {
   book: (x, y) => x.t - y.t,
   new: (x, y) => y.created - x.created,
   old: (x, y) => x.created - y.created,
@@ -256,7 +256,7 @@ $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('ma
 // The order button in the heading opens a menu: the orders, the one in use ticked, and in a shared
 // book a row of the readers under them, each a chip to show or hide that reader's bookmarks (one's
 // own among them). The row scrolls sideways when there are many. Who is hidden is kept with the book.
-const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
+export const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
 const readers = () => (cur.shared || []).filter((s) => s.marks.length);
 const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
 // A reader's picture: their Google one when their bookmarks came with it, else their initial in a circle.
