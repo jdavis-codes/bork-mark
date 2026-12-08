@@ -205,31 +205,41 @@ function movePin(w) {
   layoutTrim();
   trim.host.redraw();
 }
-// Dragging it: a copy follows the pointer word by word (the mark itself stays put, so the text
-// doesn't shift under the finger), and on letting go the mark moves there.
+// Dragging it: it lifts (as it does under a mouse, to say it can be moved), and a copy follows the
+// pointer word by word, held at the same height and the same distance before each word as the mark
+// sits before its own, so nothing jumps. The mark itself stays put meanwhile, so the text doesn't
+// shift under the finger; on letting go it moves there.
 function dragPin(e, pin, passage) {
   e.preventDefault(); e.stopPropagation();
   pin.setPointerCapture(e.pointerId);
-  const ghost = pinIcon(), box = () => passage.getBoundingClientRect();
-  ghost.classList.add('pinghost'); passage.append(ghost); passage.classList.add('pinning');
+  const b0 = passage.getBoundingClientRect(), lift = parseFloat((getComputedStyle(pin).translate || '').split(' ')[1]) || 0;
+  const r0 = pin.getBoundingClientRect(), pr = { left: r0.left, top: r0.top - lift };   // where it rests, not where hover lifted it
+  const own = pin.nextElementSibling && pin.nextElementSibling.classList.contains('w') ? pin.nextElementSibling.getBoundingClientRect() : pr;
+  const dx = own.left - pr.left, dy = pr.top - own.top;   // where the mark sits from the word it marks
+  const ghost = pinIcon();
+  ghost.classList.add('pinghost');
+  ghost.style.transform = 'translate(' + (pr.left - b0.left) + 'px, ' + (pr.top - b0.top) + 'px)';
+  passage.append(ghost); passage.classList.add('pinning'); document.documentElement.classList.add('grabbing');
+  requestAnimationFrame(() => ghost.classList.add('up'));
   let target = null;
   const follow = (ev) => {
     // with a finger, the word just above it (the finger hides the one under it)
     const w = passage.nearest && ev.pointerType === 'mouse' ? passage.nearest(ev) : document.elementsFromPoint(ev.clientX, ev.clientY - (ev.pointerType === 'touch' ? 28 : 0)).find((n) => n.classList && n.classList.contains('w') && passage.contains(n));
     if (!w) return;
-    target = passage.words.find((x) => x.node === w);
-    const r = w.getBoundingClientRect(), b = box();
-    ghost.style.transform = 'translate(' + (r.left - b.left) + 'px, ' + (r.top - b.top) + 'px)';
+    const next = passage.words.find((x) => x.node === w);
+    if (next === target) return;
+    target = next;
+    const r = w.getBoundingClientRect(), b = passage.getBoundingClientRect();
+    ghost.style.transform = 'translate(' + (r.left - dx - b.left) + 'px, ' + (r.top + dy - b.top) + 'px)';
   };
   const move = (ev) => follow(ev);
   const stop = () => {
     pin.removeEventListener('pointermove', move); pin.removeEventListener('pointerup', stop); pin.removeEventListener('pointercancel', stop);
-    ghost.remove(); passage.classList.remove('pinning');
+    ghost.remove(); passage.classList.remove('pinning'); document.documentElement.classList.remove('grabbing');
     passage.dataset.justDragged = '1';   // the click that ends the drag is not a tap on a word
     setTimeout(() => { delete passage.dataset.justDragged; }, 400);
     if (target && trim && target.a !== trim.point) movePin(target);
   };
-  follow(e);
   pin.addEventListener('pointermove', move); pin.addEventListener('pointerup', stop); pin.addEventListener('pointercancel', stop);
 }
 
@@ -397,6 +407,7 @@ function beginDrag(edge, passage, x, y, offsetY) {
     raf = requestAnimationFrame(tick);
   };
   passage.querySelector('.handle.' + edge).classList.add('dragging');
+  document.documentElement.classList.add('grabbing');   // the hand stays closed wherever the pointer goes
   follow();
   raf = requestAnimationFrame(tick);
   return {
@@ -406,6 +417,7 @@ function beginDrag(edge, passage, x, y, offsetY) {
       if (moved) follow();
       const handle = passage.querySelector('.handle.' + edge);
       if (handle) handle.classList.remove('dragging');
+      document.documentElement.classList.remove('grabbing');
       if (settings.trimSnap && trim) { passage.classList.add('settling'); snapEdge(edge); paintTrim(); setTimeout(() => passage.classList.remove('settling'), 220); }
     },
   };
