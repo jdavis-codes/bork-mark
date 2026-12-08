@@ -65,6 +65,7 @@ export const DEFAULTS = {
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
+  follow: true,                  // a wide screen's player shows the text being read (follow.js; its book button turns it off)
 };
 export const settings = state.settings = {
   ...DEFAULTS, ...(state.settings || {}),
