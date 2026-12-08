@@ -584,10 +584,10 @@
   /* Opening or closing a quote (flip in wall.js): a view transition moves and sizes every card in
      view to its new place; each card's picture keeps its own size, pinned at its top left and
      cropped by the card, so the text is never stretched, and the old fades into the new. */
-  html.wallflip::view-transition-group(*) { animation-duration: 0.34s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1); }
+  html.wallflip::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }   /* eased in and out, unhurried */
   html.wallflip::view-transition-image-pair(*) { overflow: clip; border-radius: 14px; }
   html.wallflip::view-transition-image-pair(root) { border-radius: 0; }
-  html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.2s; }
+  html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.4s; animation-timing-function: ease-in-out; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
   @media (prefers-reduced-motion: reduce) { #wall.searching #wallSearch { animation: none; } }
   /* Closing (wall.js): a view transition takes the field back into the round button, and slides
