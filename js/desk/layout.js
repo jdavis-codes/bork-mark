@@ -314,6 +314,18 @@ function fill() {
   if ($('deskTicks').style.getPropertyValue('--f') !== f) $('deskTicks').style.setProperty('--f', f);
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'scrub' && atDesk()) fill(); });   // after dom.js has set the slider's own
+// The handle grows under the pointer, and while it is dragged, not whenever the pointer is over the line.
+let dragging = false;
+const onDot = (e) => {
+  const d = $('deskTicks').querySelector('.dot');
+  if (!d) return;
+  const r = d.getBoundingClientRect();
+  $('deskTicks').classList.toggle('ondot', dragging || Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 12);
+};
+$('scrub').addEventListener('pointermove', onDot);
+$('scrub').addEventListener('pointerdown', (e) => { dragging = true; onDot(e); });
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (dragging) { dragging = false; $('deskTicks').classList.remove('ondot'); } });
+$('scrub').addEventListener('pointerleave', () => { if (!dragging) $('deskTicks').classList.remove('ondot'); });
 function tick() {
   const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t);
   fill();
