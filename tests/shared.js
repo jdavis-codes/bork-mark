@@ -3,7 +3,7 @@
 // reader's bookmarks and note show among one's own, a note is written and one's bookmarks are
 // published; then a book is shared from the app and added again from its link by someone else.
 const fs = require('fs');
-const { ENGINE, BASE, FIX, OUT, open, addBook, saved, check, done } = require('./lib');
+const { ENGINE, BASE, FIX, OUT, open, addBook, saved, logLines, check, done } = require('./lib');
 // Playwright's WebKit hands over an uploaded file's size but not its bytes, so there uploads are
 // checked by name and size, and adding a book from a folder the app made is left to Chromium.
 const BYTES = ENGINE !== 'webkit';
@@ -274,6 +274,16 @@ function drive() {
   });
   check('offline, the others’ bookmarks come from the device', kept === 'Ana 1', kept);
   await ctx.setOffline(false);
+  // Drive giving no answer at all (an iPhone once had that for 12 minutes): logged, and asked again shortly.
+  let silent = 1;
+  const quiet = (r) => (silent-- > 0 ? r.abort('failed') : r.fallback());
+  await ctx.route(/googleapis\.com\/drive\/v3\/files/, quiet);
+  await page.evaluate(async () => { const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js'); cur.sharedAt = 0; await refreshShared(cur); });
+  await page.waitForTimeout(6500);
+  await ctx.unroute(/googleapis\.com\/drive\/v3\/files/, quiet);
+  const unanswered = await logLines(page, /Google Drive did not answer|Google Drive answers again|shared bookmarks not refreshed/);
+  check('a request Drive does not answer is logged', unanswered.some((l) => /did not answer \(1 in a row\): GET files\//.test(l)) && unanswered.some((l) => /not refreshed: .*no answer/.test(l)), unanswered.join(' | '));
+  check('…and asked again a few seconds later', unanswered.some((l) => /answers again, after 1 request unanswered/.test(l)), unanswered.join(' | '));
   // Leaving: one's files come out of the folder, the others' bookmarks go from the book, one's own stay.
   await page.click('#shareBtn'); await page.waitForTimeout(400);
   check('a reader is offered to leave', await page.$eval('#shareStop', (n) => !n.hidden && n.textContent) === 'Leave this shared book');
