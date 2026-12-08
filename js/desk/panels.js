@@ -4,6 +4,7 @@
 // they show differs, by way of the presenter in js/ui/sheets.js.
 
 import { atDesk } from './layout.js';
+import { atLibDesk } from './libbar.js';
 import { $, calm, el } from '../ui/dom.js';
 import { setPresenter } from '../ui/sheets.js';
 
@@ -60,7 +61,7 @@ for (const { src } of mirrors) watch.observe(src, { attributes: true, attributeF
 // player can still be used. Escape, its own close button or its strip button closes it.
 setPresenter({
   open(d) {
-    if (!atDesk() || !PANELS.has(d.id)) return false;
+    if (!PANELS.has(d.id) || !(atDesk() || (d.id === 'settingsDlg' && atLibDesk()))) return false;   // the library has Settings too
     for (const id of PANELS) if (id !== d.id && $(id).open) closePanel($(id), true);
     d.classList.remove('closing');
     d.classList.add('panel');
@@ -75,7 +76,7 @@ setPresenter({
     return true;
   },
 });
-function closePanel(d, now) {
+export function closePanel(d, now) {
   if (!d.open || d.classList.contains('closing')) return;
   const finish = () => {
     d.classList.remove('closing', 'panel'); d.close(); mirror();
@@ -90,5 +91,6 @@ document.addEventListener('keydown', (e) => {
   const open = [...PANELS].map((id) => $(id)).find((d) => d.open && d.classList.contains('panel'));
   if (open) { e.preventDefault(); closePanel(open); }
 });
-// Leaving the desk (back to the library, or a narrower window) closes them.
-setInterval(() => { if (!atDesk()) for (const id of PANELS) if ($(id).classList.contains('panel')) closePanel($(id), true); }, 500);
+// Leaving the desk (back to the library, or a narrower window) closes them, but Settings, which the
+// library's strip has too.
+setInterval(() => { for (const id of PANELS) if ($(id).classList.contains('panel') && !atDesk() && !(id === 'settingsDlg' && atLibDesk())) closePanel($(id), true); }, 500);

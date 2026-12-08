@@ -27,8 +27,10 @@ export const afterMotion = (fn) => motion.then(() => setTimeout(fn, 0));
 // player's own cover starts exactly over it and flies into place, so it is the
 // one image, already drawn, all the way. Only transforms move.
 const RISE = 380, RISE_CURVE = 'cubic-bezier(0.2, 0.85, 0.25, 1)';
+// On a wide screen (the desk) the library and the player are one frame, and one simply takes the other's place.
+const desk = window.matchMedia('(min-width: 1000px) and (min-height: 560px)');
 export function openPlayer(show, from) {
-  if (calm.matches) { show(); return; }
+  if (calm.matches || desk.matches) { show(); return; }
   const player = $('player'), cover = $('cover'), under = [$('library'), $('libFoot')];
   const fromMini = from === $('miniCover');
   const start = fromMini ? $('mini').getBoundingClientRect().top : window.innerHeight;
@@ -171,7 +173,7 @@ export function showLibrary() {
   $('backBtn').addEventListener('click', () => {
     if (state !== 'idle') return;
     begin();
-    if (calm.matches) done(true); else glide(1);
+    if (calm.matches || desk.matches) done(true); else glide(1);
   });
   swipeDown(player, {
     slop: 10,

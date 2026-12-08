@@ -6,6 +6,7 @@ import { addMark } from '../marks.js';
 import { chapterAt, cur, pause, play, seek } from '../player.js';
 import { pinIcon } from '../trim.js';
 import { speedMenu, sleepMenu } from './menus.js';
+import { closePanel } from './panels.js';
 import { readerColor } from '../follow.js';
 import { $, bookPaused, bookTime, el, fmt, icon, setAttr, setText } from '../ui/dom.js';
 
@@ -27,7 +28,11 @@ const home = stripButton('Library', 'M5 4h3v16H5zM10 4h3v16h-3zM15.4 4.6l2.9-.8 
 home.setAttribute('aria-pressed', 'true');
 const playing = stripButton('Open the player', 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z', () => $('miniOpen').click());
 strip.append(el('span', 'end'));
-stripButton('Settings', $('settingsBtn').querySelector('svg').cloneNode(true), () => $('settingsBtn').click());
+// Settings opens as a panel beside the strip, as in the player (panels.js); a second click closes it
+const settingsBtn = stripButton('Settings', $('settingsBtn').querySelector('svg').cloneNode(true), () => {
+  const d = $('settingsDlg');
+  if (d.open && d.classList.contains('panel')) closePanel(d); else $('settingsBtn').click();
+});
 document.body.append(strip);
 
 // ---------- the bar ----------
@@ -72,6 +77,7 @@ function render() {
   const on = atLibDesk() && !!cur;
   document.documentElement.classList.toggle('desklib', atLibDesk());
   playing.hidden = !cur;
+  setAttr(settingsBtn, 'aria-pressed', String($('settingsDlg').open && $('settingsDlg').classList.contains('panel')));
   if (!on) return;
   const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t), len = Math.max(1, c.end - c.start);
   $('libPlay').querySelector('path').setAttribute('d', bookPaused() ? PLAY : PAUSE);
@@ -89,3 +95,4 @@ setInterval(render, 500);
 $('audio').addEventListener('timeupdate', render);
 for (const id of ['player', 'library']) new MutationObserver(render).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
 wide.addEventListener('change', render);
+render();
