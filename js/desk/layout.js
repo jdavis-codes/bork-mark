@@ -7,7 +7,6 @@ import { coverUrl, hueOf } from '../library.js';
 import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
 import { quoteRange, shareText } from '../quotes.js';
-import { estimateTime } from '../figures.js';
 import { editInText, editTop, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
 import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
@@ -317,34 +316,14 @@ $('deskBack').addEventListener('click', () => { handAt = 0; nowAt = -1; tick(); 
 
 // ---------- as the reading moves ----------
 let chap = -1, nowAt = -1;   // the chapter lit, and where the now line was put (the index of the card after it)
-// How far along the chapter is, for the timeline's line under the handle (see #deskTicks in index.html).
-function fill() {
-  const f = $('scrub').style.getPropertyValue('--f');
-  if ($('deskTicks').style.getPropertyValue('--f') !== f) $('deskTicks').style.setProperty('--f', f);
-}
-document.addEventListener('input', (e) => { if (e.target.id === 'scrub' && atDesk()) fill(); });   // after dom.js has set the slider's own
-// The handle grows under the pointer, and while it is dragged, not whenever the pointer is over the line.
-let dragging = false;
-const onDot = (e) => {
-  const d = $('deskTicks').querySelector('.dot');
-  if (!d) return;
-  const r = d.getBoundingClientRect();
-  $('deskTicks').classList.toggle('ondot', dragging || Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 12);
-};
-$('scrub').addEventListener('pointermove', onDot);
-$('scrub').addEventListener('pointerdown', (e) => { dragging = true; onDot(e); });
-for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (dragging) { dragging = false; $('deskTicks').classList.remove('ondot'); } });
-$('scrub').addEventListener('pointerleave', () => { if (!dragging) $('deskTicks').classList.remove('ondot'); });
 function tick() {
   const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t);
-  fill();
   // the contents: the chapter being read lit, and kept in view
   if (c.i !== chap) {
     chap = c.i;
     const buttons = $('deskContents').querySelectorAll('button');
     buttons.forEach((x, i) => setAttr(x, 'aria-current', String(i === c.i)));
     if (buttons[c.i]) buttons[c.i].scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
-    drawTicks(c);
   }
   // the quotes (as a list): the now line between those passed and those to come, the nearest of each lit
   if (inMargin()) { $('deskBack').hidden = true; return; }
@@ -363,30 +342,4 @@ function tick() {
   }
   $('deskBack').hidden = !handScrolled() || !cards.length;
   if (!$('deskBack').hidden) $('deskBack').classList.toggle('up', now.offsetTop < $('deskQuotes').scrollTop);
-}
-// What is in the chapter being read, on its timeline: a bookmark for each bookmark (one's own in ink,
-// the others' in theirs) and a picture for each picture or table, at the time it is guessed to be read.
-function drawTicks(c) {
-  const box = $('deskTicks'), len = Math.max(1, c.end - c.start);
-  box.replaceChildren(el('i', 'dot'));   // the handle, drawn (see #deskTicks in index.html)
-  // each a button under the line: a click goes to it
-  const at = (cls, inner, t, label, run) => {
-    const b = el('button', 'tick ' + cls);
-    b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(inner);
-    b.style.setProperty('--x', ((t - c.start) / len).toFixed(4));
-    b.addEventListener('click', run);
-    box.append(b);
-    return b;
-  };
-  if (cur.text && cur.meta && cur.meta.figures) cur.meta.figures.forEach((f) => {
-    const t = estimateTime(f.at);
-    if (t >= c.start && t < c.end) at('fig', icon(GLYPH.picture), t, (f.kind === 'table' ? 'Table' : 'Picture') + ', about ' + fmt(t), () => seek(t));
-  });
-  for (const { m, mine: own, who } of allMarks()) {
-    if (m.t < c.start || m.t >= c.end) continue;
-    const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
-    const s = own ? null : (cur.shared || []).find((x) => (x.marks || []).includes(m));
-    const b = at('bm', p, m.t, (own ? 'Your bookmark' : who + '’s bookmark') + ' at ' + fmt(m.t), () => { seek(m.t - 1); if (inMargin()) selectQuote(m.id, false, true); });
-    b.style.color = readerColor(s);
-  }
 }
