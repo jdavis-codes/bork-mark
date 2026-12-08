@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BorkMark</title>
+<!-- the library on a wide screen is laid out from the first frame (desk/libbar.js keeps it right after) -->
+<script>if (matchMedia('(min-width: 1000px) and (min-height: 560px)').matches) document.documentElement.classList.add('desklib');</script>
 <!-- What Messages, Slack and the like show for a link to the app (the picture is drawn by icons/make-og.js). -->
 <meta name="description" content="An audiobook player that turns bookmarks into quotes.">
 <meta property="og:type" content="website">
@@ -288,22 +290,25 @@
   html.desklib #libFoot { left: 60px; }
   html.desklib .libhead #settingsBtn { display: none; }   /* it is in the strip */
   html.desklib #libFoot::before { display: none; }
-  html.desklib #mini { display: grid; grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w); grid-template-rows: auto auto; padding: 0 0 env(safe-area-inset-bottom); }
+  html.desklib #mini { display: grid; grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w); grid-template-rows: auto auto; padding: 0 0 env(safe-area-inset-bottom); border-top: none; box-shadow: inset 0 1px var(--line); }   /* its line drawn inside, as the player's bar's (#deskBar), so the two are one height */
   html.desklib #mini[hidden] { display: none; }
   html.desklib #mini .bar, html.desklib #miniMark, html.desklib #miniPlay { display: none; }
   html.desklib #mini .minirow, html.desklib #libBar { display: contents; }
-  html.desklib #miniOpen { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 12px 0 16px; }
+  html.desklib #miniOpen { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 12px 0 16px; padding: 6px; }   /* as #deskNow */
   .libtransport { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 18px; padding-top: 10px; }
   .libtransport button { border: none; background: none; padding: 6px; border-radius: 50%; line-height: 0; color: var(--fg); }
   .libtransport svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .libtransport .skiplabel { font: 600 7.5px -apple-system, sans-serif; fill: currentColor; stroke: none; }
   #libPlay { background: var(--fg); color: var(--bg); padding: 10px; }
   #libPlay svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
-  .libline { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 32px 8px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  #libTrack { position: relative; flex: 1; height: 32px; cursor: pointer; touch-action: none; }
+  /* the line and the times where the player's are: the line 84px in from the column's edges, the times 32px */
+  .libline { grid-column: 2; grid-row: 2; position: relative; padding: 0 84px 8px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .libline > span { position: absolute; top: 0; height: 32px; display: flex; align-items: center; }
+  #libElapsed { left: 32px; } #libRemaining { right: 32px; }
+  #libTrack { position: relative; height: 32px; cursor: pointer; touch-action: none; }
   #libTrack .tick { pointer-events: auto; }
   .libtools { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 4px; padding-right: 20px; }
-  .libtools #libSpeed, .libtools #libSleep { display: grid; justify-items: center; gap: 1px; width: 40px; padding: 4px 0; border: none; background: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.15; }
+  .libtools #libSpeed, .libtools #libSleep { display: grid; justify-items: center; align-content: center; gap: 1px; width: 40px; height: 52px; padding: 4px 0; border: none; background: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.15; }
   .libtools #libSpeed span, .libtools #libSleep span { min-height: 1.15em; }
   .libtools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #libMark { margin-left: auto; height: 48px; padding: 0 22px; font-size: 1rem; }
@@ -337,10 +342,10 @@
      always is), so nothing beside it moves; the contents fade and the panel fades in over them, down
      to the bottom bar (html.paneled, panels.js). Not modal: the player stays in use beside it. Both
      side columns grow a little with the window, so a panel has room and the text keeps its share. */
-  html.desk { --panel-w: clamp(280px, 26vw, 360px); --rail-w: clamp(280px, 26vw, 352px); }
+  html.desk, html.desklib { --panel-w: clamp(280px, 26vw, 360px); --rail-w: clamp(280px, 26vw, 352px); }   /* the library's bar has the same columns */
   #deskSide > * { transition: opacity 0.12s; }
   html.desk.paneled #deskSide > * { opacity: 0; pointer-events: none; }
-  html.desk dialog.panel, html.desk #settingsDlg.panel {
+  html.desk dialog.panel, html.desk #settingsDlg.panel, html.desklib #settingsDlg.panel {
     position: fixed; inset: 0 auto var(--deskbar, 84px) 60px; margin: 0; z-index: 7;
     width: var(--panel-w); height: auto; max-height: none;
     border: none; border-right: 1px solid var(--line); border-radius: 0; transform: none; box-shadow: none; background: var(--card);
@@ -348,9 +353,12 @@
     padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
     animation: panel-in 0.22s 0.08s cubic-bezier(0.2, 0.85, 0.25, 1) both;
   }
-  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing { animation: panel-out 0.14s ease-in forwards; }
-  html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before { display: none; }   /* no grab handle */
-  html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead { top: calc(-16px - env(safe-area-inset-top)); }
+  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing, html.desklib #settingsDlg.panel.closing { animation: panel-out 0.14s ease-in forwards; }
+  html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before, html.desklib #settingsDlg.panel::before, html.desklib #settingsDlg.panel .sheethd::before { display: none; }   /* no grab handle */
+  html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead, html.desklib #settingsDlg.panel .sheethd { top: calc(-16px - env(safe-area-inset-top)); }
+  /* in the library it lies over the quotes' left edge, so it casts a shadow on them; down to the bar, or the foot */
+  html.desklib #settingsDlg.panel { bottom: 0; z-index: 7; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.08); }
+  html.desklib body.has-mini #settingsDlg.panel { bottom: var(--deskbar, 84px); }
   @keyframes panel-in { from { opacity: 0; } }
   @keyframes panel-out { to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } html.desk #player { transition: none; } }
