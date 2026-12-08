@@ -34,6 +34,7 @@ const NEAR_START = 1500;  // characters: how close to a contents entry counts as
 const CREDITS = [0, 35, 80];   // seconds further into the first chapter to try, past any opening credits
 const AGAIN = [0, 30];         // …and into the others: a second listen when the first finds nothing
 const PACE = 20;          // characters read aloud per second, at the most
+const MORE = ' (continued)';   // a chapter of the audio that starts partway through a section of the book
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function nameChapters() { return startPass(false); }
@@ -67,7 +68,7 @@ function run(auto) { return busyWhile('Naming chapters', namingPass(auto)); }
 async function namingPass(auto) {
   const mine = cur, b = mine.book;
   const say = (msg) => { if (cur === mine) setChapStatus(msg); };
-  let named = 0, from = auto ? Number(b.autoNaming) || 0 : 0, finished = false;
+  let named = 0, parts = 0, kept = 0, lastAt = -1, from = auto ? Number(b.autoNaming) || 0 : 0, finished = false;   // lastAt: where the chapter before was found in the text
   if (auto) log('naming chapters from the contents' + (from ? ', from chapter ' + (from + 1) : ''));
   try {
     await warmModel();
@@ -84,6 +85,11 @@ async function namingPass(auto) {
         // The first chapter usually opens with the title and credits, which are
         // not in the book's text: listen further in before giving up on it. The
         // others get a second listen too, and each listen is logged.
+        // A chapter heard partway through a section (the publisher's cut of a long one into two
+        // tracks, 2026-12-08) is named after that section, “(continued)”: only after the first,
+        // and only when found further on than the chapter before, so a mishearing that lands
+        // elsewhere in the book names nothing.
+        let title = null, within = null;
         for (const later of i === 0 ? CREDITS : AGAIN) {
           if (later && ch.start + LISTEN + later + LISTEN > (b.chapters[i + 1] ? b.chapters[i + 1].start : b.duration)) break;   // no further than the chapter runs
           let r;
@@ -100,21 +106,27 @@ async function namingPass(auto) {
           log('chapter ' + (i + 1) + ' at ' + fmt(ch.start + later) + ': ' + (r.words.length ? 'heard “' + r.words.slice(0, 6).join(' ') + '…”' : 'heard nothing') + ' → '
             + (!r.words.length ? 'nothing to look for' : at == null ? 'not found in the text' : !entry ? 'found before the contents begin'
               : fits ? entry.label : (at - entry.at) + ' characters into ' + entry.label + ', not its start'));
-          if (fits) {
-            if (entry.label !== ch.title) {
-              keepAudioChapters(b);
-              ch.title = entry.label; ch.src = 'text'; named++;
-              if (cur === mine) chaptersChanged();   // shows the new name straight away
-            }
-            break;
-          }
+          if (fits) { title = entry.label; lastAt = at; break; }
+          if (entry && i > 0 && at > lastAt && !within) within = { label: entry.label + MORE, at };
+        }
+        if (!title && within) { title = within.label; lastAt = within.at; }
+        if (cur !== mine) break;
+        if (title) { if (title.endsWith(MORE)) parts++; else named++; } else kept++;
+        if (title && title !== ch.title) {
+          keepAudioChapters(b);
+          ch.title = title; ch.src = 'text';
+          chaptersChanged();   // shows the new name straight away
         }
       }
       if (auto) { b.autoNaming = i + 1; save(true); }
     }
     if (finished) {
-      if (auto) { b.autoNaming = 'done'; save(true); log('chapters named: ' + named); }
-      say(named ? 'Named ' + named + (named === 1 ? ' chapter' : ' chapters') + ' from the book’s contents. The rest start partway through a section, so they keep their audio names.'
+      if (auto) { b.autoNaming = 'done'; save(true); }
+      log('chapters named: ' + named + (parts ? ', ' + parts + ' continuing a section' : '') + (kept ? ', ' + kept + ' kept their audio names' : ''));
+      const n = (k) => k + (k === 1 ? ' chapter' : ' chapters');
+      say(named || parts ? 'Named ' + n(named) + ' from the book’s contents'
+        + (parts ? (parts === 1 ? '; one starts' : '; ' + parts + ' start') + ' partway through a section and ' + (parts === 1 ? 'is' : 'are') + ' named after it, “continued”' : '')
+        + '.' + (kept ? ' The rest couldn’t be placed in the text, so they keep their audio names.' : '')
         : 'No chapter starts lined up with the book’s contents, so nothing was changed.');
     } else if (auto) say('');
   } catch (err) {
