@@ -164,7 +164,7 @@ export function trimEditor() {
   const bar = el('div', 'trimbar'), count = el('span', 'count'), buttons = el('div', 'row');
   count.id = 'trimCount';
   const cancel = el('button', '', 'Cancel'), keep = el('button', 'primary', 'Save');
-  cancel.addEventListener('click', () => { const { m, host } = trim; host.ease(m.id, () => { trim = null; host.redraw(); }, true); });
+  cancel.addEventListener('click', cancelTrim);
   keep.addEventListener('click', saveTrim);
   buttons.append(cancel, keep); bar.append(count, buttons); box.append(bar);
   return box;
@@ -464,7 +464,10 @@ function holdToDrag(passage) {
   passage.addEventListener('touchend', cancel);
   passage.addEventListener('touchcancel', cancel);
 }
-function saveTrim() {
+// Leaving the editor, as its Cancel and Save buttons do (the desk's card has its own: desk/layout.js).
+export function cancelTrim() { if (!trim) return; const { m, host } = trim; host.ease(m.id, () => { trim = null; host.redraw(); }, true); }
+export function saveTrim() {
+  if (!trim) return;
   const { m, text, host } = trim;
   if (trim.key !== m.loc[1]) m.pin = trim.key; else delete m.pin;   // the mark, moved by hand or not
   // Back at what the capture setting gives: no need to remember a custom trim.

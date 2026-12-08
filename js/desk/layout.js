@@ -8,8 +8,8 @@ import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
 import { quoteRange, shareText } from '../quotes.js';
 import { estimateTime } from '../figures.js';
-import { editInText, passageRange, quoteMarks, quoteSpots, readerColor, scrollText, selectQuote, selectedQuote } from '../follow.js';
-import { pinIcon } from '../trim.js';
+import { editInText, editTop, passageRange, quoteMarks, quoteSpots, readerColor, scrollText, selectQuote, selectedQuote } from '../follow.js';
+import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
 
@@ -121,9 +121,24 @@ function drawMargin() {
   }
   $('deskCount').replaceChildren(outside);
 }
+// While a quote is trimmed in the text (follow.js), its card alone, level with it, with the editor's
+// count and Cancel and Save on its right.
+document.addEventListener('followedit', (e) => {
+  if (!atDesk()) return;
+  const x = quoteMarks().find((y) => y.m.id === e.detail.id);
+  if (!x) return;
+  const box = $('deskQuotes'), text = $('followText'), inner = el('div', 'deskmargin'), card = callout(x, true);
+  box.classList.add('margin');
+  box.replaceChildren(inner);
+  inner.append(card);
+  card.style.top = (editTop() + text.getBoundingClientRect().top - box.getBoundingClientRect().top) + 'px';
+  inner.style.height = Math.max(text.scrollHeight, card.offsetTop + card.offsetHeight) + 'px';
+  box.scrollTop = text.scrollTop;
+  $('deskCount').replaceChildren();
+});
 // A quote's card in the margin: who made it (a Google Drive mark in a shared book), when, their note,
 // and play, edit (one's own, in the text itself) and copy.
-function callout({ m, own, s }) {
+function callout({ m, own, s }, editing) {
   const card = el('article', 'deskcard callout' + (own ? '' : ' theirs')), top = el('div', 'calltop');
   card.dataset.id = m.id;
   const who = own ? 'You' : m.who || (s && s.name) || 'Someone';
@@ -133,6 +148,18 @@ function callout({ m, own, s }) {
   top.append(el('span', 'when', d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
   card.append(top);
   if (m.note) card.append(el('p', 'callnote', m.note));
+  if (editing) {
+    card.classList.add('editing');
+    const bar = el('div', 'calledit'), count = el('span', 'count'), cancel = el('button', 'small', 'Cancel'), keep = el('button', 'small primary', 'Save');
+    cancel.type = keep.type = 'button';
+    const show = () => { const c = $('trimCount'); count.textContent = c ? c.textContent : ''; };
+    show();
+    if ($('trimCount')) new MutationObserver(show).observe($('trimCount'), { childList: true, characterData: true, subtree: true });
+    cancel.addEventListener('click', cancelTrim); keep.addEventListener('click', saveTrim);
+    bar.append(count, el('span', 'grow'), cancel, keep);
+    card.append(bar);
+    return card;
+  }
   const acts = el('div', 'callacts'), go = el('button', 'callplay');
   go.type = 'button'; go.setAttribute('aria-label', 'Play from just before ' + fmt(m.t)); go.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
   go.addEventListener('click', () => { delete m.fresh; seek(m.t - 30); play(); });
