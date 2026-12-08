@@ -6,7 +6,7 @@ import { metaChanged, renderInfo } from './info.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
 import { runQueue } from './queue.js';
-import { findPages, rematch, requote } from './quotes.js';
+import { findPages, placeQuote, rematch, requote } from './quotes.js';
 import { isOrnament } from './sources/epub.js';
 import { readBook } from './sources/index.js';
 import { buildPageIndex, guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
@@ -14,7 +14,7 @@ import { removeExtras } from './extras.js';
 import { clearCover, setCover, TRASH } from './library.js';
 import { fromDoc, resolveMeta, save } from './state.js';
 import { store, stored } from './storage.js';
-import { buildBook, findInBook, pageNumber, tokenize } from './text/book.js';
+import { buildBook, pageNumber, tokenize } from './text/book.js';
 import { findTextTables, unwrapLines } from './text/cleanup.js';
 import { busy } from './ui/busy.js';
 import { $, toast } from './ui/dom.js';
@@ -78,10 +78,7 @@ export async function loadBookText(mine) {
     // Quotes saved from the old text carry its line breaks: cut them again from the joined text.
     for (const m of book.marks) {
       if (m.status !== 'done') continue;
-      if (!m.loc) {
-        const before = tokenize(m.before).words, loc = findInBook(mine.text, before.concat(tokenize(m.after).words), before.length);
-        if (loc) m.loc = [loc.start, loc.split, loc.end];
-      }
+      if (!m.loc) placeQuote(m, mine.text);
       if (m.loc) requote(m, mine.text);
     }
     save(true); renderMarks();
@@ -170,7 +167,10 @@ $('textFile').addEventListener('change', async (e) => {
     b.hasText = true; b.textName = f.name; b.pageCount = doc.pages.length;
     b.fromText = fromDoc(doc);
     // Saved positions pointed into the old text, so they can't be re-cut against the new one.
-    for (const m of b.marks) { delete m.loc; delete m.figs; delete m.trim; }
+    for (const m of b.marks) {
+      if (m.pin != null && m.loc) m.moved = m.pin - m.loc[1];   // a mark moved by hand: found again from the quote's words, with this
+      delete m.loc; delete m.figs; delete m.trim; delete m.pin;
+    }
     delete b.anchors; delete b.autoNaming;
     resolveMeta(b); save(true);
     await coverIfNone(mine, () => doc.cover);

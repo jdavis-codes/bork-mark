@@ -266,8 +266,9 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('#menu button.danger'); await page.waitForTimeout(800);
   const gone = await page.evaluate(() => ({ tile: document.getElementById('coverAct').classList.contains('has'), player: document.getElementById('cover').hasAttribute('src') }));
   await page.click('#infoClose'); await page.waitForTimeout(400); await page.click('#backBtn'); await page.waitForTimeout(900);
-  const rowGone = await page.evaluate(() => document.querySelector('#books .thumb').hasAttribute('src'));
-  check('a piece’s menu removes it (the cover, from player and library)', !gone.tile && !gone.player && !rowGone, JSON.stringify(gone) + ' library ' + rowGone);
+  // With no cover, the player and the library show a card drawn from the title and author instead (library.js).
+  const noCover = await page.evaluate(async () => { const { cur } = await import('./js/player.js'); return !cur.book.hasCover; });
+  check('a piece’s menu removes it (the cover, from player and library)', !gone.tile && noCover && gone.player, JSON.stringify(gone) + ' covers kept: ' + !noCover);
   // Holding a book in the library: it can be dragged to a new place, and its menu takes it off the device.
   const hues = () => page.evaluate(() => [...document.querySelectorAll('#books .thumb')].map((i) => i.style.getPropertyValue('--hue')).join(' '));
   const rowBox = async (i) => (await page.$$('#books .book'))[i].boundingBox();

@@ -3,9 +3,8 @@
 
 import { easeCard, expanded, renderMarks } from './marks.js';
 import { cur } from './player.js';
-import { requote } from './quotes.js';
+import { keyOf, placeQuote, requote } from './quotes.js';
 import { save, settings } from './state.js';
-import { findInBook, tokenize } from './text/book.js';
 import { quoteAt, sentencesIn } from './text/quote.js';
 import { $, calm, el, icon, toast } from './ui/dom.js';
 
@@ -17,7 +16,7 @@ import { $, calm, el, icon, toast } from './ui/dom.js';
 export let trim = null;   // { m, text, host, from, to, sents, anchor, point, pointEnd, a, b, base: [a, b] }
 // Stops trimming: any quote, or only bookmark m (when it is being deleted).
 export function endTrim(m) { if (trim && (!m || trim.m === m)) trim = null; }
-const pointOf = (m, text) => text.starts[Math.min(m.loc[1], text.starts.length - 1)];
+const wordStart = (text, i) => text.starts[Math.min(i, text.starts.length - 1)];
 // Where the editor is: how to redraw its card (easing it to its new height), the area it scrolls
 // in while an edge is dragged near the top or bottom, and how to scroll that. The Bookmarks sheet
 // is the usual one.
@@ -39,14 +38,10 @@ export function pinIcon() {
   return pin;
 }
 export function startTrim(m, text = cur.text, host = sheetHost) {
-  if (!m.loc) {   // an older bookmark: find its quote in the book text first
-    const before = tokenize(m.before).words, loc = findInBook(text, before.concat(tokenize(m.after).words), before.length);
-    if (!loc) { toast('Quote not found in the text', 'warn'); return; }
-    m.loc = [loc.start, loc.split, loc.end];
-  }
-  const at = pointOf(m, text);
+  if (!m.loc && !placeQuote(m, text)) { toast('Quote not found in the text', 'warn'); return; }   // an older bookmark: find its quote first
+  const at = wordStart(text, keyOf(m));
   const a = m.trim ? m.trim[0] : at - bare(m.before).length, b = m.trim ? m.trim[1] : at + bare(m.after).length;
-  trim = { m, text, host, more: [1, 1], a, b };
+  trim = { m, text, host, key: keyOf(m), more: [1, 1], a, b };   // key: the word the mark is on, as it is being moved
   layoutTrim();
   host.ease(m.id, host.redraw);
   const card = document.querySelector('.trimming');
@@ -55,13 +50,13 @@ export function startTrim(m, text = cur.text, host = sheetHost) {
 // Works out the sentences in view, and the limits the two edges must respect. In view: the quote,
 // and trim.more sentences of the book before and after it (one each to begin with; each + brings
 // in MORE).
-const MORE = 3;
+const MORE = 3, PARA_CAP = 20;
 function layoutTrim() {
-  const text = trim.text, t = text.text, at = pointOf(trim.m, text);
+  const text = trim.text, t = text.text, at = wordStart(text, trim.key);
   trim.point = at;
   trim.pointEnd = at + ((/^\S+/.exec(t.slice(at, at + 80)) || [' '])[0].length);   // end of the word at the point
   // What the capture setting alone would give, for the "As captured" shortcut.
-  const q = quoteAt(text, { start: trim.m.loc[0], split: trim.m.loc[1], end: trim.m.loc[2] }, settings.capture);
+  const q = quoteAt(text, { start: trim.m.loc[0], split: trim.key, end: trim.m.loc[2] }, settings.capture);
   trim.base = [at - bare(q.before).length, at + bare(q.after).length];
   // The whole paragraphs around the quote, reaching further until they hold enough sentences either side.
   const lo = Math.min(trim.a, at), hi = Math.max(trim.b, trim.pointEnd);
@@ -78,8 +73,12 @@ function layoutTrim() {
   const rest = /\S/g; rest.lastIndex = S[S.length - 1].b; trim.later = rest.test(t);
   trim.anchor = S.findIndex((x) => at < x.b);
   if (trim.anchor < 0) trim.anchor = S.length - 1;
-  // The bookmarked sentence's whole paragraph, for the Paragraph shortcut, though only part of it may be in view.
-  const para = all.filter((x) => x.p === S[trim.anchor].p);
+  // The bookmarked sentence's whole paragraph, for the Paragraph shortcut, though only part of it may be in
+  // view: at most PARA_CAP sentences either side of the bookmarked one. A real paragraph is far shorter (one
+  // book's: 7 sentences in the middle, 19 at the 99th percentile, 26 at most); a text that lost its paragraph
+  // breaks has whole chapters as one.
+  const mine = all.filter((x) => x.p === S[trim.anchor].p), k = mine.findIndex((x) => x.a === S[trim.anchor].a);
+  const para = mine.slice(Math.max(0, k - PARA_CAP), k + PARA_CAP + 1);
   trim.sentence = [S[trim.anchor].a, S[trim.anchor].b];
   trim.para = [para[0].a, para[para.length - 1].b];
   setTrim(trim.a, trim.b);
@@ -107,7 +106,7 @@ export function trimEditor() {
   preset('Sentence', 'trimSentence', () => trim.sentence);
   preset('Paragraph', 'trimPara', () => trim.para);
   preset('As captured', 'trimBase', () => trim.base);
-  box.append(el('p', 'muted small', settings.trimSnap ? 'Tap a sentence, drag a handle, or press and hold anywhere to drag from there. The ends settle on whole sentences.' : 'Tap a word, drag a handle, or press and hold anywhere to drag from there.'), presets);
+  box.append(el('p', 'muted small', settings.trimSnap ? 'Tap a sentence, drag a handle, or press and hold anywhere to drag from there. The ends settle on whole sentences. Drag the bookmark to move it.' : 'Tap a word, drag a handle, or press and hold anywhere to drag from there. Drag the bookmark to move it.'), presets);
 
   const widen = (label, grow) => {
     const btn = el('button', 'more');
@@ -131,15 +130,16 @@ export function trimEditor() {
       const a = x.a + m.index, b = a + m[0].trimEnd().length, w = el('span', 'w', m[0]);
       w.dataset.a = a; w.dataset.b = b;
       words.push({ node: w, a, b });
-      if (!pinned && a >= trim.point) { sent.append(pinIcon()); pinned = true; }
+      if (!pinned && a >= trim.point) { sent.append(keyPin(passage)); pinned = true; }
       sent.append(w);
     }
     p.append(sent, document.createTextNode(' '));
   });
   holdToDrag(passage);
   passage.addEventListener('click', (e) => {
-    const w = e.target.closest('.w') || (passage.nearest && !e.target.closest('.handle') && passage.nearest(e));
     if (passage.dataset.justDragged) { delete passage.dataset.justDragged; return; }
+    if (e.target.closest('.keypin')) return;
+    const w = e.target.closest('.w') || (passage.nearest && !e.target.closest('.handle') && passage.nearest(e));
     if (!w) return;
     tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
     paintTrim();
@@ -169,6 +169,70 @@ export function trimEditor() {
   buttons.append(cancel, keep); bar.append(count, buttons); box.append(bar);
   return box;
 }
+// ---------- moving the mark ----------
+// A bookmark pressed early or late marks the wrong sentence. Its mark (the bookmark shape in the
+// text) can be dragged to another word, or moved word by word with the arrow keys; the quote then
+// takes in that word if it was outside it. Where the bookmark was heard is kept as it was.
+function keyPin(passage) {
+  const pin = pinIcon();
+  pin.classList.add('keypin');
+  pin.setAttribute('role', 'slider'); pin.tabIndex = 0;
+  pin.setAttribute('aria-label', 'Bookmark mark. Drag, or use the arrow keys, to move it to another word');
+  pin.addEventListener('pointerdown', (e) => dragPin(e, pin, passage));
+  pin.addEventListener('keydown', (e) => {
+    const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = passage.words.findIndex((w) => w.a >= trim.point), next = passage.words[Math.max(0, Math.min(passage.words.length - 1, i + step))];
+    if (next) { movePin(next); const again = document.querySelector('.trimmer .keypin'); if (again) again.focus(); }
+  });
+  return pin;
+}
+// The word whose index in the book text starts at character `a`.
+function wordIndex(a) {
+  const starts = trim.text.starts;
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (starts[mid] < a) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+// Puts the mark on word w ({ a, b, node }), widening the quote to take it in: to its whole sentence
+// when the ends settle on sentences, or to the word itself.
+function movePin(w) {
+  const s = trim.sents.find((x) => w.a >= x.a && w.a < x.b);
+  trim.key = wordIndex(w.a);
+  if (w.a < trim.a) trim.a = settings.trimSnap && s ? s.a : w.a;
+  if (w.b > trim.b) trim.b = settings.trimSnap && s ? s.b : w.b;
+  layoutTrim();
+  trim.host.redraw();
+}
+// Dragging it: a copy follows the pointer word by word (the mark itself stays put, so the text
+// doesn't shift under the finger), and on letting go the mark moves there.
+function dragPin(e, pin, passage) {
+  e.preventDefault(); e.stopPropagation();
+  pin.setPointerCapture(e.pointerId);
+  const ghost = pinIcon(), box = () => passage.getBoundingClientRect();
+  ghost.classList.add('pinghost'); passage.append(ghost); passage.classList.add('pinning');
+  let target = null;
+  const follow = (ev) => {
+    // with a finger, the word just above it (the finger hides the one under it)
+    const w = passage.nearest && ev.pointerType === 'mouse' ? passage.nearest(ev) : document.elementsFromPoint(ev.clientX, ev.clientY - (ev.pointerType === 'touch' ? 28 : 0)).find((n) => n.classList && n.classList.contains('w') && passage.contains(n));
+    if (!w) return;
+    target = passage.words.find((x) => x.node === w);
+    const r = w.getBoundingClientRect(), b = box();
+    ghost.style.transform = 'translate(' + (r.left - b.left) + 'px, ' + (r.top - b.top) + 'px)';
+  };
+  const move = (ev) => follow(ev);
+  const stop = () => {
+    pin.removeEventListener('pointermove', move); pin.removeEventListener('pointerup', stop); pin.removeEventListener('pointercancel', stop);
+    ghost.remove(); passage.classList.remove('pinning');
+    passage.dataset.justDragged = '1';   // the click that ends the drag is not a tap on a word
+    setTimeout(() => { delete passage.dataset.justDragged; }, 400);
+    if (target && trim && target.a !== trim.point) movePin(target);
+  };
+  follow(e);
+  pin.addEventListener('pointermove', move); pin.addEventListener('pointerup', stop); pin.addEventListener('pointercancel', stop);
+}
+
 // ---------- with a mouse ----------
 // No hover on a phone, so this is for a mouse or trackpad only. The handles show as scissors
 // when the pointer comes near an edge, and pointing at the text shows what a click there would
@@ -215,7 +279,7 @@ function withMouse(passage) {
   passage.preview = (e) => {
     if (!trim || passage.querySelector('.handle.dragging')) { clear(); return; }
     near(e);
-    if (e.target.closest && e.target.closest('.handle')) { clear(); return; }
+    if (e.target.closest && e.target.closest('.handle, .keypin')) { clear(); return; }
     const w = passage.nearest(e);
     if (!w) { clear(); return; }
     const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
@@ -368,7 +432,7 @@ function holdToDrag(passage) {
   passage.addEventListener('touchstart', (e) => {
     cancel();
     const w = e.target.closest && e.target.closest('.w');
-    if (!w || e.touches.length !== 1) return;
+    if (!w || e.touches.length !== 1 || e.target.closest('.keypin')) return;
     const t = e.touches[0];
     hold = { x: t.clientX, y: t.clientY, drag: null };
     hold.timer = setTimeout(() => {
@@ -390,6 +454,7 @@ function holdToDrag(passage) {
 }
 function saveTrim() {
   const { m, text, host } = trim;
+  if (trim.key !== m.loc[1]) m.pin = trim.key; else delete m.pin;   // the mark, moved by hand or not
   // Back at what the capture setting gives: no need to remember a custom trim.
   if (trim.a === trim.base[0] && trim.b === trim.base[1]) delete m.trim; else m.trim = [trim.a, trim.b];
   host.ease(m.id, () => {

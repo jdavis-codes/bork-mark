@@ -64,7 +64,9 @@ async function displayCover(b) {
 function forgetCover(id) {
   const c = covers.get(id);
   covers.delete(id);
-  if (c) c.url.then((u) => { if (u) URL.revokeObjectURL(u); });
+  // Let go of the picture once whatever shows it (the shelf, the Quotes cards, the player) has been
+  // redrawn with the new one: let go at once, WebKit complains when an image still showing it reloads.
+  if (c) c.url.then((u) => { if (u) setTimeout(() => URL.revokeObjectURL(u), 10000); });
 }
 
 // The card for a book with no cover, as Kindle does for a document: the book's own colour (see

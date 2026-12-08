@@ -6,6 +6,7 @@ import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
 import { save, settings } from './state.js';
 import { pinIcon } from './trim.js';
+import { keyOf } from './quotes.js';
 import { $, audio, bookPaused, bookTime, el, fmt, setText } from './ui/dom.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
@@ -58,7 +59,7 @@ function build(at) {
   let z = text.indexOf('\n', Math.min(text.length, at + WINDOW_ON));
   if (z < 0) z = text.length;
   const starts = cur.text.starts, pins = new Set();
-  for (const m of cur.book.marks) if (m.loc && starts.length) pins.add(starts[Math.min(m.loc[1], starts.length - 1)]);
+  for (const m of cur.book.marks) if (m.loc && starts.length) pins.add(starts[Math.min(keyOf(m), starts.length - 1)]);
   const sents = [], frag = document.createDocumentFragment();
   let p = a;
   while (p < z) {
