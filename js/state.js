@@ -58,6 +58,7 @@ export const DEFAULTS = {
   citeStyle: 'simple',           // simple | mla | apa | chicago
   citeTime: true,                // citations end with the place in the audio
   citeTimeText: 'audiobook, {time}',
+  wallOrder: 'new',              // the library's quotes: the same orders, newest first unless chosen
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
   iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue

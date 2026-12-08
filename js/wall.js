@@ -3,7 +3,7 @@
 
 import { coverUrl, hueOf } from './library.js';
 import { chapterAt, cur, play, prepareBook, seek } from './player.js';
-import { splitAfter, splitBefore } from './marks.js';
+import { ORDERS, ORDER_NAMES, splitAfter, splitBefore } from './marks.js';
 import { shareText } from './quotes.js';
 import { openPlayer } from './screens.js';
 import { save, settings, state } from './state.js';
@@ -11,6 +11,7 @@ import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
 import { bookTextFor, letTextGo } from './book-files.js';
 import { $, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { showMenu } from './ui/menu.js';
 
 // A bookmark is new from the moment it is made with the Bookmark button or the headphones
 // (`fresh`, set in marks.js) until it is looked over here: played, copied, or ticked. Bookmarks
@@ -58,8 +59,17 @@ function entries() {
       out.push({ b, m });
     }
   }
-  return out.sort((x, y) => y.m.created - x.m.created);
+  // the order chosen with #wallSort, as the Bookmarks sheet's (ORDERS in marks.js); the book's order
+  // is the library's order of books, then each book's own
+  const order = wallOrder(), at = new Map(state.books.map((b, i) => [b.id, i]));
+  const by = order === 'book' ? (x, y) => at.get(x.b.id) - at.get(y.b.id) || x.m.t - y.m.t : (x, y) => ORDERS[order](x.m, y.m);
+  return out.sort(by);
 }
+const wallOrder = () => (ORDERS[settings.wallOrder] ? settings.wallOrder : 'new');
+$('wallSort').addEventListener('click', () => {
+  const order = wallOrder();
+  showMenu($('wallSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.wallOrder = key; save(true); renderWall(); } })));
+});
 
 // ---------- the switch between Books and Quotes ----------
 // On a wide screen there is no switch: the books are a shelf along the top and the quotes fill
@@ -110,6 +120,7 @@ export function renderWall() {
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);
+  $('wallSort').classList.toggle('on', wallOrder() !== 'new');
   const list = $('wallList'), shown = entries();
   list.textContent = '';
   $('wallAllSeen').hidden = !(view.show === 'new' && shown.length > 1);
@@ -170,28 +181,90 @@ function quoteOf(m) {
   return el('p', 'muted wallwait', WAITING[m.status] || 'Not in the book text.');
 }
 
-// The wall's tiling (#wallList in index.html): each card spans as many of the grid's 2px rows as it
-// is tall, kept so by a ResizeObserver as it changes (opened, trimmed, a note added), and an opened
-// quote spans two columns when the list has two. CSS-Tricks' "masonry with grid rows": columns
-// would rebalance on every change and cannot span two; grid's own masonry is not in iOS yet.
+// The wall's tiling (#wallList in index.html), a masonry placed here: the grid gives the columns and
+// rows 2px tall; each card, in the wall's order, goes in the column with the most room at the top
+// and spans as many rows as it is tall (and the gap under it). An opened quote spans two columns
+// when there are two, and stays where it was: it widens into the column on its right, or on its
+// left from the last column, and the cards there move round it. A ResizeObserver lays them out
+// again whenever a card's height changes (opened, trimmed, a note added) or the window's width.
+// (CSS columns rebalance on every change and cannot span two; grid's own masonry is not in iOS yet.)
 const ROW = 2, GAP = 12;
-// (each answered at the next frame: a change made in the observer's own turn, which may resize
-// another card, is what WebKit reports as a ResizeObserver loop)
-const sizer = new ResizeObserver((seen) => requestAnimationFrame(() => { for (const e of seen) if (e.target.isConnected) span(e.target); }));
-function span(c) {
-  const n = 'span ' + Math.ceil((c.getBoundingClientRect().height + GAP) / ROW);
-  if (c.style.gridRowEnd !== n) c.style.gridRowEnd = n;
+const held = new Map();   // an opened quote's place: id → { col, row }, its first column and row
+let placing = false;
+function layout() {
+  const list = $('wallList'), cards = [...list.querySelectorAll('.wallcard')];
+  if (!cards.length || placing) return;
+  placing = true;
+  const cols = Math.max(1, getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);
+  // the opened ones first, at two columns wide, so that each is measured at the width it will have
+  for (const c of cards) {
+    const was = { col: +c.dataset.col || 0, row: +c.dataset.row || 0 };
+    const wide = cols > 1 && opened.has(c.dataset.id) && !c.classList.contains('trimming');
+    c.classList.toggle('wide', wide);
+    if (!wide) {   // one column wide, before it is measured (it may have been two)
+      held.delete(c.dataset.id);
+      if (/span 2/.test(c.style.gridColumn)) c.style.gridColumn = (Math.min(was.col, cols - 1) + 1) + ' / span 1';
+      continue;
+    }
+    if (!held.has(c.dataset.id)) held.set(c.dataset.id, { col: Math.min(was.col, cols - 2), row: was.row });
+    const h = held.get(c.dataset.id);
+    h.col = Math.min(h.col, cols - 2);
+    c.style.gridColumn = (h.col + 1) + ' / span 2';
+  }
+  const rows = (c) => Math.ceil((c.getBoundingClientRect().height + GAP) / ROW);
+  // the opened ones keep their places; the others fill in round them, in order
+  const taken = [], tops = new Array(cols).fill(0);
+  for (const c of cards) {
+    const h = held.get(c.dataset.id);
+    if (h && c.classList.contains('wide')) taken.push({ c, col: h.col, w: 2, row: h.row, n: rows(c) });
+  }
+  const clash = (col, row, n) => taken.find((t) => col >= t.col && col < t.col + t.w && row < t.row + t.n && t.row < row + n);
+  const put = (c, col, w, row, n) => {
+    c.dataset.col = col; c.dataset.row = row;
+    const gc = (col + 1) + ' / span ' + w, gr = (row + 1) + ' / span ' + n;
+    if (c.style.gridColumn !== gc) c.style.gridColumn = gc;
+    if (c.style.gridRow !== gr) c.style.gridRow = gr;
+  };
+  for (const c of cards) {
+    const t = taken.find((x) => x.c === c);
+    if (t) { put(c, t.col, 2, t.row, t.n); continue; }
+    const n = rows(c);
+    let best = null;
+    for (let col = 0; col < cols; col++) {
+      let row = tops[col], hit;
+      while ((hit = clash(col, row, n))) row = hit.row + hit.n;
+      if (!best || row < best.row) best = { col, row };
+    }
+    put(c, best.col, 1, best.row, n);
+    tops[best.col] = best.row + n;
+  }
+  placing = false;
 }
-function widen() {
-  const list = $('wallList'), two = getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length > 1;
-  for (const c of list.querySelectorAll('.wallcard')) c.classList.toggle('wide', two && opened.has(c.dataset.id) && !c.classList.contains('trimming'));
-}
+// (answered at the next frame: a change made in the observer's own turn, which resizes a card, is
+// what WebKit reports as a ResizeObserver loop)
+let queued = 0;
+const relayout = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; layout(); }); };
+const sizer = new ResizeObserver(relayout);
 function tile() {
   sizer.disconnect();
-  widen();
-  for (const c of $('wallList').querySelectorAll('.wallcard')) { span(c); sizer.observe(c); }
+  sizer.observe($('wallList'));
+  for (const c of $('wallList').querySelectorAll('.wallcard')) sizer.observe(c);
+  layout();
 }
-new ResizeObserver(() => requestAnimationFrame(widen)).observe($('wallList'));   // the window narrowed to one column, or widened
+
+// A change to the wall's layout (a quote opened or closed) as a view transition: the cards in view
+// are named for it, and laid out at once inside it, so it is the new layout that is captured.
+function flip(change) {
+  const list = $('wallList');
+  if (!document.startViewTransition || calm.matches) { change(); return; }
+  const cards = [...list.querySelectorAll('.wallcard')].filter((c) => { const r = c.getBoundingClientRect(); return r.bottom > -200 && r.top < innerHeight + 200; });
+  cards.forEach((c, i) => { c.style.viewTransitionName = 'wallcard-' + i; });
+  document.documentElement.classList.add('wallflip');
+  document.startViewTransition(() => { change(); layout(); }).finished.finally(() => {
+    for (const c of cards) c.style.viewTransitionName = '';
+    document.documentElement.classList.remove('wallflip');
+  });
+}
 
 function card(b, m) {
   const c = chapterAt(b, m.t), box = el('article', 'wallcard' + (isNew(m) ? ' new' : ''));
@@ -214,7 +287,7 @@ function card(b, m) {
     if (opened.has(m.id)) quote.classList.remove('clamped');
     quote.setAttribute('role', 'button'); quote.tabIndex = 0;
     const label = () => quote.setAttribute('aria-label', (quote.classList.contains('clamped') ? 'Show all of' : 'Collapse') + ' this quote');
-    const open = () => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); widen(); };
+    const open = () => flip(() => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); });
     label();
     quote.addEventListener('click', open);
     quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
