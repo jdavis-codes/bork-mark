@@ -67,6 +67,12 @@ function build(at) {
   let z = text.indexOf('\n', Math.min(text.length, at + WINDOW_ON));
   if (z < 0) z = text.length;
   const sents = [], frag = document.createDocumentFragment();
+  // the bookmarks in it, as part of the text: one before the word each was made at (or moved to), in its reader's colour
+  const keys = new Map();
+  for (const x of quoteMarks()) {
+    const k = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
+    if (k >= a && k < z && !keys.has(k)) keys.set(k, readerColor(x.s));
+  }
   let p = a;
   while (p < z) {
     let e = text.indexOf('\n', p);
@@ -75,7 +81,16 @@ function build(at) {
     SENTENCE.lastIndex = 0;
     const chunk = text.slice(p, e);
     for (let m; (m = SENTENCE.exec(chunk)) && m[0];) {
-      const s = { a: p + m.index, b: p + m.index + m[0].length, node: el('span', 'sent', m[0]) };
+      const s = { a: p + m.index, b: p + m.index + m[0].length, node: el('span', 'sent') };
+      let from = 0;
+      for (const [k, colour] of [...keys].filter(([k]) => k >= s.a && k < s.b).sort((x, y) => x[0] - y[0])) {
+        // spaces (text, so a quote's highlight covers it as it does the words) with the bookmark drawn on them
+        const pin = el('span', 'textpin', '\u2002\u2009');
+        pin.style.color = colour; pin.setAttribute('role', 'img'); pin.setAttribute('aria-label', 'bookmarked here');
+        s.node.append(document.createTextNode(m[0].slice(from, k - s.a)), pin);
+        from = k - s.a;
+      }
+      s.node.append(document.createTextNode(m[0].slice(from)));
       s.node.addEventListener('click', () => playFrom(s.a));
       sents.push(s); para.append(s.node);
     }
@@ -134,12 +149,19 @@ export function quoteMarks() {
 }
 const marksSig = () => quoteMarks().map(({ m }) => m.id + ':' + (m.trim || '') + ':' + (m.pin || '') + ':' + (m.edited || '') + ':' + (m.before || '').length + ':' + (m.after || '').length).join('|');
 // The text node and offset for character p of the book, in the passage.
+// (a sentence's text can be in several pieces, around the bookmarks in it)
 function charAt(p) {
   const S = shown.sents;
   let lo = 0, hi = S.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (S[mid].a <= p) lo = mid; else hi = mid - 1; }
-  const node = S[lo].node.lastChild;
-  return { node, offset: Math.max(0, Math.min(node.length, p - S[lo].a)) };
+  let left = Math.max(0, p - S[lo].a), node = null;
+  for (const n of S[lo].node.childNodes) {
+    if (n.nodeType !== 3) continue;
+    node = n;
+    if (left <= n.length) return { node, offset: left };
+    left -= n.length;
+  }
+  return { node, offset: node ? node.length : 0 };
 }
 // Each reader has a colour: one's own is the accent; the others' come from READERS, in the order
 // their files arrived (desk/layout.js uses the same for their cards and their marks on the timeline).
@@ -161,8 +183,8 @@ function rgba(colour, alpha) {
   probe.remove();
   return 'rgba(' + m[0] + ', ' + m[1] + ', ' + m[2] + ', ' + alpha + ')';
 }
-function paintName(colour, layer) {
-  const fill = rgba(colour, 0.16), name = 'q' + fill.replace(/\D+/g, '-') + 'l' + layer;
+function paintName(colour, layer, tone) {
+  const fill = rgba(colour, tone ? 0.26 : 0.14), name = 'q' + fill.replace(/\D+/g, '-') + 'l' + layer;
   if (!painted.has(name)) { painted.add(name); paint.sheet.insertRule('::highlight(' + name + ') { background-color: ' + fill + '; }'); }
   return name;
 }
@@ -182,11 +204,10 @@ function markQuotes() {
   if (!shown || !shown.sents.length) return;
   const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b;
   const at = (rect) => ({ x: rect.left - base.left, right: rect.right - base.left, y: rect.top - base.top + st, h: rect.height });
-  const layers = new Map();   // colour -> [ends of the quotes on each layer]
+  const layers = new Map(), toned = new Map();   // colour -> [ends of the quotes on each layer]; colour -> quotes so far
   const groups = new Map();   // highlight name -> ranges
-  for (const x of quoteMarks()) {
-    const r = quoteRange(x.m, cur.text);
-    if (!r || r[1] <= first || r[0] >= last) continue;
+  const inView = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter(({ r }) => r && r[1] > first && r[0] < last).sort((p, q) => p.r[0] - q.r[0]);
+  for (const { x, r } of inView) {
     const a = charAt(Math.max(r[0], first)), b = charAt(Math.min(r[1], last)), range = document.createRange();
     try { range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset); } catch (e) { continue; }
     const rects = [...range.getClientRects()].filter((q) => q.width > 0);
@@ -195,16 +216,11 @@ function markQuotes() {
     let layer = ends.findIndex((e) => e <= r[0]);
     if (layer < 0) { layer = ends.length; ends.push(0); }
     ends[layer] = r[1]; layers.set(colour, ends);
-    const name = paintName(colour, layer);
+    // one reader's quotes alternate between two shades, in the order they come, so where one ends and
+    // the next begins (quotes side by side) shows
+    const tone = toned.get(colour) || 0; toned.set(colour, tone + 1);
+    const name = paintName(colour, layer, tone % 2);
     groups.set(name, (groups.get(name) || []).concat(range));
-    // the bookmark at the word it was made at (or moved to)
-    const key = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
-    if (key >= first && key < last) {
-      const k = charAt(key), kr = document.createRange();
-      kr.setStart(k.node, k.offset); kr.setEnd(k.node, Math.min(k.node.length, k.offset + 1));
-      const kq = kr.getClientRects()[0];
-      if (kq) { const pin = el('span', 'qmark key'); pin.append(pinIcon()); pin.style.color = colour; pin.style.transform = 'translate(' + (kq.left - base.left) + 'px, ' + (kq.top - base.top + st) + 'px)'; pin.style.height = kq.height + 'px'; box.append(pin); }
-    }
     spots.push({ ...x, colour, top: rects[0].top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
   if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
