@@ -3,8 +3,7 @@
 import { log } from './log.js';
 import { borkyAsleep } from './logo.js';
 import { chapterAt, cur, pause } from './player.js';
-import { $, bookPaused, bookTime, el, fmt, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { $, bookPaused, bookTime, fmt, toast } from './ui/dom.js';
 
 // Either a clock time to stop at, or a position in the book (end of chapter).
 export let sleep = null, sleepTick = null;
@@ -28,24 +27,16 @@ function renderSleep() {
   $('sleepBtn').classList.toggle('on', !!sleep);
   $('sleepBtn').setAttribute('aria-label', sleep ? 'Sleep timer, ' + (sleep.at ? label + ' left' : 'end of chapter') : 'Sleep timer');
 }
-$('sleepBtn').addEventListener('click', () => {
-  const ol = $('sleepList');
-  ol.textContent = '';
-  const add = (text, value, current) => {
-    const btn = el('button');
-    btn.append(el('span', '', text));
-    if (current) btn.setAttribute('aria-current', 'true');
-    btn.addEventListener('click', () => {
-      setSleep(value);
-      if (value) log('sleep timer: ' + text);
-      closeSheet($('sleepDlg'));
-    });
-    const li = el('li'); li.append(btn); ol.append(li);
-  };
-  add('Off', null, !sleep);
-  for (const m of [5, 10, 15, 30, 45, 60]) add(m + ' minutes', { at: Date.now() + m * 60000, mins: m }, !!sleep && sleep.mins === m);
+// What the timer can be set to, as { text, value, current }: choosing one is the phone's sleep sheet or the
+// desk's menu (js/phone/menus.js, js/desk/menus.js), which call chooseSleep.
+export function sleepOptions() {
+  const out = [{ text: 'Off', value: null, current: !sleep }];
+  for (const m of [5, 10, 15, 30, 45, 60]) out.push({ text: m + ' minutes', value: { at: Date.now() + m * 60000, mins: m }, current: !!sleep && sleep.mins === m });
   const c = chapterAt(cur.book, bookTime());
-  add(c.count > 1 ? 'End of chapter' : 'End of book', { end: c.end }, !!sleep && sleep.end != null);
-  $('sleepDlg').showModal();
-});
-$('sleepClose').addEventListener('click', () => closeSheet($('sleepDlg')));
+  out.push({ text: c.count > 1 ? 'End of chapter' : 'End of book', value: { end: c.end }, current: !!sleep && sleep.end != null });
+  return out;
+}
+export function chooseSleep(o) {
+  setSleep(o.value);
+  if (o.value) log('sleep timer: ' + o.text);
+}

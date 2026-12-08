@@ -2,13 +2,13 @@
 // (all of them, in order, with a line where the reading is now), bookmarks marked on the timeline.
 // The text in the middle is follow.js; the layout itself is CSS (html.desk in index.html).
 
-import { coverUrl, hueOf } from './library.js';
-import { chapterAt, chapterOutline, cur, play, seek } from './player.js';
-import { splitAfter, splitBefore } from './marks.js';
-import { shareText } from './quotes.js';
-import { pinIcon } from './trim.js';
-import { openEdit } from './wall.js';
-import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from './ui/dom.js';
+import { coverUrl, hueOf } from '../library.js';
+import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
+import { splitAfter, splitBefore } from '../marks.js';
+import { shareText } from '../quotes.js';
+import { pinIcon } from '../trim.js';
+import { openEdit } from '../wall.js';
+import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
 
 const wide = window.matchMedia('(min-width: 1000px) and (min-height: 560px)');
 const GLYPH = {
@@ -25,6 +25,8 @@ function sync() {
   const on = atDesk();
   document.documentElement.classList.toggle('desk', on);
   if (!on) return;
+  const bar = Math.round($('deskBar').getBoundingClientRect().height);   // the panels (panels.js) stop above it
+  if (bar && document.documentElement.style.getPropertyValue('--deskbar') !== bar + 'px') document.documentElement.style.setProperty('--deskbar', bar + 'px');
   if (cur !== mine) { mine = cur; drawn = ''; chap = -1; nowAt = -1; drawBook(); }
   const sig = signature();
   if (sig !== drawn) { drawn = sig; drawContents(); drawQuotes(); chap = -1; nowAt = -1; }

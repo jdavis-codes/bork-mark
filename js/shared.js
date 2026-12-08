@@ -32,7 +32,7 @@ import { download, store, stored } from './storage.js';
 import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
 import { $, el, fmt, icon, setAttr, setText, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
 const MANIFEST = 'bork.json';
@@ -889,7 +889,7 @@ function renderReaders(b, gone) {
   setAttr(list, 'aria-label', 'Readers: you, ' + mine + (mine === 1 ? ' bookmark' : ' bookmarks') + (others.length ? '; ' + others.map((s) => s.who + ', ' + s.marks.length).join('; ') : '; no one else yet'));
 }
 $('howBorky').append(newBorky());   // the link preview's Borky, as the app draws him
-$('shareBtn').addEventListener('click', () => { asking = ''; renderShare(); $('shareDlg').showModal(); $('shareDlg').scrollTop = 0; });
+$('shareBtn').addEventListener('click', () => { asking = ''; renderShare(); openSheet($('shareDlg')); $('shareDlg').scrollTop = 0; });
 $('shareClose').addEventListener('click', () => closeSheet($('shareDlg')));
 // One step at a time, with the notice and the sheet both saying which.
 async function work(label, run) {

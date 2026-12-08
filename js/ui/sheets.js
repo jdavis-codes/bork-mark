@@ -8,7 +8,16 @@ import { calm } from './dom.js';
 let byTouch = false;
 document.addEventListener('pointerdown', () => { byTouch = true; }, true);
 document.addEventListener('keydown', () => { byTouch = false; }, true);
+// Where a sheet opens. A phone shows it as a bottom sheet; a layout that registers itself here (the
+// desk, js/desk/panels.js) can show it its own way instead, and says so by returning true.
+let presenter = null;
+export function setPresenter(p) { presenter = p; }
+export function openSheet(d) {
+  if (presenter && presenter.open(d)) return;
+  d.showModal();
+}
 export function closeSheet(d) {
+  if (presenter && presenter.close(d)) return;
   if (!d.open || d.classList.contains('closing') || d.classList.contains('busy')) return;
   const finish = () => {
     d.classList.remove('closing', 'dragging'); d.close();

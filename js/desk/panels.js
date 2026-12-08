@@ -1,0 +1,90 @@
+// The desk's left strip and the panels it opens: About this book, Sharing, Search, Figures and Settings
+// slide in from the left, beside the strip, instead of rising from the bottom as on a phone. Their
+// contents are the same as the phone's sheets (each module fills its own dialog); only where and how
+// they show differs, by way of the presenter in js/ui/sheets.js.
+
+import { atDesk } from './layout.js';
+import { $, calm, el } from '../ui/dom.js';
+import { setPresenter } from '../ui/sheets.js';
+
+// Each button in the strip stands for one of the player's own buttons: it shows that button's icon,
+// mirrors its state (hidden, greyed out, pressed) and clicks it, so what a button does stays in one place.
+const STRIP = [
+  { of: 'backBtn', label: 'Back to the library' },
+  { of: 'followBtn' },
+  { gap: true },
+  { of: 'searchBtn', panel: 'searchDlg' },
+  { of: 'figsBtn', panel: 'figsDlg' },
+  { of: 'infoBtn', panel: 'infoDlg' },
+  { of: 'shareBtn', panel: 'shareDlg' },
+  { end: true },
+  { of: 'settingsBtn2', panel: 'settingsDlg' },
+];
+const PANELS = new Set(STRIP.filter((x) => x.panel).map((x) => x.panel));
+const strip = el('nav', 'deskstrip');
+strip.id = 'deskStrip'; strip.setAttribute('aria-label', 'Book');
+const mirrors = [];
+for (const x of STRIP) {
+  if (x.gap) { strip.append(el('span', 'gap')); continue; }
+  if (x.end) { strip.append(el('span', 'end')); continue; }
+  const src = $(x.of), b = el('button');
+  b.type = 'button';
+  const svg = src.querySelector('svg');
+  if (svg) b.append(svg.cloneNode(true));
+  b.addEventListener('click', () => {
+    const d = x.panel && $(x.panel);
+    if (d && d.open && d.classList.contains('panel')) { closePanel(d); return; }
+    src.click();
+  });
+  mirrors.push({ b, src, x });
+  strip.append(b);
+}
+$('player').prepend(strip);
+function mirror() {
+  for (const { b, src, x } of mirrors) {
+    const label = x.label || src.getAttribute('aria-label') || '';
+    if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.title = label; }
+    if (b.hidden !== src.hidden) b.hidden = src.hidden;
+    b.classList.toggle('off', src.classList.contains('off'));
+    const open = !!(x.panel && $(x.panel).open && $(x.panel).classList.contains('panel'));
+    const pressed = open || src.getAttribute('aria-pressed') === 'true';
+    if (b.getAttribute('aria-pressed') !== String(pressed)) b.setAttribute('aria-pressed', String(pressed));
+  }
+}
+setInterval(mirror, 500);
+const watch = new MutationObserver(mirror);
+for (const { src } of mirrors) watch.observe(src, { attributes: true, attributeFilter: ['hidden', 'class', 'aria-pressed', 'aria-label'] });
+
+// ---------- the panels ----------
+// One at a time, beside the strip and above the bottom bar, not modal: the book plays on and the
+// player can still be used. Escape, its own close button or its strip button closes it.
+setPresenter({
+  open(d) {
+    if (!atDesk() || !PANELS.has(d.id)) return false;
+    for (const id of PANELS) if (id !== d.id && $(id).open) closePanel($(id), true);
+    d.classList.remove('closing');
+    d.classList.add('panel');
+    if (!d.open) d.show();
+    mirror();
+    return true;
+  },
+  close(d) {
+    if (!d.classList.contains('panel')) return false;
+    closePanel(d);
+    return true;
+  },
+});
+function closePanel(d, now) {
+  if (!d.open || d.classList.contains('closing')) return;
+  const finish = () => { d.classList.remove('closing', 'panel'); d.close(); mirror(); };
+  if (now || calm.matches) { finish(); return; }
+  d.classList.add('closing');
+  setTimeout(finish, 180);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = [...PANELS].map((id) => $(id)).find((d) => d.open && d.classList.contains('panel'));
+  if (open) { e.preventDefault(); closePanel(open); }
+});
+// Leaving the desk (back to the library, or a narrower window) closes them.
+setInterval(() => { if (!atDesk()) for (const id of PANELS) if ($(id).classList.contains('panel')) closePanel($(id), true); }, 500);
