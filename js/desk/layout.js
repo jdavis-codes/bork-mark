@@ -8,7 +8,7 @@ import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
 import { quoteRange, shareText } from '../quotes.js';
 import { estimateTime } from '../figures.js';
-import { editInText, passageRange, quoteMarks, quoteSpots, scrollText } from '../follow.js';
+import { editInText, passageRange, quoteMarks, quoteSpots, readerColor, scrollText, selectQuote, selectedQuote } from '../follow.js';
 import { pinIcon } from '../trim.js';
 import { openEdit } from '../wall.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
@@ -19,7 +19,6 @@ const GLYPH = {
   trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
-  drive: 'M8.2 3.5h7.6L22 14l-3.8 6.5H5.8L2 14zM8.2 3.5L15.4 16M15.8 3.5L8.6 16M2 14h14.2',
   picture: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17',
 };
 const chaptersOf = (b) => (b.chapters && b.chapters.length ? b.chapters : [{ start: 0, title: '' }]);
@@ -98,6 +97,7 @@ function drawMargin() {
   let floor = 0;
   for (const x of [...quoteSpots()].sort((a, b) => a.top - b.top)) {
     const c = callout(x), top = Math.max(x.top + off, floor);
+    if (x.m.id === selectedQuote()) c.classList.add('picked');
     inner.append(c);
     c.style.top = top + 'px';
     floor = top + c.offsetHeight + 10;
@@ -127,9 +127,8 @@ function callout({ m, own, s }) {
   const card = el('article', 'deskcard callout' + (own ? '' : ' theirs')), top = el('div', 'calltop');
   card.dataset.id = m.id;
   const who = own ? 'You' : m.who || (s && s.name) || 'Someone';
-  if (own) { const p = el('span', 'callicon'); p.append(pinIcon()); top.append(p); } else top.append(avatar(s, who));
+  if (own) { const p = el('span', 'callicon'); p.append(pinIcon()); top.append(p); } else { const a = avatar(s, who); a.style.setProperty('--who', readerColor(s)); top.append(a); }
   top.append(el('b', 'who', who));
-  if (cur.book.drive) { const g = icon(GLYPH.drive, 'drive'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'shared in Google Drive'); top.append(g); }
   const d = new Date(m.created);
   top.append(el('span', 'when', d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
   card.append(top);
@@ -142,8 +141,13 @@ function callout({ m, own, s }) {
   if (own) button('edit', 'Edit the quote, in the text', () => editInText(m));
   button('copy', 'Copy quote', async () => { try { await navigator.clipboard.writeText(shareText(cur.book, m)); delete m.fresh; toast('Copied'); } catch (e) { toast('Copy failed', 'warn'); } });
   card.append(acts);
+  // pointed at, its quote's start and end show in the text; a click keeps them showing
+  card.addEventListener('mouseenter', () => selectQuote(m.id, true));
+  card.addEventListener('mouseleave', () => selectQuote(null, true));
+  card.addEventListener('click', (e) => { if (e.target.closest('button')) return; selectQuote(m.id); markPicked(); });
   return card;
 }
+function markPicked() { for (const c of $('deskQuotes').querySelectorAll('.callout')) c.classList.toggle('picked', c.dataset.id === selectedQuote()); }
 
 // ---------- the quotes, as a list ----------
 let cards = [];   // { t, node } in order
@@ -236,16 +240,25 @@ function tick() {
 // the others' in theirs) and a picture for each picture or table, at the time it is guessed to be read.
 function drawTicks(c) {
   const box = $('deskTicks'), len = Math.max(1, c.end - c.start);
-  box.textContent = '';
-  const at = (node, t) => { node.style.setProperty('--x', ((t - c.start) / len).toFixed(4)); box.append(node); };
-  if (cur.text && cur.meta && cur.meta.figures) for (const f of cur.meta.figures) {
+  box.replaceChildren(el('i', 'dot'));   // the handle, drawn (see #deskTicks in index.html)
+  // each a button under the line: a click goes to it
+  const at = (cls, inner, t, label, run) => {
+    const b = el('button', 'tick ' + cls);
+    b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(inner);
+    b.style.setProperty('--x', ((t - c.start) / len).toFixed(4));
+    b.addEventListener('click', run);
+    box.append(b);
+    return b;
+  };
+  if (cur.text && cur.meta && cur.meta.figures) cur.meta.figures.forEach((f) => {
     const t = estimateTime(f.at);
-    if (t >= c.start && t < c.end) at(icon(GLYPH.picture, 'tickfig'), t);
-  }
-  for (const { m, mine: own } of allMarks()) {
+    if (t >= c.start && t < c.end) at('fig', icon(GLYPH.picture), t, (f.kind === 'table' ? 'Table' : 'Picture') + ', about ' + fmt(t), () => seek(t));
+  });
+  for (const { m, mine: own, who } of allMarks()) {
     if (m.t < c.start || m.t >= c.end) continue;
-    const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); p.classList.add('tickmark');
-    if (!own) p.classList.add('theirs');
-    at(p, m.t);
+    const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
+    const s = own ? null : (cur.shared || []).find((x) => (x.marks || []).includes(m));
+    const b = at('bm', p, m.t, (own ? 'Your bookmark' : who + '’s bookmark') + ' at ' + fmt(m.t), () => { seek(m.t - 1); if (inMargin()) selectQuote(m.id, false, true); });
+    b.style.color = readerColor(s);
   }
 }
