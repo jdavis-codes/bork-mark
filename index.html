@@ -276,7 +276,7 @@
      read in the middle (or the cover, with the text turned off), the book's quotes on the right, and
      the controls in a bar along the bottom, lined up with the three columns: the transport under the
      contents, the timeline under the text, the tabs and Bookmark under the quotes. */
-  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip, #deskNow, #libStrip, #libBar { display: none; }
+  #deskSide, #deskRail, #deskBar, #deskStrip, #deskNow, #libStrip, #libBar { display: none; }
   /* The library on a wide screen, in the player's frame (desk/libbar.js): the strip on the left, and the
      mini player as the player's bar, its three parts under the player's three columns. */
   html.desklib body { padding-left: 60px; }
@@ -390,24 +390,15 @@
   html.desk #playBtn { padding: 10px; }
   html.desk #playBtn svg { width: 22px; height: 22px; }
   html.desk #chapterBtn { display: none; }
-  /* The timeline: the slider is only its handle here, a small one, and the line, how far along it
-     is and the bookmarks' ticks are drawn under it (#deskTicks, its --f copied from the slider's by
-     desk/layout.js), so a tick never cuts across the handle. */
-  html.desk #scrub { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); width: auto; position: relative; z-index: 1; }
-  html.desk #scrub::-webkit-slider-runnable-track { background: transparent; }
-  html.desk #scrub::-moz-range-track, html.desk #scrub::-moz-range-progress { background: transparent; }
-  /* the slider's own handle is there to be dragged but not seen: the dot is drawn under it, from the
-     same place as the two lines (Chromium put its handle a few pixels off where it says it is) */
-  html.desk #scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border: none; box-shadow: none; opacity: 0; }
-  html.desk #scrub::-moz-range-thumb { width: 14px; height: 14px; border: none; opacity: 0; }
-  #deskTicks .dot, #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
-  #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it (desk/layout.js) */
-  /* split: the played part and the rest are each a line with round ends, apart where the handle is */
-  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 2; }   /* over the slider, so its marks take clicks; the rest lets them through */
-  #deskTicks, #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }   /* the handle's middle (the slider's own, unseen, is 14px) */
-  #deskTicks::before, #deskTicks::after, #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
-  #deskTicks::after, #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
-  #deskTicks::before, #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
+  /* The timeline (timeline.js): see .scrubwrap; here it is smaller, in the bar. */
+  html.desk .scrubwrap { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); --cut: var(--card); --half: 7px; --gap: 9px; --line-w: 4px; }
+  html.desk #scrub { margin: 0; }
+  html.desk .times { z-index: 3; }
+  #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }
+  #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+  #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
+  #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
+  #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
   html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
   html.desk #overall { display: none; }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
@@ -476,12 +467,12 @@
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
   /* on the line, cut out of it by an outline in the bar's colour: a bookmark for each bookmark, a
      picture for each picture or table; a click goes there */
-  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(7px + var(--x) * (100% - 14px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
+  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px))); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
   .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
   .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
   .deskticks .tick .pin svg { overflow: visible; }
-  .deskticks .tick .pin path { stroke: var(--card); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
-  .deskticks .tick.fig { background: var(--card); padding: 1px; border-radius: 4px; }
+  .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
+  .deskticks .tick.fig { background: var(--cut, var(--card)); padding: 1px; border-radius: 4px; }
   .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
   /* Beside the text (settings.quotesView margin): the text's panel takes in the quotes' column, and
@@ -794,7 +785,27 @@
   #chapterBtn .chev { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #chapterBtn:disabled .chev { display: none; }
   #chapterBtn:disabled { opacity: 1; color: var(--muted); }
-  #scrub { margin-top: 10px; }
+  /* The timeline (timeline.js), everywhere: the slider is only its handle, unseen, and the line, how
+     far along it is, the handle and the chapter's bookmarks and pictures are drawn under it
+     (#deskTicks, its --f copied from the slider's), so a bookmark never cuts across the handle.
+     --half is half the slider's own handle (Chromium put its handle a few pixels off where it says
+     it is, so the dot is drawn from the same place as the lines). */
+  .scrubwrap { position: relative; margin-top: 10px; --cut: var(--bg); --half: 13px; --gap: 14px; --line-w: 6px; }
+  #scrub { position: relative; z-index: 1; display: block; }
+  #scrub::-webkit-slider-runnable-track { background: transparent; }
+  #scrub::-moz-range-track, #scrub::-moz-range-progress { background: transparent; }
+  #scrub::-webkit-slider-thumb { opacity: 0; box-shadow: none; }
+  #scrub::-moz-range-thumb { opacity: 0; }
+  #deskTicks { position: absolute; inset: 0; pointer-events: none; z-index: 2; --at: calc(var(--half) + var(--f, 0) * (100% - 2 * var(--half))); }
+  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: calc(16px - var(--line-w) / 2); height: var(--line-w); border-radius: calc(var(--line-w) / 2); }
+  #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - var(--gap) - 2px)); background: var(--accent); }
+  #deskTicks::before { left: calc(var(--at) + var(--gap)); right: 2px; background: var(--line); }
+  #deskTicks .dot { position: absolute; z-index: 2; top: 16px; left: var(--at); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); outline: 3px solid var(--cut); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
+  html.desk #deskTicks .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; outline-width: 2px; }
+  #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it */
+  html:not(.desk) #deskTicks .tick { pointer-events: none; }   /* on a phone the line is the slider's */
+  html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
+  html:not(.desk) .deskticks .tick.fig svg { width: 15px; height: 15px; }
   .times { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .times > :last-child { text-align: right; }
   #overall { display: inline-flex; align-items: center; gap: 6px; }
@@ -1181,6 +1192,9 @@
      is measured from inside the sheet's 16px padding, which the negative margin cancels. */
   dialog.pinhead::before { display: none; }
   .sheethd { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 0; padding: 20px 16px 10px; background: var(--card); }
+  /* Safari can leave a pixel of the scrolled list showing above a pinned heading: the heading's
+     colour reaches a little above it to cover that */
+  .sheethd, .markshead { box-shadow: 0 -6px 0 var(--card); }
   .sheethd::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
   .sheethd::after {
     content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
@@ -1533,6 +1547,13 @@
   body.has-mini:not(.has-bar) { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   #mini { position: relative; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   #mini .bar { margin: 0; border-radius: 0; height: 3px; }
+  /* the book's bookmarks hang from the bar (timeline.js), a little over its edge, soft and raised
+     like Borky's tongue: lit from above, a shadow under (the shape is cut by its ::before, so the
+     shadow, on the outside, is not) */
+  .minimarks { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; z-index: 1; }
+  .minipin { position: absolute; top: -2px; left: calc(var(--x) * 100%); width: 8px; height: 12px; margin-left: -4px; filter: drop-shadow(0 0 0.75px var(--card)) drop-shadow(0 0 0.75px var(--card)) drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.3)); }
+  .minipin::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); background: linear-gradient(160deg, color-mix(in srgb, currentColor 55%, #fff), currentColor 60%, color-mix(in srgb, currentColor 80%, #000)); }
+  html.desklib .minimarks { display: none; }
   .minirow { display: flex; align-items: center; gap: 6px; max-width: 560px; margin: 0 auto; padding: 8px 10px 8px 12px; }
   #miniOpen {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; border: none; padding: 0; text-align: left; border-radius: 8px;
@@ -1765,7 +1786,7 @@
   <p id="author" class="muted"></p>
 
   <button id="chapterBtn"><span id="chapterText" class="scroller"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-  <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in chapter">
+  <div class="scrubwrap"><input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in chapter"><div id="deskTicks" class="deskticks" aria-hidden="true"></div></div>
   <div class="times"><span id="elapsed">0:00</span><span id="overall"><span id="pie"></span><span id="overallText"></span></span><span id="remaining"></span></div>
 
   <div class="transport">
@@ -1824,7 +1845,6 @@
     <div id="deskQuotes" class="deskquotes"></div>
     <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
   </aside>
-  <div id="deskTicks" class="deskticks" aria-hidden="true"></div>
   <aside id="follow" aria-label="The text being read">
     <div class="followhead"><b id="followChapter"></b><span id="followState" class="muted"></span></div>
     <div id="followText" class="followtext"></div>
@@ -2323,6 +2343,7 @@
 <div id="libFoot">
 <div id="mini" hidden>
   <div class="bar"><div id="miniFill"></div></div>
+  <div id="miniMarks" class="minimarks" aria-hidden="true"></div>
   <div class="minirow">
     <button id="miniOpen" aria-label="Open player">
       <img id="miniCover" alt="" decoding="sync">
