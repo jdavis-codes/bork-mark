@@ -41,7 +41,7 @@ export function startTrim(m, text = cur.text, host = sheetHost) {
   if (!m.loc && !placeQuote(m, text)) { toast('Quote not found in the text', 'warn'); return; }   // an older bookmark: find its quote first
   const at = wordStart(text, keyOf(m));
   const a = m.trim ? m.trim[0] : at - bare(m.before).length, b = m.trim ? m.trim[1] : at + bare(m.after).length;
-  trim = { m, text, host, key: keyOf(m), more: [1, 1], a, b };   // key: the word the mark is on, as it is being moved
+  trim = { m, text, host, key: keyOf(m), more: host.context ? [...host.context] : [1, 1], a, b };   // context: sentences shown either side   // key: the word the mark is on, as it is being moved
   layoutTrim();
   host.ease(m.id, host.redraw);
   const card = document.querySelector('.trimming');

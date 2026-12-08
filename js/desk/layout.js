@@ -1,11 +1,14 @@
-// A wide screen's player, the listening desk: the contents on the left, the book's quotes on the right
-// (all of them, in order, with a line where the reading is now), bookmarks marked on the timeline.
-// The text in the middle is follow.js; the layout itself is CSS (html.desk in index.html).
+// A wide screen's player, the listening desk: the contents on the left, the book's quotes on the right,
+// bookmarks and pictures marked on the timeline. With the text showing (follow.js) the quotes are its
+// margin: a card beside each quote in the passage, scrolling with it. Without, they are a list in the
+// book's order with a line where the reading is now. The layout itself is CSS (html.desk in index.html).
 
 import { coverUrl, hueOf } from '../library.js';
 import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
-import { splitAfter, splitBefore } from '../marks.js';
-import { shareText } from '../quotes.js';
+import { avatar, splitAfter, splitBefore } from '../marks.js';
+import { quoteRange, shareText } from '../quotes.js';
+import { estimateTime } from '../figures.js';
+import { editInText, passageRange, quoteMarks, quoteSpots, scrollText } from '../follow.js';
 import { pinIcon } from '../trim.js';
 import { openEdit } from '../wall.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
@@ -15,6 +18,9 @@ const GLYPH = {
   play: 'M7 5v14l11-7z',
   trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  drive: 'M8.2 3.5h7.6L22 14l-3.8 6.5H5.8L2 14zM8.2 3.5L15.4 16M15.8 3.5L8.6 16M2 14h14.2',
+  picture: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17',
 };
 const chaptersOf = (b) => (b.chapters && b.chapters.length ? b.chapters : [{ start: 0, title: '' }]);
 
@@ -28,8 +34,8 @@ function sync() {
   const bar = Math.round($('deskBar').getBoundingClientRect().height);   // the panels (panels.js) stop above it
   if (bar && document.documentElement.style.getPropertyValue('--deskbar') !== bar + 'px') document.documentElement.style.setProperty('--deskbar', bar + 'px');
   if (cur !== mine) { mine = cur; drawn = ''; chap = -1; nowAt = -1; drawBook(); }
-  const sig = signature();
-  if (sig !== drawn) { drawn = sig; drawContents(); drawQuotes(); chap = -1; nowAt = -1; }
+  const sig = signature() + (inMargin() ? '#margin' : '#list');
+  if (sig !== drawn) { drawn = sig; drawContents(); if (inMargin()) drawMargin(); else drawQuotes(); chap = -1; nowAt = -1; }
   tick();
 }
 wide.addEventListener('change', sync);
@@ -75,11 +81,76 @@ function drawContents() {
   });
 }
 
-// ---------- the quotes ----------
+// ---------- the quotes, as the text's margin ----------
+// A card beside each quote in the passage, level with its start, pushed down where they would meet,
+// and scrolled with the text (a wheel over them scrolls the text). Above and below, how many quotes
+// are earlier and later in the book; a click goes to the nearest.
+const inMargin = () => document.documentElement.classList.contains('follow');
+document.addEventListener('followquotes', () => { if (atDesk() && inMargin()) drawMargin(); });
+$('followText').addEventListener('scroll', () => { if (inMargin()) $('deskQuotes').scrollTop = $('followText').scrollTop; }, { passive: true });
+$('deskQuotes').addEventListener('wheel', (e) => { if (!inMargin()) return; e.preventDefault(); scrollText(e.deltaY); }, { passive: false });
+function drawMargin() {
+  const box = $('deskQuotes'), text = $('followText'), inner = el('div', 'deskmargin');
+  box.classList.add('margin');
+  box.replaceChildren(inner);
+  cards = [];
+  const off = text.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  let floor = 0;
+  for (const x of [...quoteSpots()].sort((a, b) => a.top - b.top)) {
+    const c = callout(x), top = Math.max(x.top + off, floor);
+    inner.append(c);
+    c.style.top = top + 'px';
+    floor = top + c.offsetHeight + 10;
+  }
+  inner.style.height = Math.max(text.scrollHeight, floor) + 'px';
+  box.scrollTop = text.scrollTop;
+  // the quotes outside the passage, as a way to them
+  const range = passageRange(), outside = el('span', 'deskmore');
+  if (range && cur.text) {
+    const around = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter((y) => y.r);
+    const before = around.filter((y) => y.r[1] <= range[0]).sort((a, b) => b.x.m.t - a.x.m.t), after = around.filter((y) => y.r[0] >= range[1]).sort((a, b) => a.x.m.t - b.x.m.t);
+    const chip = (list, up) => {
+      if (!list.length) return;
+      const b = el('button', 'deskchip');
+      b.type = 'button'; b.append(el('span', '', up ? '↑' : '↓'), document.createTextNode(' ' + list.length + (up ? ' earlier' : ' later')));
+      b.setAttribute('aria-label', 'Go to the ' + (up ? 'previous' : 'next') + ' quote, of ' + list.length + (up ? ' earlier' : ' later'));
+      b.addEventListener('click', () => seek(list[0].x.m.t - 3));
+      outside.append(b);
+    };
+    chip(before, true); chip(after, false);
+  }
+  $('deskCount').replaceChildren(outside);
+}
+// A quote's card in the margin: who made it (a Google Drive mark in a shared book), when, their note,
+// and play, edit (one's own, in the text itself) and copy.
+function callout({ m, own, s }) {
+  const card = el('article', 'deskcard callout' + (own ? '' : ' theirs')), top = el('div', 'calltop');
+  card.dataset.id = m.id;
+  const who = own ? 'You' : m.who || (s && s.name) || 'Someone';
+  if (own) { const p = el('span', 'callicon'); p.append(pinIcon()); top.append(p); } else top.append(avatar(s, who));
+  top.append(el('b', 'who', who));
+  if (cur.book.drive) { const g = icon(GLYPH.drive, 'drive'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'shared in Google Drive'); top.append(g); }
+  const d = new Date(m.created);
+  top.append(el('span', 'when', d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+  card.append(top);
+  if (m.note) card.append(el('p', 'callnote', m.note));
+  const acts = el('div', 'callacts'), go = el('button', 'callplay');
+  go.type = 'button'; go.setAttribute('aria-label', 'Play from just before ' + fmt(m.t)); go.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
+  go.addEventListener('click', () => { delete m.fresh; seek(m.t - 30); play(); });
+  acts.append(go, el('span', 'grow'));
+  const button = (glyph, label, run) => { const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(GLYPH[glyph])); b.addEventListener('click', run); acts.append(b); };
+  if (own) button('edit', 'Edit the quote, in the text', () => editInText(m));
+  button('copy', 'Copy quote', async () => { try { await navigator.clipboard.writeText(shareText(cur.book, m)); delete m.fresh; toast('Copied'); } catch (e) { toast('Copy failed', 'warn'); } });
+  card.append(acts);
+  return card;
+}
+
+// ---------- the quotes, as a list ----------
 let cards = [];   // { t, node } in order
 const now = el('div', 'desknow');
 function drawQuotes() {
   const box = $('deskQuotes'), list = allMarks();
+  box.classList.remove('margin');
   box.textContent = ''; cards = [];
   setText($('deskCount'), list.length ? String(list.length) : '');
   if (!list.length) { box.append(el('p', 'muted small', 'Bookmarks you make show here, in the book’s order, beside the text they quote.')); return; }
@@ -143,7 +214,8 @@ function tick() {
     if (buttons[c.i]) buttons[c.i].scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
     drawTicks(c);
   }
-  // the quotes: the now line between those passed and those to come, the nearest of each lit
+  // the quotes (as a list): the now line between those passed and those to come, the nearest of each lit
+  if (inMargin()) { $('deskBack').hidden = true; return; }
   let i = cards.findIndex((x) => x.t > t);
   if (i < 0) i = cards.length;
   setText(now, 'Now · ' + fmt(t));
@@ -158,15 +230,22 @@ function tick() {
     if (!handScrolled() && cards.length) box.scrollTo({ top: Math.max(0, now.offsetTop - box.clientHeight * 0.35), behavior: calm.matches ? 'auto' : 'smooth' });
   }
   $('deskBack').hidden = !handScrolled() || !cards.length;
+  if (!$('deskBack').hidden) $('deskBack').classList.toggle('up', now.offsetTop < $('deskQuotes').scrollTop);
 }
-// The bookmarks in the chapter being read, as ticks on its timeline: one's own in ink, the others' in theirs.
+// What is in the chapter being read, on its timeline: a bookmark for each bookmark (one's own in ink,
+// the others' in theirs) and a picture for each picture or table, at the time it is guessed to be read.
 function drawTicks(c) {
   const box = $('deskTicks'), len = Math.max(1, c.end - c.start);
   box.textContent = '';
+  const at = (node, t) => { node.style.setProperty('--x', ((t - c.start) / len).toFixed(4)); box.append(node); };
+  if (cur.text && cur.meta && cur.meta.figures) for (const f of cur.meta.figures) {
+    const t = estimateTime(f.at);
+    if (t >= c.start && t < c.end) at(icon(GLYPH.picture, 'tickfig'), t);
+  }
   for (const { m, mine: own } of allMarks()) {
     if (m.t < c.start || m.t >= c.end) continue;
-    const i = el('i', own ? '' : 'theirs');
-    i.style.setProperty('--x', ((m.t - c.start) / len).toFixed(4));
-    box.append(i);
+    const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); p.classList.add('tickmark');
+    if (!own) p.classList.add('theirs');
+    at(p, m.t);
   }
 }
