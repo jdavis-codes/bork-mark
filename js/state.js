@@ -40,7 +40,7 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
-  lockBar: 'book',               // the lock screen's progress bar spans: book | chapter
+  lockBar: 'chapter',            // the lock screen's and the mini player's progress bar spans: book | chapter
   holdOn: true,                  // a pause in the Home Screen app plays silence, so play works from the lock screen (see hold in player.js)
   holdFor: 60,                   // minutes a pause keeps play working from the lock screen (Home Screen app); 0: until the book is closed
   bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
