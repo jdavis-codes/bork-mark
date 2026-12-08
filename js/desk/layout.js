@@ -153,34 +153,41 @@ document.addEventListener('followedit', (e) => {
   const card = callout(x, true);
   marginBox().append(card);
   card.style.top = editTop() + 'px';
-  $('qPrev').hidden = $('qNext').hidden = true;
+  hideNear();
 });
 // ---- the nearest quotes above and below the screen ----
-let frame = 0;
-$('followText').addEventListener('scroll', () => { if (inMargin() && !frame) frame = requestAnimationFrame(() => { frame = 0; neighbours(); }); }, { passive: true });
+$('followText').addEventListener('scroll', () => { if (inMargin()) neighbours(); }, { passive: true });   // scroll events come once a frame
 function neighbours() {
   const text = $('followText'), view = text.getBoundingClientRect(), range = passageRange();
-  if (!inMargin() || document.documentElement.classList.contains('editing') || !range || !cur.text) { $('qPrev').hidden = $('qNext').hidden = true; return; }
+  if (!inMargin() || document.documentElement.classList.contains('editing') || !range || !cur.text) { hideNear(); return; }
   const spots = [...quoteSpots()].sort((a, b) => a.top - b.top), cardOf = (id) => text.querySelector('.deskmargin .callout[data-id="' + id + '"]');
-  let above = null, below = null;
+  // A card counts as above (or below) once it is past the pinned one's slot, and a pinned one shows
+  // only while no card is in its slot: so a card coming into view or leaving it never passes under one.
+  const prevR = $('qPrev').getBoundingClientRect(), nextR = $('qNext').getBoundingClientRect();
+  let above = null, below = null, prevClear = true, nextClear = true;
   for (const x of spots) {
     const c = cardOf(x.m.id);
     if (!c) continue;
     const r = c.getBoundingClientRect();
-    if (r.bottom < view.top + 6) above = x;
-    else if (r.top > view.bottom - 6 && !below) below = x;
+    if (r.bottom < prevR.bottom + 4) above = x;
+    else if (r.top > nextR.top - 4 && !below) below = x;
+    if (r.top < prevR.bottom && r.bottom > view.top) prevClear = false;
+    if (r.bottom > nextR.top && r.top < view.bottom) nextClear = false;
   }
   // beyond the passage
   const around = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter((y) => y.r);
   if (!above) { const b = around.filter((y) => y.r[1] <= range[0]).sort((p, q) => q.r[0] - p.r[0])[0]; if (b) above = { ...b.x, away: true }; }
   if (!below) { const a = around.filter((y) => y.r[0] >= range[1]).sort((p, q) => p.r[0] - q.r[0])[0]; if (a) below = { ...a.x, away: true }; }
-  near($('qPrev'), above, true); near($('qNext'), below, false);
+  near($('qPrev'), prevClear ? above : null, true); near($('qNext'), nextClear ? below : null, false);
 }
+function hideNear() { for (const id of ['qPrev', 'qNext']) $(id).classList.remove('shown'); }
+// Shown and hidden by fading (.shown); another quote in its place fades in over the last.
 function near(btn, x, up) {
-  btn.hidden = !x;
-  if (!x) return;
-  if (btn.dataset.id === x.m.id) return;
+  btn.classList.toggle('shown', !!x);
+  if (!x || btn.dataset.id === x.m.id) return;
+  const swap = !!btn.dataset.id;
   btn.dataset.id = x.m.id;
+  if (swap && !calm.matches) { btn.classList.remove('swap'); void btn.offsetWidth; btn.classList.add('swap'); }
   const m = x.m, who = x.own ? 'You' : m.who || (x.s && x.s.name) || 'Someone', words = ((m.before || '') + (m.after || '')).replace(/\s+/g, ' ').trim();
   const top = el('span', 'qneartop');
   top.append(el('span', 'arrow', up ? '↑' : '↓'), el('b', '', up ? 'Previous' : 'Next'), el('span', 'muted', ' · ' + who + ' · ' + fmt(m.t)));
@@ -204,7 +211,7 @@ for (const [id, v] of [['qFollow', 'margin'], ['qList', 'list']]) $(id).addEvent
   if (settings.quotesView === v) return;
   settings.quotesView = v; save(true); showSwitch();
   const old = $('followText').querySelector(':scope > .deskmargin');
-  if (v === 'list') { if (old) old.remove(); $('qPrev').hidden = $('qNext').hidden = true; }
+  if (v === 'list') { if (old) old.remove(); hideNear(); }
   drawn = ''; sync();
   if (v === 'margin') document.dispatchEvent(new CustomEvent('followquotes'));
 });
