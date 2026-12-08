@@ -39,12 +39,15 @@ menu.addEventListener('keydown', (e) => {
   items[(i + step + items.length) % items.length].focus();
 });
 
-$('speedBtn').addEventListener('click', () => {
-  if (!atDesk() || !cur) return;
+// Above the given button: the player's own, or the library's bar's (desk/libbar.js).
+export function speedMenu(btn) {
+  if (!cur) return;
   const now = cur.book.speed || 1;
-  open($('speedBtn'), 'Speed', SPEEDS.map((v) => ({ text: v + '×', note: v === 1 ? 'normal' : '', current: v === now, run: () => setSpeed(v) })));
-});
-$('sleepBtn').addEventListener('click', () => {
-  if (!atDesk() || !cur) return;
-  open($('sleepBtn'), 'Sleep timer', sleepOptions().map((o) => ({ text: o.text, current: o.current, run: () => chooseSleep(o) })));
-});
+  open(btn, 'Speed', SPEEDS.map((v) => ({ text: v + '×', note: v === 1 ? 'normal' : '', current: v === now, run: () => setSpeed(v) })));
+}
+export function sleepMenu(btn) {
+  if (!cur) return;
+  open(btn, 'Sleep timer', sleepOptions().map((o) => ({ text: o.text, current: o.current, run: () => chooseSleep(o) })));
+}
+$('speedBtn').addEventListener('click', () => { if (atDesk()) speedMenu($('speedBtn')); });
+$('sleepBtn').addEventListener('click', () => { if (atDesk()) sleepMenu($('sleepBtn')); });
