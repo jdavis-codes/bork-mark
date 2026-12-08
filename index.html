@@ -450,7 +450,11 @@
   .deskmore { display: inline-flex; gap: 6px; }
   .deskchip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; background: var(--card); color: var(--muted); }
   .deskchip:hover { color: var(--fg); }
-  html.editing #deskQuotes, html.editing .deskrailhead { visibility: hidden; }
+  .calledit { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+  .calledit .grow { flex: 1; }
+  .calledit .count { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .calledit button { padding: 6px 12px; font-size: 0.85rem; }
+  .deskcard.callout.editing { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); }
   /* The quotes in the text (follow.js): each whole quote lit in its reader's colour (highlights made
      there, deepening where quotes overlap), a bookmark over the word it was made at, and the start
      and end of the quote whose card is pointed at or picked. */
@@ -459,12 +463,14 @@
   .qmark.key .pin { position: absolute; top: -9px; left: -4px; width: 8px; height: 11px; margin: 0; color: inherit; }
   .qmark.edge { width: 2px; border-radius: 1px; }
   .qmark.edge.start { margin-left: -2px; }
-  /* Editing a quote in the text (follow.js): the editor in the text's place, in the text's type. */
-  .followtext .trimmer { max-width: 62ch; }
+  /* Editing a quote in the text (follow.js): the passage as it was read, in its type, with the quote
+     lit; the editor's shortcuts, + and bar give way to the card's Cancel and Save (desk/layout.js). */
+  .followtext .trimmer { max-width: 62ch; display: block; }
   .followtext .passage { font-size: 1.14rem; line-height: 1.75; }
-  .followtext .trimmer .presets { top: 0; background: var(--bg); }
-  .followtext .trimbar { bottom: 12px; }
-  html.editing .followtext { padding-bottom: 16px; }
+  .followtext .passage p { margin: 0 0 1em; }
+  .followtext .w { color: var(--fg); opacity: 0.78; }
+  .followtext .w.in { opacity: 1; }
+  .followtext .trimmer > p.muted, .followtext .trimmer .presets, .followtext .trimmer .more, .followtext .trimmer .trimbar { display: none; }
   html.editing #followBack { display: none; }   /* the room below the reading would hold Save and Cancel up: sticky stops at the padding */
 
   /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's

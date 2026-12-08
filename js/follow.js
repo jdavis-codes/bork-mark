@@ -213,8 +213,10 @@ function drawEnds() {
 window.addEventListener('resize', () => { if (shown && following() && !editing()) markQuotes(); });
 
 // ---------- editing a quote in it ----------
-// The desk's Edit on a quote's card trims it here, in the text, with the same editor as the
-// Bookmarks sheet and a few more sentences around it; Save or Cancel brings the reading back.
+// The desk's Edit on a quote's card trims it here, in the text itself: the passage stays as it was
+// read, the quote where it was on screen, and the trim editor's handles, taps, hover and moving the
+// bookmark work on it. Its shortcuts, + and bar are not shown (the whole passage is there); Cancel
+// and Save are on the quote's card (desk/layout.js), which a 'followedit' event tells to change.
 const followHost = {
   redraw: () => {
     if (trim && trim.host === followHost) { $('followText').replaceChildren(trimEditor()); paintTrim(); return; }
@@ -225,18 +227,25 @@ const followHost = {
   ease: (id, change) => change(),
   frame: () => $('followText').getBoundingClientRect(),
   scroll: (dy) => { $('followText').scrollTop += dy; },
-  context: [4, 4],
+  context: [25, 40],   // sentences either side: about the passage the reading had on screen
 };
 const editing = () => !!(trim && trim.host === followHost);
 export function editInText(m) {
   if (!cur || !cur.text) return;
+  const box = $('followText'), spot = spots.find((x) => x.m.id === m.id), was = spot ? spot.top - box.scrollTop : box.clientHeight * 0.3;
   document.documentElement.classList.add('editing');
-  if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);   // the reading's marks go while the editor is there
+  if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);   // the editor shows the quote its own way
   startTrim(m, cur.text, followHost);
   if (!editing()) { document.documentElement.classList.remove('editing'); return; }
-  const box = $('followText'), firstIn = box.querySelector('.w.in');
-  if (firstIn) box.scrollTop += firstIn.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight * 0.3;
+  const firstIn = box.querySelector('.w.in');   // the quote where it was on screen
+  if (firstIn) box.scrollTop += firstIn.getBoundingClientRect().top - box.getBoundingClientRect().top - was;
   paintTrim();
+  document.dispatchEvent(new CustomEvent('followedit', { detail: m }));
+}
+// Where the quote being edited starts, in the text's scrolled coordinates, for its card.
+export function editTop() {
+  const box = $('followText'), firstIn = box.querySelector('.trimmer .w.in');
+  return firstIn ? firstIn.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop : 0;
 }
 
 // A tap on a sentence plays from there: the time is a guess from the places known, then listened for.
