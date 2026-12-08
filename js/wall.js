@@ -298,7 +298,7 @@ const editHost = {
   frame: () => $('editBody').getBoundingClientRect(),
   scroll: (dy) => { $('editBody').scrollTop += dy; },
 };
-function openEdit(b, m, text) {
+export function openEdit(b, m, text) {
   const c = chapterAt(b, m.t), img = $('editThumb');
   img.removeAttribute('src'); img.style.setProperty('--hue', hueOf(b));
   coverUrl(b).then((u) => { if (u) img.src = u; });
