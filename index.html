@@ -462,6 +462,9 @@
   /* The quotes in the text (follow.js): each whole quote lit in its reader's colour (highlights made
      there, deepening where quotes overlap), a bookmark over the word it was made at, and the start
      and end of the quote whose card is pointed at or picked. */
+  /* the bookmarks, part of the text: the height of its letters, before the word each was made at */
+  .followtext .textpin { position: relative; white-space: pre; }
+  .followtext .textpin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.6em; height: 0.92em; transform: translate(-55%, -54%); background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
   .qmark { position: absolute; left: 0; top: 0; pointer-events: none; }
   .qmark.key { width: 0; }
   .qmark.key .pin { position: absolute; top: -9px; left: -4px; width: 8px; height: 11px; margin: 0; color: inherit; }
