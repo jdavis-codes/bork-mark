@@ -8,9 +8,10 @@ import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
 import { quoteRange, shareText } from '../quotes.js';
 import { estimateTime } from '../figures.js';
-import { editInText, editTop, passageRange, quoteMarks, quoteSpots, readerColor, scrollText, selectQuote, selectedQuote } from '../follow.js';
+import { editInText, editTop, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
 import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
+import { save, settings } from '../state.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
 
 const wide = window.matchMedia('(min-width: 1000px) and (min-height: 560px)');
@@ -70,7 +71,8 @@ function drawContents() {
     const end = i + 1 < ch.length ? ch[i + 1].start : b.duration, n = b.marks.filter((m) => m.t >= c.start && m.t < end).length;
     const btn = el('button'), marks = el('span', 'marks');
     btn.type = 'button'; marks.dataset.n = n;
-    btn.append(el('span', 'num', String(i + 1)), el('span', 'name', c.title || (ch.length > 1 ? 'Chapter ' + (i + 1) : b.title)), marks);
+    const { num, name } = chapterName(c.title || (ch.length > 1 ? 'Chapter ' + (i + 1) : b.title), b);
+    btn.append(el('span', 'num', num), el('span', 'name', name), marks);
     btn.setAttribute('aria-label', (c.title || 'Chapter ' + (i + 1)) + ', ' + fmt(c.start) + (n ? ', ' + n + (n === 1 ? ' bookmark' : ' bookmarks') : ''));
     btn.addEventListener('click', () => seek(c.start));
     if (places[i] && places[i].missing) ol.append(el('li', 'part', places[i].parent));
@@ -78,9 +80,23 @@ function drawContents() {
   });
   fitMarks();
 }
+// A chapter's title as its number and its name: "1 Introduction", "1. Not Fade Away" and "Chapter 5:
+// The Pool" give their number to the number column; an audio track named after the book ("Title -
+// Track 001") is "Track 1". A title with no number of its own has none shown.
+function chapterName(title, b) {
+  let t = title.trim();
+  if (b.title && t.toLowerCase().startsWith(b.title.toLowerCase())) {
+    const rest = t.slice(b.title.length).replace(/^[\s:\-–—,|]+/, '');
+    if (rest) t = rest.replace(/^(track|part|chapter)\s+0*(\d+)$/i, (x, w, n) => w[0].toUpperCase() + w.slice(1).toLowerCase() + ' ' + n);
+  }
+  const m = /^(?:(?:chapter|ch\.?|part)\s+)?(\d{1,3})(?:[.:)\]–—-]\s*|\s+)(?=\S)/i.exec(t)
+    || /^(?:chapter|part)\s+([ivxlc]+)\b[.:)–—-]?\s*(?=\S)/i.exec(t)
+    || /^([IVXLC]+)[.:)–—-]\s*(?=\S)/.exec(t);
+  return m ? { num: m[1], name: t.slice(m[0].length) } : { num: '', name: t };
+}
 // A bookmark for each of a chapter's bookmarks, as many as fit between its name and the edge, the
 // rest as +N. Again whenever the column changes width.
-const PIN_W = 9;   // a bookmark and the gap after it
+const PIN_W = 12;   // a bookmark and the gap after it
 function fitMarks() {
   for (const btn of $('deskContents').querySelectorAll('button')) {
     const marks = btn.querySelector('.marks'), name = btn.querySelector('.name'), n = Number(marks.dataset.n);
@@ -90,7 +106,7 @@ function fitMarks() {
     // the room after the name's own text (not after the space the grid gave it), less the padding and a gap
     const r = document.createRange();
     r.selectNodeContents(name);
-    const room = btn.getBoundingClientRect().right - 8 - r.getBoundingClientRect().right - 10;
+    const room = btn.getBoundingClientRect().right - 12 - r.getBoundingClientRect().right - 14;   // the button's padding, and a gutter after the name
     let fit = Math.max(1, Math.floor(room / PIN_W));
     if (fit < n) fit = Math.max(1, Math.floor((room - 22) / PIN_W));   // leave room for +N
     for (let k = 0; k < Math.min(n, fit); k++) marks.append(pin());
@@ -100,61 +116,99 @@ function fitMarks() {
 new ResizeObserver(() => { if (atDesk()) fitMarks(); }).observe($('deskContents'));
 
 // ---------- the quotes, as the text's margin ----------
-// A card beside each quote in the passage, level with its start, pushed down where they would meet,
-// and scrolled with the text (a wheel over them scrolls the text). Above and below, how many quotes
-// are earlier and later in the book; a click goes to the nearest.
-const inMargin = () => document.documentElement.classList.contains('follow');
+// A card beside each quote in the passage, level with its start, pushed down where they would meet.
+// The cards are inside the text's own scroller (#followText), in a margin to the right of the text,
+// so the two scroll as one with nothing to keep in step. Pinned at the top and bottom of the margin:
+// the nearest quote above and below what is on screen (in the passage or beyond it), with its words
+// and note; a click goes to it. The Quotes heading switches between this and the list (settings.quotesView).
+const inMargin = () => document.documentElement.classList.contains('follow') && settings.quotesView !== 'list';
 document.addEventListener('followquotes', () => { if (atDesk() && inMargin()) drawMargin(); });
-$('followText').addEventListener('scroll', () => { if (inMargin()) $('deskQuotes').scrollTop = $('followText').scrollTop; }, { passive: true });
-$('deskQuotes').addEventListener('wheel', (e) => { if (!inMargin()) return; e.preventDefault(); scrollText(e.deltaY); }, { passive: false });
+function marginBox() {
+  const text = $('followText'), old = text.querySelector(':scope > .deskmargin');
+  if (old) old.remove();
+  const inner = el('div', 'deskmargin');
+  text.append(inner);
+  return inner;
+}
 function drawMargin() {
-  const box = $('deskQuotes'), text = $('followText'), inner = el('div', 'deskmargin');
-  box.classList.add('margin');
-  box.replaceChildren(inner);
+  const inner = marginBox();
   cards = [];
-  const off = text.getBoundingClientRect().top - box.getBoundingClientRect().top;
   let floor = 0;
   for (const x of [...quoteSpots()].sort((a, b) => a.top - b.top)) {
-    const c = callout(x), top = Math.max(x.top + off, floor);
+    const c = callout(x), top = Math.max(x.top, floor);
     if (x.m.id === selectedQuote()) c.classList.add('picked');
     inner.append(c);
     c.style.top = top + 'px';
     floor = top + c.offsetHeight + 10;
   }
-  inner.style.height = Math.max(text.scrollHeight, floor) + 'px';
-  box.scrollTop = text.scrollTop;
-  // the quotes outside the passage, as a way to them
-  const range = passageRange(), outside = el('span', 'deskmore');
-  if (range && cur.text) {
-    const around = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter((y) => y.r);
-    const before = around.filter((y) => y.r[1] <= range[0]).sort((a, b) => b.x.m.t - a.x.m.t), after = around.filter((y) => y.r[0] >= range[1]).sort((a, b) => a.x.m.t - b.x.m.t);
-    const chip = (list, up) => {
-      if (!list.length) return;
-      const b = el('button', 'deskchip');
-      b.type = 'button'; b.append(el('span', '', up ? '↑' : '↓'), document.createTextNode(' ' + list.length + (up ? ' earlier' : ' later')));
-      b.setAttribute('aria-label', 'Go to the ' + (up ? 'previous' : 'next') + ' quote, of ' + list.length + (up ? ' earlier' : ' later'));
-      b.addEventListener('click', () => seek(list[0].x.m.t - 3));
-      outside.append(b);
-    };
-    chip(before, true); chip(after, false);
-  }
-  $('deskCount').replaceChildren(outside);
+  $('deskCount').textContent = '';
+  neighbours();
 }
 // While a quote is trimmed in the text (follow.js), its card alone, level with it, with the editor's
 // count and Cancel and Save on its right.
 document.addEventListener('followedit', (e) => {
-  if (!atDesk()) return;
+  if (!atDesk() || !inMargin()) return;
   const x = quoteMarks().find((y) => y.m.id === e.detail.id);
   if (!x) return;
-  const box = $('deskQuotes'), text = $('followText'), inner = el('div', 'deskmargin'), card = callout(x, true);
-  box.classList.add('margin');
-  box.replaceChildren(inner);
-  inner.append(card);
-  card.style.top = (editTop() + text.getBoundingClientRect().top - box.getBoundingClientRect().top) + 'px';
-  inner.style.height = Math.max(text.scrollHeight, card.offsetTop + card.offsetHeight) + 'px';
-  box.scrollTop = text.scrollTop;
-  $('deskCount').replaceChildren();
+  const card = callout(x, true);
+  marginBox().append(card);
+  card.style.top = editTop() + 'px';
+  $('qPrev').hidden = $('qNext').hidden = true;
 });
+// ---- the nearest quotes above and below the screen ----
+let frame = 0;
+$('followText').addEventListener('scroll', () => { if (inMargin() && !frame) frame = requestAnimationFrame(() => { frame = 0; neighbours(); }); }, { passive: true });
+function neighbours() {
+  const text = $('followText'), view = text.getBoundingClientRect(), range = passageRange();
+  if (!inMargin() || document.documentElement.classList.contains('editing') || !range || !cur.text) { $('qPrev').hidden = $('qNext').hidden = true; return; }
+  const spots = [...quoteSpots()].sort((a, b) => a.top - b.top), cardOf = (id) => text.querySelector('.deskmargin .callout[data-id="' + id + '"]');
+  let above = null, below = null;
+  for (const x of spots) {
+    const c = cardOf(x.m.id);
+    if (!c) continue;
+    const r = c.getBoundingClientRect();
+    if (r.bottom < view.top + 6) above = x;
+    else if (r.top > view.bottom - 6 && !below) below = x;
+  }
+  // beyond the passage
+  const around = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter((y) => y.r);
+  if (!above) { const b = around.filter((y) => y.r[1] <= range[0]).sort((p, q) => q.r[0] - p.r[0])[0]; if (b) above = { ...b.x, away: true }; }
+  if (!below) { const a = around.filter((y) => y.r[0] >= range[1]).sort((p, q) => p.r[0] - q.r[0])[0]; if (a) below = { ...a.x, away: true }; }
+  near($('qPrev'), above, true); near($('qNext'), below, false);
+}
+function near(btn, x, up) {
+  btn.hidden = !x;
+  if (!x) return;
+  if (btn.dataset.id === x.m.id) return;
+  btn.dataset.id = x.m.id;
+  const m = x.m, who = x.own ? 'You' : m.who || (x.s && x.s.name) || 'Someone', words = ((m.before || '') + (m.after || '')).replace(/\s+/g, ' ').trim();
+  const top = el('span', 'qneartop');
+  top.append(el('span', 'arrow', up ? '↑' : '↓'), el('b', '', up ? 'Previous' : 'Next'), el('span', 'muted', ' · ' + who + ' · ' + fmt(m.t)));
+  btn.replaceChildren(top, el('span', 'qnearwords', '“' + words + '”'));
+  if (m.note) btn.append(el('span', 'qnearnote', m.note));
+  btn.setAttribute('aria-label', (up ? 'Previous' : 'Next') + ' quote, ' + who + ', at ' + fmt(m.t));
+}
+for (const id of ['qPrev', 'qNext']) $(id).addEventListener('click', () => {
+  const id2 = $(id).dataset.id, x = quoteMarks().find((y) => y.m.id === id2);
+  if (!x) return;
+  const spot = quoteSpots().find((y) => y.m.id === id2), text = $('followText');
+  if (spot) { scrollTextTo(spot.top - text.clientHeight * 0.3); selectQuote(id2, false, true); } else { seek(x.m.t - 3); selectQuote(id2, false, true); }
+});
+// ---- the switch: beside the text, or a list ----
+function showSwitch() {
+  setAttr($('qFollow'), 'aria-pressed', String(settings.quotesView !== 'list'));
+  setAttr($('qList'), 'aria-pressed', String(settings.quotesView === 'list'));
+  document.documentElement.classList.toggle('qlist', settings.quotesView === 'list');
+}
+for (const [id, v] of [['qFollow', 'margin'], ['qList', 'list']]) $(id).addEventListener('click', () => {
+  if (settings.quotesView === v) return;
+  settings.quotesView = v; save(true); showSwitch();
+  const old = $('followText').querySelector(':scope > .deskmargin');
+  if (v === 'list') { if (old) old.remove(); $('qPrev').hidden = $('qNext').hidden = true; }
+  drawn = ''; sync();
+  if (v === 'margin') document.dispatchEvent(new CustomEvent('followquotes'));
+});
+showSwitch();
 // A quote's card in the margin: who made it (a Google Drive mark in a shared book), when, their note,
 // and play, edit (one's own, in the text itself) and copy.
 function callout({ m, own, s }, editing) {

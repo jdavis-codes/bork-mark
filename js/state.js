@@ -66,6 +66,7 @@ export const DEFAULTS = {
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
   follow: true,                  // a wide screen's player shows the text being read (follow.js; its book button turns it off)
+  quotesView: 'margin',          // beside that text, its quotes: margin (in its margin, following it) | list (all, scrolled on their own); desk/layout.js
 };
 export const settings = state.settings = {
   ...DEFAULTS, ...(state.settings || {}),
