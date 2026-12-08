@@ -125,8 +125,15 @@ $('deskBack').addEventListener('click', () => { handAt = 0; nowAt = -1; tick(); 
 
 // ---------- as the reading moves ----------
 let chap = -1, nowAt = -1;   // the chapter lit, and where the now line was put (the index of the card after it)
+// How far along the chapter is, for the timeline's line under the handle (see #deskTicks in index.html).
+function fill() {
+  const f = $('scrub').style.getPropertyValue('--f');
+  if ($('deskTicks').style.getPropertyValue('--f') !== f) $('deskTicks').style.setProperty('--f', f);
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'scrub' && atDesk()) fill(); });   // after dom.js has set the slider's own
 function tick() {
   const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t);
+  fill();
   // the contents: the chapter being read lit, and kept in view
   if (c.i !== chap) {
     chap = c.i;
