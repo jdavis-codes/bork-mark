@@ -37,6 +37,15 @@ export function placeQuote(m, text) {
   delete m.moved;
   return true;
 }
+// A bookmark's quote as characters [a, b) of the book text (for marking it in the text beside the
+// player), or null when it has no place in the text. "…" at either end is not in the book.
+const bare = (str) => str.replace(/^…\s*/, '').replace(/\s*…$/, '');
+export function quoteRange(m, text) {
+  if (!m.loc || m.status !== 'done' || !text || !text.starts.length) return null;
+  if (m.trim) return [m.trim[0], m.trim[1]];
+  const point = text.starts[Math.min(keyOf(m), text.starts.length - 1)];
+  return [point - bare(m.before || '').length, point + bare(m.after || '').length];
+}
 export function requote(m, text) {
   const point = text.starts.length ? text.starts[Math.min(keyOf(m), text.starts.length - 1)] : 0;
   if (m.trim && m.trim[0] <= point && m.trim[1] >= point) {   // trimmed by hand: exactly those characters

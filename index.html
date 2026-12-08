@@ -250,9 +250,10 @@
   /* Back to where it's reading (and the quotes' Back to now): a round button, solid, at the corner. */
   .backnow { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
   .backnow[hidden] { display: none; }
-  .backnow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .backnow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+  .backnow.up svg { transform: rotate(180deg); }   /* the reading is above */
   .backnow:hover { background: var(--soft); }
-  #followBack { align-self: flex-end; margin: -56px 16px 16px 0; position: relative; }
+  #followBack { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2; }
   .followfoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.8rem; }
   .followchecks { display: flex; align-items: center; gap: 3px; height: 40px; }
   .followchecks i { position: relative; width: 6px; height: 100%; }
@@ -340,7 +341,7 @@
   html.desk #author { grid-column: 2; grid-row: 4; padding: 0 32px 16px; }
   html.desk.follow .coverwrap, html.desk.follow #title, html.desk.follow #author { display: none; }
   html.desk.follow #follow {
-    display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: static;
+    display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: relative;
     padding: 8px 32px 12px; border: none;
   }
   html.desk .followtext p { max-width: 62ch; }
@@ -413,10 +414,51 @@
   .desknow::before, .desknow::after { content: ""; height: 2px; background: var(--accent); border-radius: 1px; }
   .desknow::before { width: 10px; }
   .desknow::after { flex: 1; }
-  #deskBack { position: absolute; bottom: 20px; right: 24px; }
+  #deskBack { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); }
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
-  .deskticks i { position: absolute; z-index: 1; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--fg); opacity: 0.55; left: calc(8px + var(--x) * (100% - 16px)); }
-  .deskticks i.theirs { background: var(--warn); opacity: 0.8; }
+  /* above the line: a bookmark for each bookmark, a picture for each picture or table */
+  .deskticks .tickmark { position: absolute; z-index: 1; top: 0; left: calc(8px + var(--x) * (100% - 16px)); width: 8px; height: 11px; margin: 0 0 0 -4px; color: var(--fg); opacity: 0.75; }
+  .deskticks .tickmark.theirs { color: var(--warn); opacity: 0.9; }
+  .deskticks .tickfig { position: absolute; z-index: 1; top: -1px; left: calc(8px + var(--x) * (100% - 16px)); width: 13px; height: 13px; margin-left: -6.5px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
+  #deskQuotes.margin { overflow: hidden; padding: 0; }
+  .deskmargin { position: relative; }
+  .deskcard.callout { position: absolute; left: 6px; right: 6px; margin: 0; gap: 6px; padding: 9px 12px 6px; border-left: 3px solid var(--accent); }
+  .deskcard.callout.theirs { border-left-color: var(--warn); }
+  .calltop { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.82rem; }
+  .calltop .who { flex: none; font-weight: 650; }
+  .calltop .when { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .calltop .avatar { width: 22px; height: 22px; flex: none; font-size: 0.7rem; }
+  .callicon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); }
+  .callicon .pin { margin: 0; width: 8px; height: 11px; }
+  .calltop .drive { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; }
+  .callnote { margin: 0; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .callacts { display: flex; align-items: center; gap: 2px; margin: 0 -6px 0 0; }
+  .callacts .grow { flex: 1; }
+  .callacts button { border: none; padding: 5px; border-radius: 8px; line-height: 0; background: none; color: var(--muted); }
+  .callacts button:hover { background: var(--soft); color: var(--fg); }
+  .callacts svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .callacts .callplay { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: 0.75rem; font-weight: 650; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .callacts .callplay svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+  .deskmore { display: inline-flex; gap: 6px; }
+  .deskchip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; background: var(--card); color: var(--muted); }
+  .deskchip:hover { color: var(--fg); }
+  html.editing #deskQuotes, html.editing .deskrailhead { visibility: hidden; }
+  /* The quotes in the text (follow.js): lit, with a mark at the start (the bookmark over it) and the end. */
+  ::highlight(quotes) { background-color: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .qmark { position: absolute; left: 0; top: 0; width: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+  .qmark.start { margin-left: -3px; }
+  .qmark.end { margin-left: 1px; }
+  .qmark.theirs { background: var(--warn); }
+  .qmark .pin { position: absolute; top: -11px; left: -3px; width: 8px; height: 11px; margin: 0; color: var(--accent); }
+  .qmark.theirs .pin { color: var(--warn); }
+  /* Editing a quote in the text (follow.js): the editor in the text's place, in the text's type. */
+  .followtext .trimmer { max-width: 62ch; }
+  .followtext .passage { font-size: 1.14rem; line-height: 1.75; }
+  .followtext .trimmer .presets { top: 0; background: var(--bg); }
+  .followtext .trimbar { bottom: 12px; }
+  html.editing .followtext { padding-bottom: 16px; }
+  html.editing #followBack { display: none; }   /* the room below the reading would hold Save and Cancel up: sticky stops at the padding */
 
   /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's
      bookmarks, newest first, in as many columns as fit. Wider than the book list on a big screen. */
@@ -1698,13 +1740,13 @@
   <aside id="deskRail" class="deskrail" aria-label="Quotes in this book">
     <div class="deskrailhead"><b>Quotes</b><span id="deskCount" class="muted"></span></div>
     <div id="deskQuotes" class="deskquotes"></div>
-    <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+    <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
   </aside>
   <div id="deskTicks" class="deskticks" aria-hidden="true"></div>
   <aside id="follow" aria-label="The text being read">
     <div class="followhead"><b id="followChapter"></b><span id="followState" class="muted"></span></div>
     <div id="followText" class="followtext"></div>
-    <button id="followBack" type="button" class="backnow" aria-label="Back to where it’s reading" title="Back to where it’s reading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+    <button id="followBack" type="button" class="backnow" aria-label="Back to where it’s reading" title="Back to where it’s reading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <div class="followfoot"><span id="followSum" class="muted"></span><div id="followChecks" class="followchecks" aria-hidden="true"></div></div>
   </aside>
 </main>
