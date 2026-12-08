@@ -271,7 +271,7 @@
   #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip, #deskNow { display: none; }
   html.desk #player {
     display: grid; padding: 0 0 0 60px; gap: 0;   /* the strip (panels.js) in the 60px on the left */
-    grid-template-columns: 264px minmax(0, 1fr) 352px;
+    grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w);
     grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
   }
   html.desk #player > * { min-width: 0; }
@@ -294,14 +294,11 @@
   html.desk #deskRail { padding-top: calc(10px + env(safe-area-inset-top)); }
   html.desk.follow #follow { padding-top: calc(18px + env(safe-area-inset-top)); }
   /* The panels: About this book, Sharing, Search, Figures, Settings. One takes the contents' place, as a
-     desktop app's sidebar does: the first column widens to the panel's width, the text and the quotes
-     easing over to make room (html.paneled, panels.js), and the panel fades in there, down to the
-     bottom bar. Not modal: the player stays in use beside it. On a narrower window the quotes make
-     way while it is open. */
-  html.desk { --panel-w: 400px; }
-  html.desk #player { transition: grid-template-columns 0.28s cubic-bezier(0.2, 0.85, 0.25, 1); }
-  html.desk.paneled #player { grid-template-columns: var(--panel-w) minmax(0, 1fr) 352px; }
-  @media (max-width: 1279px) { html.desk.paneled #player { grid-template-columns: var(--panel-w) minmax(0, 1fr) 0; } html.desk.paneled #deskRail { visibility: hidden; } }
+     desktop app's sidebar does: the same width as the contents (--panel-w, which the first column
+     always is), so nothing beside it moves; the contents fade and the panel fades in over them, down
+     to the bottom bar (html.paneled, panels.js). Not modal: the player stays in use beside it. Both
+     side columns grow a little with the window, so a panel has room and the text keeps its share. */
+  html.desk { --panel-w: clamp(280px, 26vw, 360px); --rail-w: clamp(280px, 26vw, 352px); }
   #deskSide > * { transition: opacity 0.12s; }
   html.desk.paneled #deskSide > * { opacity: 0; pointer-events: none; }
   html.desk dialog.panel, html.desk #settingsDlg.panel {
