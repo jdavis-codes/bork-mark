@@ -186,8 +186,9 @@ function hideNear() { for (const id of ['qPrev', 'qNext']) $(id).classList.remov
 function near(btn, x, up) {
   const was = btn.classList.contains('shown');
   if (!!x !== was) {
-    // scrolling down, one comes in from a little above and goes out a little below; scrolling up, the reverse
-    const off = (down ? 6 : -6) * (x ? -1 : 1) + 'px';
+    // it moves with the text: scrolling down (the text going up), one comes in from a little below and
+    // goes out a little above; scrolling up, the reverse
+    const off = (down ? 6 : -6) * (x ? 1 : -1) + 'px';
     if (x && !calm.matches) { btn.style.transition = 'none'; btn.style.setProperty('--y', off); void btn.offsetWidth; btn.style.transition = ''; }
     else btn.style.setProperty('--y', off);
     btn.classList.toggle('shown', !!x);
