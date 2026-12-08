@@ -287,22 +287,31 @@
   html.desk #deskSide { padding-top: calc(18px + env(safe-area-inset-top)); }
   html.desk #deskRail { padding-top: calc(10px + env(safe-area-inset-top)); }
   html.desk.follow #follow { padding-top: calc(18px + env(safe-area-inset-top)); }
-  /* The panels: About this book, Sharing, Search, Figures, Settings, as a column sliding out of the
-     strip over the contents, down to the bottom bar. Not modal: the player stays in use beside them. */
+  /* The panels: About this book, Sharing, Search, Figures, Settings. One takes the contents' place, as a
+     desktop app's sidebar does: the first column widens to the panel's width, the text and the quotes
+     easing over to make room (html.paneled, panels.js), and the panel fades in there, down to the
+     bottom bar. Not modal: the player stays in use beside it. On a narrower window the quotes make
+     way while it is open. */
+  html.desk { --panel-w: 400px; }
+  html.desk #player { transition: grid-template-columns 0.28s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  html.desk.paneled #player { grid-template-columns: var(--panel-w) minmax(0, 1fr) 352px; }
+  @media (max-width: 1279px) { html.desk.paneled #player { grid-template-columns: var(--panel-w) minmax(0, 1fr) 0; } html.desk.paneled #deskRail { visibility: hidden; } }
+  #deskSide > * { transition: opacity 0.12s; }
+  html.desk.paneled #deskSide > * { opacity: 0; pointer-events: none; }
   html.desk dialog.panel, html.desk #settingsDlg.panel {
     position: fixed; inset: 0 auto var(--deskbar, 84px) 60px; margin: 0; z-index: 7;
-    width: 420px; max-width: calc(100vw - 120px); height: auto; max-height: none;
-    border: none; border-right: 1px solid var(--line); border-radius: 0; transform: none;
-    box-shadow: 10px 0 30px -12px rgba(0, 0, 0, 0.25); overflow-y: auto; overscroll-behavior: contain;
+    width: var(--panel-w); height: auto; max-height: none;
+    border: none; border-right: 1px solid var(--line); border-radius: 0; transform: none; box-shadow: none; background: var(--card);
+    overflow-y: auto; overscroll-behavior: contain;
     padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
-    animation: panel-in 0.24s cubic-bezier(0.2, 0.85, 0.25, 1);
+    animation: panel-in 0.22s 0.08s cubic-bezier(0.2, 0.85, 0.25, 1) both;
   }
-  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing { animation: panel-out 0.18s ease-in forwards; }
+  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing { animation: panel-out 0.14s ease-in forwards; }
   html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before { display: none; }   /* no grab handle */
   html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead { top: calc(-16px - env(safe-area-inset-top)); }
-  @keyframes panel-in { from { transform: translateX(-100%); } }
-  @keyframes panel-out { to { transform: translateX(-100%); } }
-  @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } }
+  @keyframes panel-in { from { opacity: 0; } }
+  @keyframes panel-out { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } html.desk #player { transition: none; } }
   /* The speed and sleep menus (desk/menus.js): a small menu above the button. */
   .deskmenu {
     position: fixed; inset: auto auto 0 0; margin: 0; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;
@@ -335,8 +344,19 @@
   html.desk .transport svg { width: 34px; height: 34px; }
   html.desk #playBtn svg { width: 30px; height: 30px; }
   html.desk #chapterBtn { display: none; }
-  html.desk #scrub { grid-column: 2; grid-row: 5; margin: 14px 32px 0; width: auto; }
-  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 5; margin: 14px 32px 0; height: 32px; position: relative; pointer-events: none; z-index: 1; }
+  /* The timeline: the slider is only its handle here, a small one, and the line, how far along it
+     is and the bookmarks' ticks are drawn under it (#deskTicks, its --f copied from the slider's by
+     desk/layout.js), so a tick never cuts across the handle. */
+  html.desk #scrub { grid-column: 2; grid-row: 5; margin: 14px 32px 0; width: auto; position: relative; z-index: 1; }
+  html.desk #scrub::-webkit-slider-runnable-track { background: transparent; }
+  html.desk #scrub::-moz-range-track, html.desk #scrub::-moz-range-progress { background: transparent; }
+  html.desk #scrub::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; border-width: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.12s; }
+  html.desk #scrub:hover::-webkit-slider-thumb, html.desk #scrub:active::-webkit-slider-thumb { transform: scale(1.2); }
+  html.desk #scrub::-moz-range-thumb { width: 12px; height: 12px; border-width: 2px; }
+  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 5; margin: 14px 32px 0; height: 32px; position: relative; pointer-events: none; z-index: 0; }
+  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; left: 8px; top: 13px; height: 6px; border-radius: 3px; }
+  #deskTicks::before { right: 8px; background: var(--line); }
+  #deskTicks::after { width: calc(var(--f, 0) * (100% - 16px)); background: var(--accent); }
   html.desk .times { grid-column: 2; grid-row: 6; padding: 0 32px calc(12px + env(safe-area-inset-bottom)); }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
   html.desk #tabbar .tabs { height: 52px; grid-auto-columns: 40px; }
@@ -383,7 +403,7 @@
   .desknow::after { flex: 1; }
   #deskBack { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
-  .deskticks i { position: absolute; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--fg); opacity: 0.55; left: calc(13px + var(--x) * (100% - 26px)); }
+  .deskticks i { position: absolute; z-index: 1; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--fg); opacity: 0.55; left: calc(8px + var(--x) * (100% - 16px)); }
   .deskticks i.theirs { background: var(--warn); opacity: 0.8; }
 
   /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's

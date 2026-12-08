@@ -64,6 +64,7 @@ setPresenter({
     for (const id of PANELS) if (id !== d.id && $(id).open) closePanel($(id), true);
     d.classList.remove('closing');
     d.classList.add('panel');
+    document.documentElement.classList.add('paneled');
     if (!d.open) d.show();
     mirror();
     return true;
@@ -76,10 +77,13 @@ setPresenter({
 });
 function closePanel(d, now) {
   if (!d.open || d.classList.contains('closing')) return;
-  const finish = () => { d.classList.remove('closing', 'panel'); d.close(); mirror(); };
+  const finish = () => {
+    d.classList.remove('closing', 'panel'); d.close(); mirror();
+    if (![...PANELS].some((id) => $(id).classList.contains('panel'))) document.documentElement.classList.remove('paneled');
+  };
   if (now || calm.matches) { finish(); return; }
   d.classList.add('closing');
-  setTimeout(finish, 180);
+  setTimeout(finish, 140);   // the panel fades, then the column closes up
 }
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
