@@ -11,7 +11,7 @@ import { queueBusy, runQueue } from './queue.js';
 import { modelState, transcribe, warmModel } from './speech.js';
 import { byWords, canWork, save } from './state.js';
 import { entryAt, findInBook } from './text/book.js';
-import { bookTime } from './ui/dom.js';
+import { bookTime, fmt } from './ui/dom.js';
 
 export const keepAudioChapters = (b) => { if (!b.audioChapters) b.audioChapters = b.chapters.map((c) => ({ start: c.start, title: c.title })); };
 export function chaptersChanged() {
@@ -32,6 +32,7 @@ export const namingChapters = () => !!pass;
 const LISTEN = 25;        // seconds heard at the start of each chapter
 const NEAR_START = 1500;  // characters: how close to a contents entry counts as its beginning
 const CREDITS = [0, 35, 80];   // seconds further into the first chapter to try, past any opening credits
+const AGAIN = [0, 30];         // …and into the others: a second listen when the first finds nothing
 const PACE = 20;          // characters read aloud per second, at the most
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,8 +82,9 @@ async function namingPass(auto) {
       if (ch.src !== 'you' && ch.src !== 'shared') {   // not ones named by hand, here or by whoever shared the book
         say((auto ? 'Naming chapters from the book’s contents: ' : 'Listening to the start of chapter ') + (i + 1) + ' of ' + b.chapters.length + '…');
         // The first chapter usually opens with the title and credits, which are
-        // not in the book's text: listen further in before giving up on it.
-        for (const later of i === 0 ? CREDITS : [0]) {
+        // not in the book's text: listen further in before giving up on it. The
+        // others get a second listen too, and each listen is logged.
+        for (const later of i === 0 ? CREDITS : AGAIN) {
           if (later && ch.start + LISTEN + later + LISTEN > (b.chapters[i + 1] ? b.chapters[i + 1].start : b.duration)) break;   // no further than the chapter runs
           let r;
           naming = true;
@@ -94,7 +96,11 @@ async function namingPass(auto) {
           const at = loc && mine.text.starts.length ? mine.text.starts[Math.min(loc.start, mine.text.starts.length - 1)] : null;
           const entry = at == null ? null : entryAt(mine.meta.toc, at + 200);
           // Heard later, the place found is further into the section by about that much reading.
-          if (entry && at - entry.at <= NEAR_START + later * PACE) {
+          const fits = entry && at - entry.at <= NEAR_START + later * PACE;
+          log('chapter ' + (i + 1) + ' at ' + fmt(ch.start + later) + ': ' + (r.words.length ? 'heard “' + r.words.slice(0, 6).join(' ') + '…”' : 'heard nothing') + ' → '
+            + (!r.words.length ? 'nothing to look for' : at == null ? 'not found in the text' : !entry ? 'found before the contents begin'
+              : fits ? entry.label : (at - entry.at) + ' characters into ' + entry.label + ', not its start'));
+          if (fits) {
             if (entry.label !== ch.title) {
               keepAudioChapters(b);
               ch.title = entry.label; ch.src = 'text'; named++;
