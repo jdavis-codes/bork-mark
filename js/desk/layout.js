@@ -69,16 +69,35 @@ function drawContents() {
   ch.forEach((c, i) => {
     const end = i + 1 < ch.length ? ch[i + 1].start : b.duration, n = b.marks.filter((m) => m.t >= c.start && m.t < end).length;
     const btn = el('button'), marks = el('span', 'marks');
-    btn.type = 'button';
-    for (let k = 0; k < Math.min(n, 3); k++) { const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); marks.append(p); }
-    if (n > 3) marks.append(el('small', '', String(n)));
+    btn.type = 'button'; marks.dataset.n = n;
     btn.append(el('span', 'num', String(i + 1)), el('span', 'name', c.title || (ch.length > 1 ? 'Chapter ' + (i + 1) : b.title)), marks);
     btn.setAttribute('aria-label', (c.title || 'Chapter ' + (i + 1)) + ', ' + fmt(c.start) + (n ? ', ' + n + (n === 1 ? ' bookmark' : ' bookmarks') : ''));
     btn.addEventListener('click', () => seek(c.start));
     if (places[i] && places[i].missing) ol.append(el('li', 'part', places[i].parent));
     const li = el('li', places[i] && places[i].depth ? 'sub' : ''); li.append(btn); ol.append(li);
   });
+  fitMarks();
 }
+// A bookmark for each of a chapter's bookmarks, as many as fit between its name and the edge, the
+// rest as +N. Again whenever the column changes width.
+const PIN_W = 9;   // a bookmark and the gap after it
+function fitMarks() {
+  for (const btn of $('deskContents').querySelectorAll('button')) {
+    const marks = btn.querySelector('.marks'), name = btn.querySelector('.name'), n = Number(marks.dataset.n);
+    marks.replaceChildren();
+    if (!n) continue;
+    const pin = () => { const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); return p; };
+    // the room after the name's own text (not after the space the grid gave it), less the padding and a gap
+    const r = document.createRange();
+    r.selectNodeContents(name);
+    const room = btn.getBoundingClientRect().right - 8 - r.getBoundingClientRect().right - 10;
+    let fit = Math.max(1, Math.floor(room / PIN_W));
+    if (fit < n) fit = Math.max(1, Math.floor((room - 22) / PIN_W));   // leave room for +N
+    for (let k = 0; k < Math.min(n, fit); k++) marks.append(pin());
+    if (n > fit) marks.append(el('small', '', '+' + (n - fit)));
+  }
+}
+new ResizeObserver(() => { if (atDesk()) fitMarks(); }).observe($('deskContents'));
 
 // ---------- the quotes, as the text's margin ----------
 // A card beside each quote in the passage, level with its start, pushed down where they would meet,
