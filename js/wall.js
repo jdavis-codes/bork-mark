@@ -122,6 +122,7 @@ export function renderWall() {
     return;
   }
   for (const { b, m } of shown) list.append(card(b, m));
+  tile();
   if (trim && trim.host === wallHost) paintTrim();   // the highlight and handles, once the card is laid out
 }
 
@@ -169,6 +170,29 @@ function quoteOf(m) {
   return el('p', 'muted wallwait', WAITING[m.status] || 'Not in the book text.');
 }
 
+// The wall's tiling (#wallList in index.html): each card spans as many of the grid's 2px rows as it
+// is tall, kept so by a ResizeObserver as it changes (opened, trimmed, a note added), and an opened
+// quote spans two columns when the list has two. CSS-Tricks' "masonry with grid rows": columns
+// would rebalance on every change and cannot span two; grid's own masonry is not in iOS yet.
+const ROW = 2, GAP = 12;
+// (each answered at the next frame: a change made in the observer's own turn, which may resize
+// another card, is what WebKit reports as a ResizeObserver loop)
+const sizer = new ResizeObserver((seen) => requestAnimationFrame(() => { for (const e of seen) if (e.target.isConnected) span(e.target); }));
+function span(c) {
+  const n = 'span ' + Math.ceil((c.getBoundingClientRect().height + GAP) / ROW);
+  if (c.style.gridRowEnd !== n) c.style.gridRowEnd = n;
+}
+function widen() {
+  const list = $('wallList'), two = getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length > 1;
+  for (const c of list.querySelectorAll('.wallcard')) c.classList.toggle('wide', two && opened.has(c.dataset.id) && !c.classList.contains('trimming'));
+}
+function tile() {
+  sizer.disconnect();
+  widen();
+  for (const c of $('wallList').querySelectorAll('.wallcard')) { span(c); sizer.observe(c); }
+}
+new ResizeObserver(() => requestAnimationFrame(widen)).observe($('wallList'));   // the window narrowed to one column, or widened
+
 function card(b, m) {
   const c = chapterAt(b, m.t), box = el('article', 'wallcard' + (isNew(m) ? ' new' : ''));
   box.dataset.id = m.id;
@@ -190,7 +214,7 @@ function card(b, m) {
     if (opened.has(m.id)) quote.classList.remove('clamped');
     quote.setAttribute('role', 'button'); quote.tabIndex = 0;
     const label = () => quote.setAttribute('aria-label', (quote.classList.contains('clamped') ? 'Show all of' : 'Collapse') + ' this quote');
-    const open = () => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); };
+    const open = () => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); widen(); };
     label();
     quote.addEventListener('click', open);
     quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
