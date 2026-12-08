@@ -412,8 +412,7 @@
   .qswitch svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   /* the nearest quotes above and below what is on screen, pinned over the margin */
   .qnear { position: absolute; left: 14px; right: 32px;   /* the cards' edges (.deskmargin) */ display: grid; gap: 3px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; font-size: 0.8rem; color: var(--fg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1); cursor: pointer; }
-  .qnear { opacity: 0; transform: translateY(var(--from, 6px)); pointer-events: none !important; transition: opacity 0.18s, transform 0.18s; }
-  .qnear.prev { --from: -6px; }
+  .qnear { opacity: 0; transform: translateY(var(--y, 6px)); pointer-events: none !important; transition: opacity 0.18s, transform 0.18s; }   /* --y: set by the way the text is scrolling (desk/layout.js) */
   .qnear.shown { opacity: 1; transform: none; pointer-events: auto !important; }
   .qnear.swap { animation: near-in 0.22s ease-out; }
   @keyframes near-in { from { opacity: 0.2; } }
