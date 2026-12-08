@@ -243,9 +243,13 @@
   .followtext p { margin: 0 0 1em; max-width: 64ch; font-family: Georgia, "Iowan Old Style", serif; font-size: 1.14rem; line-height: 1.75; }
   .followtext .sent { cursor: pointer; border-radius: 4px; transition: color 0.4s, background-color 0.4s; }
   .followtext .sent:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  /* Selectable, unlike the rest of the app: Safari draws no highlight (the quotes', follow.js) on text that can't be selected */
+  .followtext { -webkit-user-select: text; user-select: text; }
   .followtext .sent.read { color: var(--muted); }
-  .followtext .sent.now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
-  .followtext.unsure .sent.now { background: none; box-shadow: none; outline: 1.5px dashed var(--muted); outline-offset: 2px; }
+  /* the sentence being read: underlined, so the quotes' highlights (follow.js) keep their colour under
+     it; dashed while the place is only a guess ("Finding the place…") */
+  .followtext .sent.now { text-decoration: underline 2px var(--accent); text-underline-offset: 6px; text-decoration-skip-ink: none; }
+  .followtext.unsure .sent.now { text-decoration-style: dashed; text-decoration-color: var(--muted); }
   .followtext .sent.marked { background-image: linear-gradient(transparent 62%, var(--tint) 62%); }
   /* Back to where it's reading (and the quotes' Back to now): a round button, solid, at the corner. */
   .backnow { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }

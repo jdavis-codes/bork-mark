@@ -151,12 +151,23 @@ export function readerColor(s) {
 }
 // The highlight's paint: a name per colour and layer, made as they are needed. Quotes of one colour
 // that overlap go on separate layers, so where they overlap the colour deepens.
+// Its colour is written out as rgba: Safari drops a highlight whose colour uses a CSS variable or
+// color-mix(), so the accent (which changes with the theme) is read from the page first.
 const painted = new Set(), paint = document.head.appendChild(document.createElement('style'));
+const probe = document.createElement('i');
+function rgba(colour, alpha) {
+  probe.style.color = colour; document.body.append(probe);
+  const m = getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0];
+  probe.remove();
+  return 'rgba(' + m[0] + ', ' + m[1] + ', ' + m[2] + ', ' + alpha + ')';
+}
 function paintName(colour, layer) {
-  const name = 'q' + (colour === 'var(--accent)' ? 'me' : colour.slice(1)) + '-' + layer;
-  if (!painted.has(name)) { painted.add(name); paint.sheet.insertRule('::highlight(' + name + ') { background-color: color-mix(in srgb, ' + colour + ' 14%, transparent); }'); }
+  const fill = rgba(colour, 0.16), name = 'q' + fill.replace(/\D+/g, '-') + 'l' + layer;
+  if (!painted.has(name)) { painted.add(name); paint.sheet.insertRule('::highlight(' + name + ') { background-color: ' + fill + '; }'); }
   return name;
 }
+// the accent is another colour in the dark theme: paint the quotes again
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (shown && following() && !editing()) markQuotes(); });
 let selected = null, pointed = null;   // the quote picked (a click on its card) and the one pointed at: its start and end are marked
 export function selectQuote(id, hover, keep) {   // a click picks it, or lets it go if it was picked; keep: picks it either way
   if (hover) pointed = id; else { selected = keep || selected !== id ? id : null; pointed = null; }
