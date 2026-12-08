@@ -30,6 +30,17 @@ window.addEventListener('pagehide', flushLog);
 export const detail = CHANNEL === 'release' ? () => {} : (msg) => log('· ' + msg);
 export const mb = (bytes) => (bytes / 1048576).toFixed(1) + ' MB';
 log('--- app opened' + ((window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) ? ' (home screen)' : ' (browser)'));
+// ---------- a page that stopped running ----------
+// iOS freezes a hidden Home Screen app that plays nothing: no timer runs, and work in hand waits
+// until the app is back (naming chapters, 2026-12-08). Seen in the log only as a gap, so a clock
+// that ticks every 2 s says when a tick came much later than that.
+let tickAt = Date.now(), tickHidden = false;
+setInterval(() => {
+  const now = Date.now(), gap = now - tickAt;
+  if (gap > 6000) detail('page was frozen for ' + Math.round(gap / 1000) + ' s' + (tickHidden ? ', while hidden' : ''));
+  tickAt = now; tickHidden = document.visibilityState === 'hidden';
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tickHidden = true; });
 
 // ---------- how the last session ended ----------
 // A page that closes normally says goodbye (pagehide). One that iOS ends does

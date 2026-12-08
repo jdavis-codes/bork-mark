@@ -1,7 +1,7 @@
 // The Settings sheet.
 
 import { formatCitation, STYLES } from './cite.js';
-import { logLines } from './log.js';
+import { log, logLines } from './log.js';
 import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
@@ -76,7 +76,18 @@ function renderCitePreview() {
     { style: $('citeStyle').value, audioTime: $('citeTime').checked, audioText: wording })
     : formatCitation(CITE_SAMPLE, { style: $('citeStyle').value, audioTime: $('citeTime').checked, audioText: wording });
 }
+// The settings as one line, for the log and its copies: what was set is half of working out
+// what happened.
+const settingsLine = () => 'settings: ' + JSON.stringify(settings);
+log(settingsLine());
+// The settings that differ between two copies, as `name: old -> new`.
+function changedSettings(before) {
+  const now = JSON.parse(JSON.stringify(settings));
+  return Object.keys({ ...before, ...now }).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(now[k]))
+    .map((k) => k + ': ' + JSON.stringify(before[k]) + ' -> ' + JSON.stringify(now[k]));
+}
 function readSettings() {
+  const before = JSON.parse(JSON.stringify(settings));
   const was = JSON.stringify(settings.capture), runtime = settings.speechRuntime + settings.speechModel, heard = EVENT_SOUNDS.map(soundChoice), loud = settings.soundVolume;
   for (const [id, obj, key] of SLIDERS) obj[key] = Number($(id).value);
   settings.next.action = $('nextAction').value; settings.prev.action = $('prevAction').value;
@@ -99,6 +110,8 @@ function readSettings() {
   const changed = EVENT_SOUNDS.findIndex((id, k) => settings[id] !== heard[k]);
   if (settings.sounds && (changed >= 0 || settings.soundVolume !== loud)) retuneSounds(['mark', 'fwd', 'figure'][Math.max(0, changed)]);
   save(true);
+  const differ = changedSettings(before);
+  if (differ.length) log('setting changed: ' + differ.join(', '));
   if (settings.speechRuntime + settings.speechModel !== runtime) toast(restartModel() ? 'Speech model loading again' : 'Applies when the app is next opened');
   renderSettings(); setMediaSession(); runQueue();
   if (JSON.stringify(settings.capture) !== was) requoteAll();
@@ -126,7 +139,7 @@ function recentLines(ms) {
   return logLines.slice(k);
 }
 async function copyLog(ms, said) {
-  const text = recentLines(ms).join('\n') + '\n' + navigator.userAgent;
+  const text = recentLines(ms).join('\n') + '\n' + settingsLine() + '\n' + navigator.userAgent;
   try { await navigator.clipboard.writeText(text); toast(said); } catch (e) { toast('Copy failed', 'warn'); }
 }
 $('logCopy').addEventListener('click', () => copyLog(0, 'Log copied'));

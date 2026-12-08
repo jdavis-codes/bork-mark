@@ -234,11 +234,19 @@ $('scrub').addEventListener('input', () => {
 $('scrub').addEventListener('change', () => { scrubbing = false; seek(Number($('scrub').value)); });
 
 // Starts playback, and checks a few seconds later that audio is really
-// moving. Safari can report "playing" while nothing comes out.
+// moving. Safari can report "playing" while nothing comes out. `tries` counts the attempts.
 let wantPlaying = false, playCheck = null;
-export function play(isRetry) {
+// Where the book was at its last `playing` (or seek): it is moving once it has gone past that.
+// Not the place at the call: after a hold the book's place is set as it loads, which looked
+// like movement and hid a book that never started (an iPhone, 2026-12-08).
+let playingFrom = null;
+audio.addEventListener('playing', () => { if (!holding()) playingFrom = audio.currentTime; });
+audio.addEventListener('seeked', () => { if (!holding() && playingFrom != null) playingFrom = audio.currentTime; });
+const bookMoving = () => !audio.paused && playingFrom != null && audio.currentTime > playingFrom;
+export function play(tries = 0) {
   if (!cur) return;
   wantPlaying = true;
+  playingFrom = null;
   if (holding()) {   // the book goes back into its player; `loadedmetadata` above finds the place
     cur.book.position = bookTime();
     endHold();
@@ -246,26 +254,40 @@ export function play(isRetry) {
     log('hold: off, the book is back at ' + fmt(cur.book.position));
   }
   primeSounds();
-  const from = audio.currentTime;
   const p = audio.play();
-  if (p) p.catch((e) => { log('play() refused: ' + e.name + ': ' + e.message); if (!isRetry) toast('Couldn’t start playing', 'warn'); });
+  // An AbortError is a play overtaken by a pause or a new load: nothing to tell.
+  if (p) p.catch((e) => { log('play() refused: ' + e.name + ': ' + e.message); if (!tries && wantPlaying && e.name !== 'AbortError') toast('Couldn’t start playing', 'warn'); });
   clearTimeout(playCheck);
+  const hidden = document.visibilityState === 'hidden';
   playCheck = setTimeout(() => {
-    if (!cur || !wantPlaying) return;
-    if (!audio.paused && audio.currentTime !== from) return;   // playing normally
+    if (!cur || !wantPlaying || bookMoving()) return;
     log('playback is not moving (paused=' + audio.paused + ', readyState=' + audio.readyState + ', networkState=' + audio.networkState
       + ', error=' + (audio.error ? audio.error.code : 'none') + ')');
-    // Locked, there is nothing more to try; unstick() runs when the app is next on screen.
-    if (document.visibilityState === 'hidden' || isRetry) return;
-    unstick();
-  }, 2500);
+    if (document.visibilityState === 'hidden') { relaunch(tries); return; }
+    if (!tries) unstick();
+  }, hidden ? 2000 : 2500);
 }
 // What works by hand when audio is stuck: pause, then play again.
 function unstick() {
   if (!cur || !wantPlaying) return;
   log('restarting stuck playback');
   audio.pause();
-  play(true);
+  play(1);
+}
+// Locked, a play from the lock screen after a hold once loaded the book's length and no further,
+// and nothing played (an iPhone, 2026-12-08): with neither the book nor the silence playing, iOS
+// soon stops the page. So the book is loaded afresh, twice, and then the pause is taken back up,
+// so the lock screen says "paused" and its play button can try again.
+function relaunch(tries) {
+  if (tries < 2) {
+    log('locked and not playing: the book loaded again (try ' + (tries + 1) + ')');
+    audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;   // `loadedmetadata` puts it back at its place
+    play(tries + 1);
+  } else {
+    log('locked and the book would not start: paused again');
+    pause();
+    if (audio.paused) syncPlayState();
+  }
 }
 export function pause() {
   wantPlaying = false;
