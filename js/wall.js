@@ -66,9 +66,10 @@ function entries() {
   return out.sort(by);
 }
 const wallOrder = () => (ORDERS[settings.wallOrder] ? settings.wallOrder : 'new');
-$('wallSort').addEventListener('click', () => {
+const sortBtn = $('wallSort');   // kept: it is taken out with the filters and put back (renderFilters)
+sortBtn.addEventListener('click', () => {
   const order = wallOrder();
-  showMenu($('wallSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.wallOrder = key; save(true); renderWall(); } })));
+  showMenu(sortBtn.getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.wallOrder = key; save(true); renderWall(); } })), { clear: wide.matches });
 });
 
 // ---------- the switch between Books and Quotes ----------
@@ -120,7 +121,7 @@ export function renderWall() {
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
   renderFilters(n);
-  $('wallSort').classList.toggle('on', wallOrder() !== 'new');
+  sortBtn.classList.toggle('on', wallOrder() !== 'new');
   const list = $('wallList'), shown = entries();
   list.textContent = '';
   $('wallAllSeen').hidden = !(view.show === 'new' && shown.length > 1);
@@ -152,6 +153,7 @@ function renderFilters(n) {
   };
   pill('New' + (n ? ' ' + n : ''), view.show === 'new', () => { view.show = 'new'; renderWall(); });
   pill('All', view.show === 'all', () => { view.show = 'all'; renderWall(); });
+  row.append(sortBtn);   // the order, beside which bookmarks
   row.append(el('span', 'wallsep'));
   for (const b of state.books) {
     const count = b.marks.filter((m) => view.show === 'all' || isNew(m)).length;

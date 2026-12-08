@@ -125,6 +125,7 @@
   html.arranging, html.arranging * { cursor: grabbing; }
   #menuShade { position: fixed; inset: 0; z-index: 6; background: rgba(0, 0, 0, 0.18); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fadein 0.18s; pointer-events: none; }
   #menuShade.live { pointer-events: auto; }
+  #menuShade.clear { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   #menu {
     position: fixed; z-index: 8; min-width: 200px; padding: 6px; border-radius: 14px; background: var(--card);
     border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28); animation: menuin 0.2s cubic-bezier(0.2, 0.85, 0.25, 1);
