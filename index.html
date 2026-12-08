@@ -276,7 +276,36 @@
      read in the middle (or the cover, with the text turned off), the book's quotes on the right, and
      the controls in a bar along the bottom, lined up with the three columns: the transport under the
      contents, the timeline under the text, the tabs and Bookmark under the quotes. */
-  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip, #deskNow { display: none; }
+  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip, #deskNow, #libStrip, #libBar { display: none; }
+  /* The library on a wide screen, in the player's frame (desk/libbar.js): the strip on the left, and the
+     mini player as the player's bar, its three parts under the player's three columns. */
+  html.desklib body { padding-left: 60px; }
+  html.desklib #libStrip { display: flex; flex-direction: column; align-items: center; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 60px; z-index: 6;
+    padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line); }
+  html.desklib .libhead { left: 60px; padding-left: max(16px, calc((100vw - 60px - 1180px) / 2)); padding-right: max(16px, calc((100vw - 60px - 1180px) / 2)); }
+  html.desklib #libFoot { left: 60px; }
+  html.desklib .libhead #settingsBtn { display: none; }   /* it is in the strip */
+  html.desklib #libFoot::before { display: none; }
+  html.desklib #mini { display: grid; grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w); grid-template-rows: auto auto; padding: 0 0 env(safe-area-inset-bottom); }
+  html.desklib #mini[hidden] { display: none; }
+  html.desklib #mini .bar, html.desklib #miniMark, html.desklib #miniPlay { display: none; }
+  html.desklib #mini .minirow, html.desklib #libBar { display: contents; }
+  html.desklib #miniOpen { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 12px 0 16px; }
+  .libtransport { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 18px; padding-top: 10px; }
+  .libtransport button { border: none; background: none; padding: 6px; border-radius: 50%; line-height: 0; color: var(--fg); }
+  .libtransport svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .libtransport .skiplabel { font: 600 7.5px -apple-system, sans-serif; fill: currentColor; stroke: none; }
+  #libPlay { background: var(--fg); color: var(--bg); padding: 10px; }
+  #libPlay svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+  .libline { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 32px 8px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #libTrack { position: relative; flex: 1; height: 32px; cursor: pointer; touch-action: none; }
+  #libTrack .tick { pointer-events: auto; }
+  .libtools { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 4px; padding-right: 20px; }
+  .libtools #libSpeed, .libtools #libSleep { display: grid; justify-items: center; gap: 1px; width: 40px; padding: 4px 0; border: none; background: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.15; }
+  .libtools #libSpeed span, .libtools #libSleep span { min-height: 1.15em; }
+  .libtools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #libMark { margin-left: auto; height: 48px; padding: 0 22px; font-size: 1rem; }
+  html.desklib body.has-mini { --foot: 96px; padding-bottom: 110px; }
   html.desk #player {
     display: grid; padding: 0 0 0 60px; gap: 0;   /* the strip (panels.js) in the 60px on the left */
     grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w);
@@ -290,14 +319,14 @@
     display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 60px; z-index: 8;
     padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line);
   }
-  #deskStrip button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--muted); }
-  #deskStrip button[hidden] { display: none; }
-  #deskStrip button:hover { background: var(--soft); color: var(--fg); }
-  #deskStrip button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
-  #deskStrip button.off { opacity: 0.35; }
-  #deskStrip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #deskStrip .gap { height: 10px; flex: none; }
-  #deskStrip .end { flex: 1; }
+  .deskstrip button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--muted); }
+  .deskstrip button[hidden] { display: none; }
+  .deskstrip button:hover { background: var(--soft); color: var(--fg); }
+  .deskstrip button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
+  .deskstrip button.off { opacity: 0.35; }
+  .deskstrip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .deskstrip .gap { height: 10px; flex: none; }
+  .deskstrip .end { flex: 1; }
   html.desk #deskSide { padding-top: calc(18px + env(safe-area-inset-top)); }
   html.desk #deskRail { padding-top: calc(10px + env(safe-area-inset-top)); }
   html.desk.follow #follow { padding-top: calc(18px + env(safe-area-inset-top)); }
@@ -371,14 +400,14 @@
      same place as the two lines (Chromium put its handle a few pixels off where it says it is) */
   html.desk #scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border: none; box-shadow: none; opacity: 0; }
   html.desk #scrub::-moz-range-thumb { width: 14px; height: 14px; border: none; opacity: 0; }
-  #deskTicks .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
+  #deskTicks .dot, #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
   #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it (desk/layout.js) */
   /* split: the played part and the rest are each a line with round ends, apart where the handle is */
   html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 2; }   /* over the slider, so its marks take clicks; the rest lets them through */
-  #deskTicks { --at: calc(7px + var(--f, 0) * (100% - 14px)); }   /* the handle's middle (the slider's own, unseen, is 14px) */
-  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
-  #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
-  #deskTicks::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
+  #deskTicks, #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }   /* the handle's middle (the slider's own, unseen, is 14px) */
+  #deskTicks::before, #deskTicks::after, #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
+  #deskTicks::after, #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
+  #deskTicks::before, #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
   html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
   html.desk #overall { display: none; }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
@@ -2305,6 +2334,20 @@
     <button id="miniPlay" class="round" aria-label="Play">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path id="miniPlayIcon" d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>
     </button>
+    <!-- On a wide screen, the rest of the player's bar (js/desk/libbar.js): the library has the same bar as the player -->
+    <div id="libBar" class="libbar">
+      <div class="libtransport">
+        <button id="libBack" type="button" aria-label="Back 30 seconds"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><text x="12" y="14.8" text-anchor="middle" class="skiplabel">30</text></svg></button>
+        <button id="libPlay" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+        <button id="libFwd" type="button" aria-label="Forward 30 seconds"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text x="12" y="14.8" text-anchor="middle" class="skiplabel">30</text></svg></button>
+      </div>
+      <div class="libline"><span id="libElapsed"></span><div id="libTrack" class="deskticks"></div><span id="libRemaining"></span></div>
+      <div class="libtools">
+        <button id="libSpeed" type="button" aria-label="Playback speed"><span id="libSpeedLabel">1×</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 17a8.5 8.5 0 1 1 14.8 0"/><path d="M12 14.5l4-5.5"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
+        <button id="libSleep" type="button" aria-label="Sleep timer"><span id="libSleepLabel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+        <button id="libMark" type="button" class="primary">Bookmark</button>
+      </div>
+    </div>
   </div>
 </div>
 </div>

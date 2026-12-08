@@ -34,6 +34,7 @@ import './js/wall.js';
 import './js/desk/layout.js';
 import './js/desk/panels.js';
 import './js/desk/menus.js';
+import './js/desk/libbar.js';
 import './js/phone/menus.js';
 
 // No pinch zoom: the app is laid out for the screen, like a native one. iOS
