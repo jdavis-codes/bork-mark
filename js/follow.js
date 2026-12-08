@@ -6,7 +6,7 @@ import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
 import { save, settings } from './state.js';
 import { paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
-import { quoteRange } from './quotes.js';
+import { keyOf, quoteRange } from './quotes.js';
 import { $, audio, bookPaused, bookTime, el, fmt, setText } from './ui/dom.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
@@ -141,13 +141,38 @@ function charAt(p) {
   const node = S[lo].node.lastChild;
   return { node, offset: Math.max(0, Math.min(node.length, p - S[lo].a)) };
 }
+// Each reader has a colour: one's own is the accent; the others' come from READERS, in the order
+// their files arrived (desk/layout.js uses the same for their cards and their marks on the timeline).
+const READERS = ['#d97706', '#2563eb', '#9333ea', '#db2777', '#0d9488', '#65a30d'];
+export function readerColor(s) {
+  if (!s) return 'var(--accent)';
+  const i = (cur.shared || []).indexOf(s);
+  return READERS[(i < 0 ? 0 : i) % READERS.length];
+}
+// The highlight's paint: a name per colour and layer, made as they are needed. Quotes of one colour
+// that overlap go on separate layers, so where they overlap the colour deepens.
+const painted = new Set(), paint = document.head.appendChild(document.createElement('style'));
+function paintName(colour, layer) {
+  const name = 'q' + (colour === 'var(--accent)' ? 'me' : colour.slice(1)) + '-' + layer;
+  if (!painted.has(name)) { painted.add(name); paint.sheet.insertRule('::highlight(' + name + ') { background-color: color-mix(in srgb, ' + colour + ' 14%, transparent); }'); }
+  return name;
+}
+let selected = null, pointed = null;   // the quote picked (a click on its card) and the one pointed at: its start and end are marked
+export function selectQuote(id, hover, keep) {   // a click picks it, or lets it go if it was picked; keep: picks it either way
+  if (hover) pointed = id; else { selected = keep || selected !== id ? id : null; pointed = null; }
+  drawEnds();
+}
+export const selectedQuote = () => selected;
 function markQuotes() {
   const box = $('followText');
   box.querySelectorAll('.qmark').forEach((n) => n.remove());
   spots = [];
+  if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
   if (!shown || !shown.sents.length) return;
-  const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b, ranges = [];
-  const place = (cls, x, y, h) => { const n = el('span', 'qmark ' + cls); n.style.transform = 'translate(' + (x - base.left) + 'px, ' + (y - base.top + st) + 'px)'; n.style.height = h + 'px'; box.append(n); return n; };
+  const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b;
+  const at = (rect) => ({ x: rect.left - base.left, right: rect.right - base.left, y: rect.top - base.top + st, h: rect.height });
+  const layers = new Map();   // colour -> [ends of the quotes on each layer]
+  const groups = new Map();   // highlight name -> ranges
   for (const x of quoteMarks()) {
     const r = quoteRange(x.m, cur.text);
     if (!r || r[1] <= first || r[0] >= last) continue;
@@ -155,16 +180,35 @@ function markQuotes() {
     try { range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset); } catch (e) { continue; }
     const rects = [...range.getClientRects()].filter((q) => q.width > 0);
     if (!rects.length) continue;
-    ranges.push(range);
-    const top = rects[0], end = rects[rects.length - 1];
-    const start = place('start' + (x.own ? '' : ' theirs'), top.left, top.top, top.height);
-    start.dataset.id = x.m.id;
-    if (r[0] >= first) start.append(pinIcon());
-    if (r[1] <= last) place('end' + (x.own ? '' : ' theirs'), end.right, end.top, end.height);
-    spots.push({ ...x, top: top.top - base.top + st });
+    const colour = readerColor(x.s), ends = layers.get(colour) || [];
+    let layer = ends.findIndex((e) => e <= r[0]);
+    if (layer < 0) { layer = ends.length; ends.push(0); }
+    ends[layer] = r[1]; layers.set(colour, ends);
+    const name = paintName(colour, layer);
+    groups.set(name, (groups.get(name) || []).concat(range));
+    // the bookmark at the word it was made at (or moved to)
+    const key = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
+    if (key >= first && key < last) {
+      const k = charAt(key), kr = document.createRange();
+      kr.setStart(k.node, k.offset); kr.setEnd(k.node, Math.min(k.node.length, k.offset + 1));
+      const kq = kr.getClientRects()[0];
+      if (kq) { const pin = el('span', 'qmark key'); pin.append(pinIcon()); pin.style.color = colour; pin.style.transform = 'translate(' + (kq.left - base.left) + 'px, ' + (kq.top - base.top + st) + 'px)'; pin.style.height = kq.height + 'px'; box.append(pin); }
+    }
+    spots.push({ ...x, colour, top: rects[0].top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
-  if (window.CSS && CSS.highlights && window.Highlight) CSS.highlights.set('quotes', new Highlight(...ranges));
+  if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
+  drawEnds();
   document.dispatchEvent(new CustomEvent('followquotes'));
+}
+// The start and end of the picked (or pointed at) quote, as marks at its edges.
+function drawEnds() {
+  const box = $('followText');
+  box.querySelectorAll('.qmark.edge').forEach((n) => n.remove());
+  const id = pointed || selected, x = spots.find((y) => y.m.id === id);
+  if (!x) return;
+  const edge = (cls, left, p) => { const n = el('span', 'qmark edge ' + cls); n.style.background = x.colour; n.style.transform = 'translate(' + left + 'px, ' + p.y + 'px)'; n.style.height = p.h + 'px'; box.append(n); };
+  if (x.start) edge('start', x.start.x, x.start);
+  if (x.end) edge('end', x.end.right, x.end);
 }
 window.addEventListener('resize', () => { if (shown && following() && !editing()) markQuotes(); });
 
@@ -187,7 +231,7 @@ const editing = () => !!(trim && trim.host === followHost);
 export function editInText(m) {
   if (!cur || !cur.text) return;
   document.documentElement.classList.add('editing');
-  if (window.CSS && CSS.highlights) CSS.highlights.delete('quotes');   // the reading's marks go while the editor is there
+  if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);   // the reading's marks go while the editor is there
   startTrim(m, cur.text, followHost);
   if (!editing()) { document.documentElement.classList.remove('editing'); return; }
   const box = $('followText'), firstIn = box.querySelector('.w.in');

@@ -359,16 +359,21 @@
   /* The timeline: the slider is only its handle here, a small one, and the line, how far along it
      is and the bookmarks' ticks are drawn under it (#deskTicks, its --f copied from the slider's by
      desk/layout.js), so a tick never cuts across the handle. */
-  html.desk #scrub { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); width: auto; position: relative; z-index: 1; }
+  html.desk #scrub { grid-column: 2; grid-row: 6; margin: 0 84px calc(20px + env(safe-area-inset-bottom)); width: auto; position: relative; z-index: 1; }
   html.desk #scrub::-webkit-slider-runnable-track { background: transparent; }
   html.desk #scrub::-moz-range-track, html.desk #scrub::-moz-range-progress { background: transparent; }
-  html.desk #scrub::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; border-width: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.12s; }
-  html.desk #scrub:hover::-webkit-slider-thumb, html.desk #scrub:active::-webkit-slider-thumb { transform: scale(1.2); }
-  html.desk #scrub::-moz-range-thumb { width: 12px; height: 12px; border-width: 2px; }
-  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 0; }
-  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; left: 8px; top: 13px; height: 6px; border-radius: 3px; }
-  #deskTicks::before { right: 8px; background: var(--line); }
-  #deskTicks::after { width: calc(var(--f, 0) * (100% - 16px)); background: var(--accent); }
+  /* the slider's own handle is there to be dragged but not seen: the dot is drawn under it, from the
+     same place as the two lines (Chromium put its handle a few pixels off where it says it is) */
+  html.desk #scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border: none; box-shadow: none; opacity: 0; }
+  html.desk #scrub::-moz-range-thumb { width: 14px; height: 14px; border: none; opacity: 0; }
+  #deskTicks .dot { position: absolute; top: 9px; left: var(--at); width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
+  html.desk #player:has(#scrub:hover, #scrub:active) #deskTicks .dot { transform: scale(1.2); }
+  /* split: the played part and the rest are each a line with round ends, apart where the handle is */
+  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(20px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 0; }
+  #deskTicks { --at: calc(7px + var(--f, 0) * (100% - 14px)); }   /* the handle's middle: it is 14px */
+  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
+  #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - 11px - 2px)); background: var(--accent); }
+  #deskTicks::before { left: calc(var(--at) + 11px); right: 2px; background: var(--line); }
   html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
   html.desk #overall { display: none; }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
@@ -416,22 +421,23 @@
   .desknow::after { flex: 1; }
   #deskBack { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); }
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
-  /* above the line: a bookmark for each bookmark, a picture for each picture or table */
-  .deskticks .tickmark { position: absolute; z-index: 1; top: 0; left: calc(8px + var(--x) * (100% - 16px)); width: 8px; height: 11px; margin: 0 0 0 -4px; color: var(--fg); opacity: 0.75; }
-  .deskticks .tickmark.theirs { color: var(--warn); opacity: 0.9; }
-  .deskticks .tickfig { position: absolute; z-index: 1; top: -1px; left: calc(8px + var(--x) * (100% - 16px)); width: 13px; height: 13px; margin-left: -6.5px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* under the line: a bookmark for each bookmark, a picture for each picture or table; a click goes there */
+  .deskticks .tick { position: absolute; top: 34px; left: calc(7px + var(--x) * (100% - 14px)); box-shadow: none; outline-offset: 0; transform: translateX(-50%); display: grid; place-items: center; padding: 3px 4px; border: none; border-radius: 5px; background: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; }
+  .deskticks .tick:hover { background: var(--soft); }
+  .deskticks .tick .pin { width: 8px; height: 11px; margin: 0; color: inherit; }
+  .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
   #deskQuotes.margin { overflow: hidden; padding: 0; }
   .deskmargin { position: relative; }
-  .deskcard.callout { position: absolute; left: 6px; right: 6px; margin: 0; gap: 6px; padding: 9px 12px 6px; border-left: 3px solid var(--accent); }
-  .deskcard.callout.theirs { border-left-color: var(--warn); }
+  .deskcard.callout { position: absolute; left: 6px; right: 6px; margin: 0; gap: 6px; padding: 9px 12px 6px; cursor: default; }
+  .deskcard.callout.picked { border-color: color-mix(in srgb, var(--fg) 35%, var(--line)); }
+  .calltop span.avatar { background: var(--who, var(--soft)); color: #fff; }
   .calltop { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.82rem; }
   .calltop .who { flex: none; font-weight: 650; }
   .calltop .when { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .calltop .avatar { width: 22px; height: 22px; flex: none; font-size: 0.7rem; }
   .callicon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); }
   .callicon .pin { margin: 0; width: 8px; height: 11px; }
-  .calltop .drive { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; }
   .callnote { margin: 0; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
   .callacts { display: flex; align-items: center; gap: 2px; margin: 0 -6px 0 0; }
   .callacts .grow { flex: 1; }
@@ -444,14 +450,14 @@
   .deskchip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; background: var(--card); color: var(--muted); }
   .deskchip:hover { color: var(--fg); }
   html.editing #deskQuotes, html.editing .deskrailhead { visibility: hidden; }
-  /* The quotes in the text (follow.js): lit, with a mark at the start (the bookmark over it) and the end. */
-  ::highlight(quotes) { background-color: color-mix(in srgb, var(--accent) 15%, transparent); }
-  .qmark { position: absolute; left: 0; top: 0; width: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
-  .qmark.start { margin-left: -3px; }
-  .qmark.end { margin-left: 1px; }
-  .qmark.theirs { background: var(--warn); }
-  .qmark .pin { position: absolute; top: -11px; left: -3px; width: 8px; height: 11px; margin: 0; color: var(--accent); }
-  .qmark.theirs .pin { color: var(--warn); }
+  /* The quotes in the text (follow.js): each whole quote lit in its reader's colour (highlights made
+     there, deepening where quotes overlap), a bookmark over the word it was made at, and the start
+     and end of the quote whose card is pointed at or picked. */
+  .qmark { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .qmark.key { width: 0; }
+  .qmark.key .pin { position: absolute; top: -9px; left: -4px; width: 8px; height: 11px; margin: 0; color: inherit; }
+  .qmark.edge { width: 2px; border-radius: 1px; }
+  .qmark.edge.start { margin-left: -2px; }
   /* Editing a quote in the text (follow.js): the editor in the text's place, in the text's type. */
   .followtext .trimmer { max-width: 62ch; }
   .followtext .passage { font-size: 1.14rem; line-height: 1.75; }
@@ -845,7 +851,7 @@
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
   .pin { display: inline-block; width: 0.62em; height: 0.92em; margin: 0 0.22em 0 0.12em; vertical-align: -0.1em; color: var(--accent); }
   .pin svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
-  .pinned { background: linear-gradient(transparent 62%, var(--tint) 62%); }
+  .pinned { }   /* the sentence a bookmark was made in: no longer singled out; the bookmark shows the place */
   .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0; }
   .chip {
     display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; padding: 3px 9px; border-radius: 999px;
@@ -902,7 +908,6 @@
   .passage p { margin: 0 0 0.7em; }
   .w { color: var(--muted); opacity: 0.65; padding: 1px 0; cursor: pointer; white-space: pre-wrap; }
   .w.in { color: var(--fg); opacity: 1; background: var(--tint); }
-  .sent.anchor { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .passage .pin { opacity: 1; }
   /* The bookmark's mark can be moved (trim.js): dragged, on a target wider than it looks, or with
      the arrow keys. While it is dragged it fades, and a copy shows where it would go. */
