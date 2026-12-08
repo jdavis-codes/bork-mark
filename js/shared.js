@@ -167,11 +167,14 @@ export async function loadShared(mine) {
   renderSync();
   if (kept && cur === mine && !mine.shared) try { mine.shared = JSON.parse(await kept.text()); renderMarks(); renderShare(); } catch (e) { /* fetched again below */ }
   await refreshShared(mine);
+  sync();   // anything waiting from before goes now (once signed in, if the sign-in is still being renewed)
+  if (cur === mine) checkIn(drive.failing() ? RETRY : EVERY);
 }
-export async function refreshShared(mine, again) {
+// `force`: whatever the time since the last look (the regular check-in). `quiet`: an unchanged folder is not logged.
+export async function refreshShared(mine, force, quiet) {
   const b = mine.book;
-  if (!b.drive || !drive.canRead || !navigator.onLine || Date.now() - (mine.sharedAt || 0) < AGAIN) return;
-  mine.sharedAt = Date.now();
+  if (!b.drive || !drive.canRead || !navigator.onLine || mine.refreshing || (!force && Date.now() - (mine.sharedAt || 0) < AGAIN)) return;
+  mine.sharedAt = Date.now(); mine.refreshing = true;
   try {
     const f = await drive.folder(b.drive.folder), had = new Map((mine.shared || []).map((s) => [s.id, s])), now = [];
     if (b.drive.gone) { delete b.drive.gone; save(true); log('the shared folder is back'); renderShare(); }
@@ -200,20 +203,39 @@ export async function refreshShared(mine, again) {
     takeOwn(mine, own, f.files);
     const changed = JSON.stringify(now) !== JSON.stringify(mine.shared || []);
     mine.shared = now;
-    detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
+    if (changed || !quiet) detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
     if (changed) { store('write', b.id, 'shared', new Blob([JSON.stringify(now)], { type: 'application/json' })).catch(() => {}); renderMarks(); renderShare(); }
   } catch (err) {
-    detail('shared bookmarks not refreshed: ' + said(err));
+    log('shared bookmarks not refreshed: ' + said(err) + (err.status ? ' (' + err.status + ')' : ', no answer'));
     if (err.status === 404 && cur === mine) folderGone(b);
-    // No answer at all, as an iPhone gives for a moment after the app comes back: once more, shortly.
-    if (!err.status && !again) { mine.sharedAt = 0; setTimeout(() => { if (cur === mine) refreshShared(mine, true); }, 4000); return; }
-  }
+    // No answer at all, as an iPhone gives for a moment after the app comes back (and once for
+    // 12 minutes): asked again shortly, for as long as it lasts.
+    if (!err.status && cur === mine && !document.hidden) checkIn(RETRY);
+  } finally { mine.refreshing = false; }
   sync();
 }
-// Back on screen: see what the others have added. Leaving: one's own go up, if a change is still waiting.
+// ---------- checking in ----------
+// While a shared book is open and on screen, its folder is read every minute (the others'
+// bookmarks, and one's own from this account's other devices) and whatever is waiting is sent:
+// not only when a bookmark is saved. A request that got no answer is asked again 5 s later, for
+// as long as that lasts: it never reached Google, so it counts against nothing. Hidden, nothing
+// is asked (iOS freezes the page anyway): leaving sends what is waiting, and coming back looks
+// again (no more than once a minute, so a glance at the app costs nothing).
+const EVERY = 60000, RETRY = 5000;
+let checkTimer = null;
+function checkIn(ms, force = true) { clearTimeout(checkTimer); checkTimer = setTimeout(() => checkNow(force), ms); }
+async function checkNow(force) {
+  checkTimer = null;
+  const mine = cur;
+  if (!mine || !mine.book.drive || document.hidden) return;
+  await refreshShared(mine, force, true);
+  await sync();
+  if (cur === mine && !document.hidden && !checkTimer) checkIn(drive.failing() ? RETRY : EVERY);
+}
 document.addEventListener('visibilitychange', () => {
+  clearTimeout(checkTimer); checkTimer = null;
   if (!cur || !cur.book.drive) return;
-  if (document.visibilityState === 'visible') refreshShared(cur); else sync();
+  if (document.visibilityState === 'visible') checkIn(0, false); else sync();
 });
 
 // The folder can't be found: deleted, in the bin, or no longer shared by link. Nothing is reset
@@ -505,7 +527,12 @@ async function sync() {
   if (b && (stale(b) || placeStale(b)) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
     const sum = stamp(b);
     syncing = true; renderSync();
-    try { await send(b); refused = ''; } catch (err) { refused = sum; log('not sent to the shared folder: ' + said(err)); if (err.status === 404) await stillThere(b); }
+    try { await send(b); refused = ''; } catch (err) {
+      // Refused by Drive: not tried again until something changes. Not answered: the check-in asks again shortly.
+      if (err.status) refused = sum; else if (cur && cur.book === b && !document.hidden) checkIn(RETRY);
+      log('not sent to the shared folder: ' + said(err) + (err.status ? ' (' + err.status + ')' : ', no answer'));
+      if (err.status === 404) await stillThere(b);
+    }
     syncing = false;
     if (cur && cur.book === b && stale(b) && stamp(b) !== sum) later();   // changed again meanwhile
   }

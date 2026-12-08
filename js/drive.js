@@ -143,19 +143,41 @@ const problem = async (res) => {
   try { said = (await res.json()).error.message; } catch (e) { /* no explanation given */ }
   return Object.assign(new Error(res.status === 404 ? 'That folder can’t be opened: check that it is shared with “Anyone with the link”' : said || 'Google Drive answered ' + res.status), { status: res.status });
 };
+// Every request to Drive goes through here, so that one that gets no answer at all is logged:
+// Safari says only "Load failed", and on an iPhone (2026-12-08) every read failed so for 12
+// minutes, both folders, while an upload and the sign-in's renewal worked, until the app
+// restarted. `failing` says whether the last request went unanswered (shared.js then asks again soon).
+let unanswered = 0, unansweredSince = 0;
+export const failing = () => unanswered > 0;
+const what = (url, init) => (init && init.method || 'GET') + ' ' + url.replace(/^https:\/\/[^/]+\/(upload\/)?drive\/v3\//, '$1').replace(/[?&]key=[^&]*/, '').slice(0, 90);
+async function call(url, init) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url, init);
+    if (unanswered) log('Google Drive answers again, after ' + unanswered + (unanswered === 1 ? ' request' : ' requests') + ' unanswered over ' + Math.round((t0 - unansweredSince) / 1000) + ' s');
+    unanswered = 0;
+    return res;
+  } catch (err) {
+    if (!unanswered) unansweredSince = t0;
+    unanswered++;
+    log('Google Drive did not answer (' + unanswered + ' in a row): ' + what(url, init)
+      + ' failed after ' + (Date.now() - t0) + ' ms, ' + err.name + ': ' + err.message + ', ' + (navigator.onLine ? 'online' : 'offline') + (document.hidden ? ', hidden' : ''));
+    throw err;
+  }
+}
 // A read: with the key, and with the sign-in instead when the key is refused (a folder of one's own that is not public).
 async function get(path, params) {
   if (!canRead) throw new Error('Shared books are not set up in this copy');
   const q = new URLSearchParams(params);
-  let res = await fetch(API + path + '?' + q + '&key=' + API_KEY);
-  if (!res.ok && (res.status === 404 || res.status === 403) && signedIn()) res = await fetch(API + path + '?' + q, { headers: { Authorization: 'Bearer ' + token } });
+  let res = await call(API + path + '?' + q + '&key=' + API_KEY);
+  if (!res.ok && (res.status === 404 || res.status === 403) && signedIn()) res = await call(API + path + '?' + q, { headers: { Authorization: 'Bearer ' + token } });
   if (!res.ok) throw await problem(res);
   return res;
 }
 // A write: always signed in.
 async function send(method, url, body, headers) {
   if (!signedIn()) throw new Error('Sign in to Google first');
-  const res = await fetch(url, { method, body, headers: { Authorization: 'Bearer ' + token, ...headers } });
+  const res = await call(url, { method, body, headers: { Authorization: 'Bearer ' + token, ...headers } });
   if (!res.ok && res.status !== 308) throw await problem(res);
   return res;
 }
@@ -247,12 +269,12 @@ export async function upload({ name, blob, parent, id, type }, onProgress) {
     JSON.stringify(id ? {} : { name, parents: [parent], mimeType: kind }), { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': kind });
   const session = start.headers.get('Location');
   if (!session) throw new Error('Google Drive did not start the upload');
-  if (!blob.size) return (await (await fetch(session, { method: 'PUT', headers: { 'Content-Range': 'bytes */0' } })).json()).id;
+  if (!blob.size) return (await (await call(session, { method: 'PUT', headers: { 'Content-Range': 'bytes */0' } })).json()).id;
   for (let off = 0, tries = 0; off < blob.size;) {
     const end = Math.min(off + PIECE, blob.size);
     let res;
     try {
-      res = await fetch(session, { method: 'PUT', body: blob.slice(off, end), headers: { 'Content-Range': 'bytes ' + off + '-' + (end - 1) + '/' + blob.size } });
+      res = await call(session, { method: 'PUT', body: blob.slice(off, end), headers: { 'Content-Range': 'bytes ' + off + '-' + (end - 1) + '/' + blob.size } });
       if (res.status >= 500) throw new Error('Google Drive answered ' + res.status);
     } catch (err) {
       if (++tries > 4) throw err;
