@@ -363,7 +363,7 @@
      same place as the two lines (Chromium put its handle a few pixels off where it says it is) */
   html.desk #scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border: none; box-shadow: none; opacity: 0; }
   html.desk #scrub::-moz-range-thumb { width: 14px; height: 14px; border: none; opacity: 0; }
-  #deskTicks .dot { position: absolute; z-index: 1; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
+  #deskTicks .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
   html.desk #player:has(#scrub:hover, #scrub:active) #deskTicks .dot { transform: scale(1.2); }
   /* split: the played part and the rest are each a line with round ends, apart where the handle is */
   html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 2; }   /* over the slider, so its marks take clicks; the rest lets them through */
@@ -420,11 +420,11 @@
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
   /* on the line, cut out of it by an outline in the bar's colour: a bookmark for each bookmark, a
      picture for each picture or table; a click goes there */
-  .deskticks .tick { position: absolute; top: 16px; left: calc(7px + var(--x) * (100% - 14px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
+  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(7px + var(--x) * (100% - 14px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
   .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
   .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
   .deskticks .tick .pin svg { overflow: visible; }
-  .deskticks .tick .pin path { stroke: var(--card); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
+  .deskticks .tick .pin path { stroke: var(--card); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
   .deskticks .tick.fig { background: var(--card); padding: 1px; border-radius: 4px; }
   .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
