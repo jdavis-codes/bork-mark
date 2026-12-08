@@ -157,8 +157,10 @@ document.addEventListener('followedit', (e) => {
 });
 // ---- the nearest quotes above and below the screen ----
 $('followText').addEventListener('scroll', () => { if (inMargin()) neighbours(); }, { passive: true });   // scroll events come once a frame
+let lastTop = 0, down = true;   // which way the text last scrolled: the pinned quotes move with it as they come and go
 function neighbours() {
   const text = $('followText'), view = text.getBoundingClientRect(), range = passageRange();
+  if (text.scrollTop !== lastTop) { down = text.scrollTop > lastTop; lastTop = text.scrollTop; }
   if (!inMargin() || document.documentElement.classList.contains('editing') || !range || !cur.text) { hideNear(); return; }
   const spots = [...quoteSpots()].sort((a, b) => a.top - b.top), cardOf = (id) => text.querySelector('.deskmargin .callout[data-id="' + id + '"]');
   // A card counts as above (or below) once it is past the pinned one's slot, and a pinned one shows
@@ -183,7 +185,14 @@ function neighbours() {
 function hideNear() { for (const id of ['qPrev', 'qNext']) $(id).classList.remove('shown'); }
 // Shown and hidden by fading (.shown); another quote in its place fades in over the last.
 function near(btn, x, up) {
-  btn.classList.toggle('shown', !!x);
+  const was = btn.classList.contains('shown');
+  if (!!x !== was) {
+    // scrolling down, one comes in from a little above and goes out a little below; scrolling up, the reverse
+    const off = (down ? 6 : -6) * (x ? -1 : 1) + 'px';
+    if (x && !calm.matches) { btn.style.transition = 'none'; btn.style.setProperty('--y', off); void btn.offsetWidth; btn.style.transition = ''; }
+    else btn.style.setProperty('--y', off);
+    btn.classList.toggle('shown', !!x);
+  }
   if (!x || btn.dataset.id === x.m.id) return;
   const swap = !!btn.dataset.id;
   btn.dataset.id = x.m.id;
