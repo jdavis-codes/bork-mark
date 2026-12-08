@@ -246,6 +246,10 @@
   /* Selectable, unlike the rest of the app: Safari draws no highlight (the quotes', follow.js) on text that can't be selected */
   .followtext { -webkit-user-select: text; user-select: text; }
   .followtext .sent.read { color: var(--muted); }
+  /* a contents entry's heading (follow.js): the short lines where it begins */
+  .followtext p.head { font-family: inherit; font-size: 1.05rem; font-weight: 700; line-height: 1.35; margin: 1.6em 0 0.6em; }
+  .followtext p.head + p.head { margin-top: 0; font-size: 1.35rem; }
+  .followtext p.head + p:not(.head) { margin-top: 0.4em; }
   /* the sentence being read: underlined, so the quotes' highlights (follow.js) keep their colour under
      it; dashed while the place is only a guess ("Finding the place…") */
   .followtext .sent.now { text-decoration: underline 2px var(--accent); text-underline-offset: 6px; text-decoration-skip-ink: none; }

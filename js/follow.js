@@ -73,11 +73,20 @@ function build(at) {
     const k = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
     if (k >= a && k < z && !keys.has(k)) keys.set(k, readerColor(x.s));
   }
+  // Headings: the text is plain, but the contents say where each entry begins; the lines there that
+  // are its name, or a number ("1", "Not Fade Away" for "1. Not Fade Away"), are its heading.
+  const fold = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const heads = (cur.meta && cur.meta.toc || []).filter((x) => x.at >= a - 200 && x.at < z).map((x) => ({ at: x.at, name: fold(x.label || '') }));
+  let heading = null;
   let p = a;
   while (p < z) {
     let e = text.indexOf('\n', p);
     if (e < 0 || e > z) e = z;
-    const para = el('p');
+    heading = heads.find((h) => Math.abs(h.at - p) < 3) || heading;
+    const line = fold(text.slice(p, e));
+    const isHead = !!heading && e - p <= 90 && !!line && (/^(\d{1,3}|[ivxlc]+)$/.test(line) || heading.name.includes(line) || line.includes(heading.name));
+    if (!isHead) heading = null;   // the heading is over at the first line that isn't part of it
+    const para = el('p', isHead ? 'head' : '');
     SENTENCE.lastIndex = 0;
     const chunk = text.slice(p, e);
     for (let m; (m = SENTENCE.exec(chunk)) && m[0];) {
@@ -222,7 +231,16 @@ function markQuotes() {
     const tone = toned.get(colour) || 0; toned.set(colour, tone + 1);
     const name = paintName(colour, layer, tone % 2);
     groups.set(name, (groups.get(name) || []).concat(range));
-    spots.push({ ...x, colour, top: rects[0].top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
+    // its card is level with its bookmark (the word it was made at), or with its start when that is not in the passage
+    let top = rects[0].top;
+    const key = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
+    if (key >= first && key < last) {
+      const k = charAt(key), kr = document.createRange();
+      kr.setStart(k.node, k.offset); kr.setEnd(k.node, Math.min(k.node.length, k.offset + 1));
+      const q = kr.getClientRects()[0];
+      if (q) top = q.top;
+    }
+    spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
   if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
   drawEnds();
