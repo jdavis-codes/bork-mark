@@ -27,15 +27,18 @@ function guess(t) {
 }
 
 // ---------- showing it ----------
-export const following = () => !!(settings.follow && wide.matches && cur && cur.text && !$('player').hidden);
+// On as soon as the player opens, for a book with text, though the text arrives a moment later: the
+// panel holds the place meanwhile, so the cover doesn't show first and give way.
+const hasText = () => !!(cur && (cur.text || cur.book.hasText));
+export const following = () => !!(settings.follow && wide.matches && hasText() && !$('player').hidden);
 function sync() {
   if (cur !== mine) { mine = cur; heard = []; checks = []; lastHeard = null; nextTry = 0; soon = true; shown = null; $('followText').textContent = ''; renderChecks(); }
-  const can = !!(cur && cur.text);
+  const can = hasText();
   if ($('followBtn').hidden === can) $('followBtn').hidden = !can;
   $('followBtn').setAttribute('aria-pressed', String(!!settings.follow));
   const on = following();
   document.documentElement.classList.toggle('follow', on);
-  if (on) render();
+  if (on && cur.text) render();
 }
 $('followBtn').addEventListener('click', () => {
   settings.follow = !settings.follow;
@@ -44,9 +47,11 @@ $('followBtn').addEventListener('click', () => {
   sync();
 });
 wide.addEventListener('change', sync);
-audio.addEventListener('timeupdate', () => { sync(); if (following()) maybeListen(); });
+audio.addEventListener('timeupdate', () => { sync(); if (following() && cur.text) maybeListen(); });
 audio.addEventListener('seeked', () => { soon = true; nextTry = 0; });
 setInterval(sync, 1000);   // the text arrives a moment after the book opens, and nothing ticks while paused
+// …and at once when the player opens or closes, before it is drawn (a mutation is handled before the paint)
+new MutationObserver(sync).observe($('player'), { attributes: true, attributeFilter: ['hidden'] });
 
 // The passage on screen: whole paragraphs from about WINDOW_BACK characters before the reading to
 // WINDOW_ON after, each sentence its own span. It is rebuilt only when the reading nears an end of it.
