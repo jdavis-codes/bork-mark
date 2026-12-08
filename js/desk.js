@@ -32,7 +32,10 @@ function sync() {
 }
 wide.addEventListener('change', sync);
 audio.addEventListener('timeupdate', () => { if (atDesk()) tick(); else if (document.documentElement.classList.contains('desk')) sync(); });
-setInterval(sync, 1000);   // opening and closing the player, bookmarks added or changed, the others' arriving
+setInterval(sync, 1000);   // bookmarks added or changed, the others' arriving
+// Opening and closing the player: at once, before it is drawn (a mutation is handled before the paint),
+// so the phone's layout never shows first.
+new MutationObserver(sync).observe($('player'), { attributes: true, attributeFilter: ['hidden'] });
 
 // Everything the quotes and the contents are drawn from: when this changes they are drawn again.
 const allMarks = () => {
