@@ -5,9 +5,9 @@ import { anchorList, listenAt, pace, textAt, timeAt } from './figures.js';
 import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
 import { save, settings } from './state.js';
-import { paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
+import { paintTrim, startTrim, trim, trimEditor } from './trim.js';
 import { keyOf, quoteRange } from './quotes.js';
-import { $, audio, bookPaused, bookTime, el, fmt, setText } from './ui/dom.js';
+import { $, audio, bookPaused, bookTime, calm, el, fmt, setText } from './ui/dom.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
 // and the places heard for pictures), plus what this panel hears for itself: one place every
@@ -132,6 +132,7 @@ const handScrolled = () => Date.now() - handAt < 8000;
 for (const type of ['wheel', 'touchmove']) $('followText').addEventListener(type, () => { handAt = Date.now(); }, { passive: true });
 // Scrolling the quotes beside the text (desk/layout.js) scrolls the text, as one.
 export function scrollText(dy) { handAt = Date.now(); $('followText').scrollTop += dy; }
+export function scrollTextTo(top) { handAt = Date.now(); $('followText').scrollTo({ top: Math.max(0, top), behavior: calm.matches ? 'auto' : 'smooth' }); }
 $('followBack').addEventListener('click', () => { handAt = 0; if (shown) shown.now = -1; render(); });
 
 // ---------- the quotes in it ----------
