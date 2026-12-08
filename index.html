@@ -281,11 +281,10 @@
      mini player as the player's bar, its three parts under the player's three columns. */
   /* the library fills the window beside the strip, its left edge (the name, the shelf, the quotes) one line */
   html.desklib body { padding-left: 84px; padding-right: 24px; }
-  html.desklib main#library { max-width: none; }
   html.desklib #books { margin-left: -4px; }
   html.desklib #libStrip { display: flex; flex-direction: column; align-items: center; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 60px; z-index: 6;
     padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line); }
-  html.desklib .libhead { left: 60px; padding-left: 24px; padding-right: 24px; }
+  html.desklib .libhead { left: 60px; }
   html.desklib #libFoot { left: 60px; }
   html.desklib .libhead #settingsBtn { display: none; }   /* it is in the strip */
   html.desklib #libFoot::before { display: none; }
@@ -398,7 +397,7 @@
   html.desk #scrub { margin: 0; }
   html.desk .times { z-index: 3; }
   #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }
-  #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); outline: 2px solid var(--card); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+  #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
   #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
   #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
   #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
@@ -549,6 +548,9 @@
   .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
   html.wall main#library { max-width: 1180px; }
   html.wall .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
+  /* beside the strip (desk/libbar.js) the library fills the window instead, after the rules above so it wins */
+  html.desklib main#library { max-width: none; }
+  html.desklib .libhead { padding-left: 24px; padding-right: 24px; }
   #wall { padding-bottom: 24px; }
   /* One row: a round search button, the filters (scrolling sideways) and Mark these as seen. The
      button opens into the field, over the row, until Cancel. */
@@ -803,10 +805,20 @@
   #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: calc(16px - var(--line-w) / 2); height: var(--line-w); border-radius: calc(var(--line-w) / 2); }
   #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - var(--gap) - 2px)); background: var(--accent); }
   #deskTicks::before { left: calc(var(--at) + var(--gap)); right: 2px; background: var(--line); }
-  #deskTicks .dot { position: absolute; z-index: 2; top: 16px; left: var(--at); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); outline: 3px solid var(--cut); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.12s; }
-  html.desk #deskTicks .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; outline-width: 2px; }
+  #deskTicks .dot { position: absolute; z-index: 2; top: 16px; left: var(--at); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.12s; }
+  html.desk #deskTicks .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
   #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it */
-  html:not(.desk) #deskTicks .tick { pointer-events: none; }   /* on a phone the line is the slider's */
+  html:not(.desk) #deskTicks .tick.fig { pointer-events: none; }   /* on a phone the line is the slider's, but for its bookmarks: */
+  html:not(.desk) #deskTicks .tick.bm { padding: 8px 6px; }   /* a bigger target, for the tap that shows the quote */
+  /* a bookmark's quote over the timeline (timeline.js): beside it with a mouse, across the screen on a phone */
+  .ticktip { position: fixed; z-index: 30; left: 12px; right: 12px; max-height: 50dvh; overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); font-size: 0.95rem; line-height: 1.4; }
+  .ticktip[hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) { .ticktip { right: auto; width: 340px; max-height: none; padding: 10px 12px; font-size: 0.86rem; pointer-events: none; } }
+  .ticktip .tiphead { font-size: 0.8rem; margin-bottom: 4px; }
+  .ticktip .tipquote { margin: 0; font-family: Georgia, "Iowan Old Style", serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tipquote { -webkit-line-clamp: 4; } .ticktip .tipnote { -webkit-line-clamp: 2; } }
+  .ticktip .tipnote { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .ticktip .tipgo { display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
   html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
   html:not(.desk) .deskticks .tick.fig svg { width: 15px; height: 15px; }
   .times { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1549,7 +1561,8 @@
   /* mini player */
   body.has-mini:not(.has-bar) { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   #mini { position: relative; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  #mini .bar { margin: 0; border-radius: 0; height: 3px; }
+  /* the bar is the mini player's top edge, over its border, one thickness played or not */
+  #mini .bar { margin: -1px 0 0; border-radius: 0; height: 3px; background: var(--line); }
   /* the book's bookmarks hang from the bar (timeline.js), a little over its edge, soft and raised
      like Borky's tongue: lit from above, a shadow under (the shape is cut by its ::before, so the
      shadow, on the outside, is not) */

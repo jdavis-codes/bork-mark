@@ -5,6 +5,7 @@ import { renderLibrary } from './library.js';
 import { log } from './log.js';
 import { addMark } from './marks.js';
 import { chapterAt, cur, pause, play } from './player.js';
+import { settings } from './state.js';
 import { $, bookPaused, bookTime, calm, fmt, setFill, setText } from './ui/dom.js';
 import { refitScrolls, setScroll } from './ui/marquee.js';
 import { swipeDown } from './ui/sheets.js';
@@ -202,7 +203,14 @@ export function renderMini() {
   // with no cover, the image has no src and shows Borky instead (see --nocover)
   if (cur.coverUrl && $('miniCover').getAttribute('src') !== cur.coverUrl) $('miniCover').src = cur.coverUrl;
   else if (!cur.coverUrl && $('miniCover').hasAttribute('src')) $('miniCover').removeAttribute('src');
-  setFill($('miniFill'), t / (b.duration || 1));
+  // the same stretch as the lock screen's bar (settings.lockBar): the chapter, or the whole book
+  const s = miniSpan(b, t);
+  setFill($('miniFill'), (t - s.start) / s.length);
+}
+// What the mini player's bar spans at the book's place `t`, as the lock screen's does (barSpan in player.js).
+export function miniSpan(b, t) {
+  const whole = b.duration || 1, c = chapterAt(b, Math.min(t, whole));
+  return settings.lockBar === 'chapter' && c.count > 1 ? { start: c.start, length: Math.max(1, Math.min(c.end, whole) - c.start), chapter: c.i } : { start: 0, length: whole, chapter: -1 };
 }
 $('miniOpen').addEventListener('click', () => openPlayer(showPlayer, $('miniCover')));
 $('miniMark').addEventListener('click', () => addMark());
