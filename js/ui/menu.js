@@ -10,12 +10,14 @@ export const TICK = 'M5 12.5l4.5 4.5L19 7';
 // an item with `on` (true or false) is one of a set of choices, the chosen one ticked.
 // foot: something to put under the items, which taps don't close the menu from (the Bookmarks menu's row of readers).
 // inside: an open sheet to put it in (outside one, Safari won't let it be tapped).
+// clear: no dimming (on a wide screen, where the page around stays plain to see).
 // live: taps on the shade close it from the start; otherwise call the returned
 // live() once the finger that opened it has let go.
-export function showMenu(box, items, { inside = null, live = true, onClose = null, foot = null } = {}) {
+export function showMenu(box, items, { inside = null, live = true, onClose = null, foot = null, clear = false } = {}) {
   closeMenu(true);
   const shade = el('div'), menu = el('div');
   shade.id = 'menuShade'; menu.id = 'menu';
+  if (clear) shade.classList.add('clear');
   menu.setAttribute('role', 'menu');
   for (const it of items) {
     const b = el('button', it.danger ? 'danger' : '');
