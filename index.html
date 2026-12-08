@@ -247,7 +247,12 @@
   .followtext .sent.now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
   .followtext.unsure .sent.now { background: none; box-shadow: none; outline: 1.5px dashed var(--muted); outline-offset: 2px; }
   .followtext .sent.marked { background-image: linear-gradient(transparent 62%, var(--tint) 62%); }
-  #followBack { align-self: center; margin-top: -48px; position: relative; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+  /* Back to where it's reading (and the quotes' Back to now): a round button, solid, at the corner. */
+  .backnow { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
+  .backnow[hidden] { display: none; }
+  .backnow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .backnow:hover { background: var(--soft); }
+  #followBack { align-self: flex-end; margin: -56px 16px 16px 0; position: relative; }
   .followfoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.8rem; }
   .followchecks { display: flex; align-items: center; gap: 3px; height: 40px; }
   .followchecks i { position: relative; width: 6px; height: 100%; }
@@ -262,7 +267,7 @@
      read in the middle (or the cover, with the text turned off), the book's quotes on the right, and
      the controls in a bar along the bottom, lined up with the three columns: the transport under the
      contents, the timeline under the text, the tabs and Bookmark under the quotes. */
-  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip { display: none; }
+  #deskSide, #deskRail, #deskBar, #deskTicks, #deskStrip, #deskNow { display: none; }
   html.desk #player {
     display: grid; padding: 0 0 0 60px; gap: 0;   /* the strip (panels.js) in the 60px on the left */
     grid-template-columns: 264px minmax(0, 1fr) 352px;
@@ -340,24 +345,31 @@
   }
   html.desk .followtext p { max-width: 62ch; }
   /* the bar */
-  html.desk .transport { grid-column: 1; grid-row: 5 / 7; align-self: center; margin: 0; gap: 14px; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
-  html.desk .transport svg { width: 34px; height: 34px; }
-  html.desk #playBtn svg { width: 30px; height: 30px; }
+  /* the bar, as a music app's: what is playing on the left (a click opens About this book), the
+     buttons centred over the timeline with the times at its ends, the tabs and Bookmark on the right */
+  html.desk #deskNow { display: grid; grid-column: 1; grid-row: 5 / 7; align-self: center; margin: 0 12px calc(env(safe-area-inset-bottom)) 16px; padding: 6px; border: none; border-radius: 10px; background: none; text-align: left; color: var(--fg); }
+  html.desk #deskNow:hover { background: var(--soft); }
+  html.desk .transport { grid-column: 2; grid-row: 5; justify-self: center; margin: 0; gap: 18px; padding: 10px 0 0; }
+  html.desk .transport button { padding: 6px; }
+  html.desk .transport svg { width: 28px; height: 28px; }
+  html.desk #playBtn { padding: 10px; }
+  html.desk #playBtn svg { width: 22px; height: 22px; }
   html.desk #chapterBtn { display: none; }
   /* The timeline: the slider is only its handle here, a small one, and the line, how far along it
      is and the bookmarks' ticks are drawn under it (#deskTicks, its --f copied from the slider's by
      desk/layout.js), so a tick never cuts across the handle. */
-  html.desk #scrub { grid-column: 2; grid-row: 5; margin: 14px 32px 0; width: auto; position: relative; z-index: 1; }
+  html.desk #scrub { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); width: auto; position: relative; z-index: 1; }
   html.desk #scrub::-webkit-slider-runnable-track { background: transparent; }
   html.desk #scrub::-moz-range-track, html.desk #scrub::-moz-range-progress { background: transparent; }
   html.desk #scrub::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; border-width: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.12s; }
   html.desk #scrub:hover::-webkit-slider-thumb, html.desk #scrub:active::-webkit-slider-thumb { transform: scale(1.2); }
   html.desk #scrub::-moz-range-thumb { width: 12px; height: 12px; border-width: 2px; }
-  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 5; margin: 14px 32px 0; height: 32px; position: relative; pointer-events: none; z-index: 0; }
+  html.desk #deskTicks { display: block; grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); height: 32px; position: relative; pointer-events: none; z-index: 0; }
   #deskTicks::before, #deskTicks::after { content: ""; position: absolute; left: 8px; top: 13px; height: 6px; border-radius: 3px; }
   #deskTicks::before { right: 8px; background: var(--line); }
   #deskTicks::after { width: calc(var(--f, 0) * (100% - 16px)); background: var(--accent); }
-  html.desk .times { grid-column: 2; grid-row: 6; padding: 0 32px calc(12px + env(safe-area-inset-bottom)); }
+  html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
+  html.desk #overall { display: none; }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
   html.desk #tabbar .tabs { height: 52px; grid-auto-columns: 40px; }
   html.desk #tabbar .tabs svg { width: 22px; height: 22px; }
@@ -401,7 +413,7 @@
   .desknow::before, .desknow::after { content: ""; height: 2px; background: var(--accent); border-radius: 1px; }
   .desknow::before { width: 10px; }
   .desknow::after { flex: 1; }
-  #deskBack { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+  #deskBack { position: absolute; bottom: 20px; right: 24px; }
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
   .deskticks i { position: absolute; z-index: 1; top: 9px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--fg); opacity: 0.55; left: calc(8px + var(--x) * (100% - 16px)); }
   .deskticks i.theirs { background: var(--warn); opacity: 0.8; }
@@ -1678,21 +1690,21 @@
   <!-- A wide screen's player (js/desk.js): the contents on the left, the book's quotes on the right,
        the controls in a bar along the bottom. -->
   <div id="deskBar" aria-hidden="true"></div>
+  <button id="deskNow" class="deskbook" type="button" aria-label="About this book"><img id="deskCover" class="thumb" alt=""><span><b id="deskTitle"></b><span id="deskAuthor" class="muted"></span></span></button>
   <aside id="deskSide" class="deskside" aria-label="Contents">
-    <div class="deskbook"><img id="deskCover" class="thumb" alt=""><div><b id="deskTitle"></b><span id="deskAuthor" class="muted"></span></div></div>
     <h2 class="desklabel">Contents</h2>
     <ol id="deskContents" class="deskcontents"></ol>
   </aside>
   <aside id="deskRail" class="deskrail" aria-label="Quotes in this book">
     <div class="deskrailhead"><b>Quotes</b><span id="deskCount" class="muted"></span></div>
     <div id="deskQuotes" class="deskquotes"></div>
-    <button id="deskBack" type="button" class="small" hidden>Back to now</button>
+    <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
   </aside>
   <div id="deskTicks" class="deskticks" aria-hidden="true"></div>
   <aside id="follow" aria-label="The text being read">
     <div class="followhead"><b id="followChapter"></b><span id="followState" class="muted"></span></div>
     <div id="followText" class="followtext"></div>
-    <button id="followBack" type="button" class="small" hidden>Back to where it’s reading</button>
+    <button id="followBack" type="button" class="backnow" aria-label="Back to where it’s reading" title="Back to where it’s reading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
     <div class="followfoot"><span id="followSum" class="muted"></span><div id="followChecks" class="followchecks" aria-hidden="true"></div></div>
   </aside>
 </main>

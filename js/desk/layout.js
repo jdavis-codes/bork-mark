@@ -55,6 +55,7 @@ function drawBook() {
   setText($('deskTitle'), b.title || '');
   setText($('deskAuthor'), b.author || '');
 }
+$('deskNow').addEventListener('click', () => $('infoBtn').click());   // what is playing, in the bar: About this book
 // Each chapter, with a bookmark for each of one's own bookmarks in it (three at most, then a number);
 // the one being read is lit. A click plays from its start.
 function drawContents() {
