@@ -279,10 +279,13 @@
   #deskSide, #deskRail, #deskBar, #deskStrip, #deskNow, #libStrip, #libBar { display: none; }
   /* The library on a wide screen, in the player's frame (desk/libbar.js): the strip on the left, and the
      mini player as the player's bar, its three parts under the player's three columns. */
-  html.desklib body { padding-left: 60px; }
+  /* the library fills the window beside the strip, its left edge (the name, the shelf, the quotes) one line */
+  html.desklib body { padding-left: 84px; padding-right: 24px; }
+  html.desklib main#library { max-width: none; }
+  html.desklib #books { margin-left: -4px; }
   html.desklib #libStrip { display: flex; flex-direction: column; align-items: center; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 60px; z-index: 6;
     padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line); }
-  html.desklib .libhead { left: 60px; padding-left: max(16px, calc((100vw - 60px - 1180px) / 2)); padding-right: max(16px, calc((100vw - 60px - 1180px) / 2)); }
+  html.desklib .libhead { left: 60px; padding-left: 24px; padding-right: 24px; }
   html.desklib #libFoot { left: 60px; }
   html.desklib .libhead #settingsBtn { display: none; }   /* it is in the strip */
   html.desklib #libFoot::before { display: none; }
