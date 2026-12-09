@@ -133,6 +133,8 @@
   #menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: none; border-radius: 9px; background: none; font: inherit; text-align: left; }
   #menu button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #menu button .tick { margin-left: auto; color: var(--accent); }   /* the choice in use */
+  /* with a mouse a menu is as wide as its words, not a thumb's width */
+  @media (hover: hover) and (pointer: fine) { #menu { min-width: 0; } #menu button { padding: 8px 16px 8px 10px; white-space: nowrap; } #menu button .tick { margin-left: 18px; } #menu button:hover { background: var(--soft); } }
   #menu button[aria-checked="true"] { font-weight: 600; }
   /* under the Bookmarks menu's orders: the readers, as chips to show or hide each one's bookmarks; it scrolls sideways */
   #menu:has(.menupeople) { width: min(280px, calc(100vw - 32px)); }

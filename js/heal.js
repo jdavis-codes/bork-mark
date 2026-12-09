@@ -64,7 +64,7 @@ export async function heal() {
   const folders = await bookFolders(), known = new Set([...state.books.map((b) => b.id), ...(state.trash || []).filter((x) => x.kind === 'book').map((x) => x.book.id)]);
   const lost = folders.filter((id) => !known.has(id));
   // how much is kept in localStorage, and in what: WebKit has emptied it on passing 2.5 million characters (bug 245479)
-  let keys = -1, sizes = '';
+  let keys = -1, sizes = '', back = 0;
   try {
     keys = localStorage.length;
     const all = [];
@@ -85,9 +85,18 @@ export async function heal() {
     } catch (e) { log('library not restored: ' + ((e && e.message) || e)); }
   }
   if (!has(state) && has(copy)) return;   // could not be restored: the copy is left as it is, not written over
-  // Books on the device that the record doesn't know: made books again.
-  let back = 0;
-  for (const id of lost) {
+  // A book put back earlier that turned out to be a second copy of one in the library (an old folder
+  // left behind, found on a Mac whose record was whole, 2026-12-10): to Recently deleted.
+  const twin = (b) => state.books.some((o) => o !== b && !o.recovered && Math.abs(o.duration - b.duration) < 1.5);
+  for (const b of state.books.filter((x) => x.recovered && !x.marks.length && twin(x))) {
+    state.books.splice(state.books.indexOf(b), 1);
+    (state.trash = state.trash || []).push({ kind: 'book', at: Date.now(), book: b });
+    back++;
+    log('a book put back from the device was a second copy of one in the library: moved to Recently deleted (' + b.title + ')');
+  }
+  // Books on the device that the record doesn't know are made books again, but only when the record
+  // was lost: beside a whole record, a folder it doesn't know is an old one left behind.
+  for (const id of has(state) && found === 'ok' ? [] : lost) {
     try {
       const book = await rebuild(id);
       if (!book || state.books.some((b) => b.id === id)) continue;
