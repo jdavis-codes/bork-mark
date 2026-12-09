@@ -627,8 +627,18 @@
   /* Opening or closing a quote (flip in wall.js): a view transition moves and sizes every card in
      view to its new place; each card's picture keeps its own size, pinned at its top left and
      cropped by the card, so the text is never stretched, and the old fades into the new. */
+  /* …while the heading, the filters and the mini player are snapshots of their own, which stand still
+     and stay over the cards (painted later, as they are on the page) */
+  html.wallflip .libhead { view-transition-name: wallhead; }
+  html.wallflip .wallrow { view-transition-name: wallrow; }
+  html.wallflip #libFoot { view-transition-name: wallfoot; }
+  html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot),
+  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-new(wallhead), html.wallflip::view-transition-old(wallrow),
+  html.wallflip::view-transition-new(wallrow), html.wallflip::view-transition-old(wallfoot), html.wallflip::view-transition-new(wallfoot) { animation: none; }
+  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-old(wallrow), html.wallflip::view-transition-old(wallfoot) { display: none; }   /* only the new: no double image */
   html.wallflip::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }   /* eased in and out, unhurried */
   html.wallflip::view-transition-image-pair(*) { overflow: clip; border-radius: 14px; }
+  html.wallflip::view-transition-image-pair(wallhead), html.wallflip::view-transition-image-pair(wallrow), html.wallflip::view-transition-image-pair(wallfoot) { border-radius: 0; }
   html.wallflip::view-transition-image-pair(root) { border-radius: 0; }
   html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.4s; animation-timing-function: ease-in-out; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
@@ -669,7 +679,8 @@
   .wallcard { scroll-margin-top: calc(var(--libhead, 101px) + 12px); }   /* under the heading, however tall (a notice in it) */
   .wallcard.flash { animation: justEdited 1.6s ease-out; }
   .wallcard .trimmer .presets { top: calc(var(--libhead, 101px) - 1px); margin-inline: -13px; padding-inline: 13px; }
-  .wallcard .trimbar { bottom: calc(var(--libfoot, 0px) + 10px); margin-inline: -4px; }
+  .wallcard .trimbar { bottom: calc(var(--libfoot, 0px) + 12px); margin-inline: 0; padding: 8px; }   /* on the text's own edges, the same room all round */
+  .wallcard .trimbar .count { padding-left: 6px; line-height: 1.25; }
   .wallcard.trimming { padding-bottom: 12px; }
   /* On a wide screen a quote is trimmed in a dialog about a book's width (wall.js), its passage
      scrolling under a heading that says which bookmark it is. */

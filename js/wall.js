@@ -298,17 +298,26 @@ function tile() {
   layout();
 }
 
-// A change to the wall's layout (a quote opened or closed) as a view transition: the cards in view
-// are named for it, and laid out at once inside it, so it is the new layout that is captured.
-function flip(change) {
-  const list = $('wallList');
-  if (!document.startViewTransition || calm.matches) { change(); return; }
-  const cards = [...list.querySelectorAll('.wallcard')].filter((c) => { const r = c.getBoundingClientRect(); return r.bottom > -200 && r.top < innerHeight + 200; });
-  cards.forEach((c, i) => { c.style.viewTransitionName = 'wallcard-' + i; });
+// A change to the wall's layout (a quote opened or closed, trimming begun or ended, a note) as a
+// view transition. The cards in view are named for it by their bookmark, before and again after the
+// change (which may draw them afresh), so each moves from where it was to where it is; the change is
+// laid out inside it, so it is the new layout that is captured. `after` runs once it has finished.
+// The heading, the filters and the mini player have names of their own (html.wallflip), so they stay
+// over the cards as they move.
+function flip(change, after) {
+  const list = $('wallList'), name = (c) => 'wc-' + c.dataset.id.replace(/[^\w-]/g, '');
+  const near = (c) => { const r = c.getBoundingClientRect(); return r.height > 0 && r.bottom > -200 && r.top < innerHeight + 200; };
+  if (!document.startViewTransition || calm.matches) { change(); layout(); if (after) after(); return; }
+  const before = new Set();
+  for (const c of list.querySelectorAll('.wallcard')) if (near(c)) { before.add(c.dataset.id); c.style.viewTransitionName = name(c); }
   document.documentElement.classList.add('wallflip');
-  document.startViewTransition(() => { change(); layout(); }).finished.finally(() => {
-    for (const c of cards) c.style.viewTransitionName = '';
+  document.startViewTransition(() => {
+    change(); layout();
+    for (const c of list.querySelectorAll('.wallcard')) if (before.has(c.dataset.id) || near(c)) c.style.viewTransitionName = name(c);
+  }).finished.finally(() => {
+    for (const c of list.querySelectorAll('.wallcard')) c.style.viewTransitionName = '';
     document.documentElement.classList.remove('wallflip');
+    if (after) after();
   });
 }
 
@@ -407,26 +416,24 @@ const wallHost = {
   scroll: (dy) => window.scrollBy(0, dy),
 };
 const cardOf = (id) => Array.from(document.querySelectorAll('#wallList .wallcard')).find((n) => n.dataset.id === id);
-// Runs `change` (which redraws), then eases that card from its old height to its new one; after
-// an edit (done), brings it into view under the heading and lights it up briefly.
+// Runs `change` (which redraws) as the wall's other changes are made, a view transition (flip):
+// trimming begun or ended, a note opened. After an edit (done), the card is brought into view under
+// the heading, as part of the change, and lights up briefly once it has arrived.
 function easeWall(id, change, done) {
-  const old = cardOf(id), from = old ? old.getBoundingClientRect().height : null;
-  change();
-  const box = cardOf(id);
-  if (!box) return;
-  const to = box.getBoundingClientRect().height;
-  if (done) {
+  flip(() => {
+    change();
+    if (!done) return;
+    const box = cardOf(id);
+    if (!box) return;
     const head = document.querySelector('.libhead').getBoundingClientRect().bottom, r = box.getBoundingClientRect();
-    if (r.top < head || r.top > window.innerHeight * 0.6) window.scrollBy({ top: r.top - head - 12, behavior: calm.matches ? 'auto' : 'smooth' });
+    if (r.top < head || r.top > window.innerHeight * 0.6) window.scrollBy(0, r.top - head - 12);
+  }, () => {
+    if (trim) paintTrim();
+    const box = done && cardOf(id);
+    if (!box) return;
     box.classList.add('flash');
     setTimeout(() => box.classList.remove('flash'), 1700);
-  }
-  if (from == null || calm.matches || Math.abs(to - from) < 2) return;
-  box.style.height = from + 'px'; box.style.overflow = 'hidden';
-  box.getBoundingClientRect();
-  box.style.transition = 'height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)';
-  box.style.height = to + 'px';
-  setTimeout(() => { box.style.height = ''; box.style.overflow = ''; box.style.transition = ''; if (trim) paintTrim(); }, 280);
+  });
 }
 // ---- on a wide screen: in a dialog ----
 // The same editor, in a dialog about a book's width over the wall. Saving or cancelling closes it,
