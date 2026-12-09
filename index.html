@@ -100,7 +100,7 @@
   .spread { justify-content: space-between; }
 
   /* library */
-  #books { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
+  #books { list-style: none; margin: 17px 0 0; padding: 0; display: grid; gap: 10px; }
   .book {
     display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%;
     text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
@@ -209,7 +209,10 @@
     /* 3.5px less than the player's, so the middle of the top row is at the same height on both */
     padding: calc(10.5px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) 6px;
   }
-  #library { padding-top: 98px; }
+  /* The library starts right under its heading, which is fixed: the page's own top padding is taken
+     back, and the heading's measured height (--libhead, wall.js) given instead, so what comes first
+     (the shelf, or the quotes' search and filters, which pin there) sits where it will stay. */
+  #library { margin-top: calc(-14px - env(safe-area-inset-top)); padding-top: var(--libhead, calc(101px + env(safe-area-inset-top))); }
   /* The speech model didn't load: a card that rises from the bottom over whatever is there, so
      nothing on the page moves to make room for it */
   .failcard {
@@ -590,11 +593,11 @@
   #wall { padding-bottom: 24px; }
   /* One row: a round search button, the filters (scrolling sideways) and Mark these as seen. The
      button opens into the field, over the row, until Cancel. */
-  .wallrow { display: flex; align-items: center; gap: 8px; margin-top: 2px; min-height: 40px; }
+  .wallrow { display: flex; align-items: center; gap: 8px; margin-top: 0; min-height: 40px; }   /* first on a phone: right under the heading, where it pins */
   /* the search and the filters stay under the library's heading as the quotes scroll (--libhead, the
      heading's height, kept by wall.js), on the page's colour so the cards pass under them; not while a
      card is trimmed in place, whose own shortcuts pin there */
-  .wallrow { position: sticky; top: calc(var(--libhead, 0px) - 1px); z-index: 2; margin-inline: -4px; padding: 6px 4px; background: var(--bg); box-shadow: 0 -10px 0 var(--bg); }   /* its colour reaching up under the heading, so no line of a card shows between the two */
+  .wallrow { position: sticky; top: var(--libhead, 0px); z-index: 2; margin-inline: -4px; padding: 6px 4px; background: var(--bg); box-shadow: 0 -10px 0 var(--bg); }   /* its colour reaching up under the heading, so no line of a card shows between the two */
   .wallrow::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--bg), transparent); }
   #wall.editing .wallrow { position: static; box-shadow: none; }
   #wall.editing .wallrow::after { display: none; }
@@ -717,7 +720,7 @@
     .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
     main#library:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-content: start; }
     #library > * { grid-column: 1 / -1; }
-    #books { grid-column: 1; grid-row: 3; display: flex; gap: 20px; overflow-x: auto; margin-top: 18px; padding: 4px 4px 10px; scrollbar-width: thin; }
+    #books { grid-column: 1; grid-row: 3; display: flex; gap: 20px; overflow-x: auto; margin-top: 29px; padding: 4px 4px 10px; scrollbar-width: thin; }
     #books > li { flex: none; width: auto; }
     #books .book { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: none; border: none; border-radius: 0; text-align: left; }
     #books .book .thumb { width: 150px; height: 150px; border-radius: 6px; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45); align-self: flex-start; }
@@ -757,8 +760,7 @@
     #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
     .libsub #storage { order: 2; margin: 0 0 0 auto; }
     #settingsBtn { order: 4; }
-    #library { padding-top: 58px; }
-    #books { margin-top: 6px; }
+    #books { margin-top: 17px; }
     #books .book .thumb { width: 128px; height: 128px; }
     #books .book .thumb[src] { max-width: 128px; }
     #addZone { margin-top: 6px; }
