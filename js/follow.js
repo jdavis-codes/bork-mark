@@ -343,6 +343,15 @@ function markQuotes() {
     }
     spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
+  // each page number at the middle of its line: the middle of the letter after its mark, from the
+  // top of the paragraph (where the number is placed from), less half the number's 12px
+  for (const n of box.querySelectorAll('.pgbreak')) {
+    const t = n.nextSibling, para = n.closest('p');
+    if (!t || t.nodeType !== 3 || !t.length || !para) continue;
+    const lr = document.createRange(); lr.setStart(t, 0); lr.setEnd(t, 1);
+    const c = lr.getClientRects()[0];
+    if (c) n.style.setProperty('--pgy', (c.top + c.height / 2 - para.getBoundingClientRect().top - 6).toFixed(1) + 'px');
+  }
   chapterTops = [...box.querySelectorAll('p.head[data-toc]')].map((p) => ({ label: p.dataset.toc, top: p.getBoundingClientRect().top - base.top + st }));
   for (const rule of unpainted.splice(0)) paint.sheet.insertRule(rule);
   if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
