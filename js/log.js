@@ -21,10 +21,12 @@ export function log(msg) {
   const stamp = d.toLocaleTimeString([], { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
   logLines.push(stamp + (document.visibilityState === 'hidden' ? ' [bg] ' : ' ') + msg);
   if (logLines.length > 300) logLines = logLines.slice(-300);
-  if (document.visibilityState === 'hidden') flushLog();
-  else if (!logTimer) logTimer = setTimeout(flushLog, 1000);
+  // (while hidden too, at most once a second: every line used to be written at once there, the whole
+  // log each time, many times a second while listening; the page being hidden is itself flushed below)
+  if (!logTimer) logTimer = setTimeout(flushLog, 1000);
 }
 window.addEventListener('pagehide', flushLog);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLog(); });
 // Extra detail (sizes, timings, steps) for working out problems. Only the
 // development and local copies record it, so the released log stays short.
 export const detail = CHANNEL === 'release' ? () => {} : (msg) => log('· ' + msg);
