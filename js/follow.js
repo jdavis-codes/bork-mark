@@ -112,7 +112,8 @@ function build(at) {
 }
 function render() {
   const t = bookTime(), at = guess(t);
-  if (!shown || at < shown.a + 400 || at > shown.z - 800) build(at);
+  // (near an end it can move, that is: at the book's start or end it is as far as it goes, and is kept)
+  if (!shown || (at < shown.a + 400 && shown.a > 0) || (at > shown.z - 800 && shown.z < cur.text.text.length)) build(at);
   let i = shown.sents.findIndex((s) => at < s.b);
   if (i < 0) i = shown.sents.length - 1;
   if (i !== shown.now) {
@@ -187,15 +188,24 @@ export function readerColor(s) {
 // color-mix(), so the accent (which changes with the theme) is read from the page first.
 const painted = new Set(), paint = document.head.appendChild(document.createElement('style'));
 const probe = document.createElement('i');
+// Each colour is read once a drawing (markQuotes empties `read`, for a change of theme): putting the
+// probe in the page and taking it out again would have the page laid out again for every quote.
+const read = new Map();
 function rgba(colour, alpha) {
-  probe.style.color = colour; document.body.append(probe);
-  const m = getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0];
-  probe.remove();
+  if (!read.has(colour)) {
+    probe.style.color = colour; document.body.append(probe);
+    read.set(colour, getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]);
+    probe.remove();
+  }
+  const m = read.get(colour);
   return 'rgba(' + m[0] + ', ' + m[1] + ', ' + m[2] + ', ' + alpha + ')';
 }
+// (a new name's rule waits in `unpainted` until the quotes have all been measured: a rule added
+// between two measurements would have the page's styles worked out again for the second)
+const unpainted = [], LAYERS = 4;
 function paintName(colour, layer, tone) {
   const fill = rgba(colour, tone ? 0.26 : 0.14), name = 'q' + fill.replace(/\D+/g, '-') + 'l' + layer;
-  if (!painted.has(name)) { painted.add(name); paint.sheet.insertRule('::highlight(' + name + ') { background-color: ' + fill + '; }'); }
+  if (!painted.has(name)) { painted.add(name); unpainted.push('::highlight(' + name + ') { background-color: ' + fill + '; }'); }
   return name;
 }
 // the accent is another colour in the dark theme: paint the quotes again
@@ -210,6 +220,7 @@ function markQuotes() {
   const box = $('followText');
   box.querySelectorAll('.qmark').forEach((n) => n.remove());
   spots = [];
+  read.clear();
   if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
   if (!shown || !shown.sents.length) return;
   const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b;
@@ -220,11 +231,19 @@ function markQuotes() {
   for (const { x, r } of inView) {
     const a = charAt(Math.max(r[0], first)), b = charAt(Math.min(r[1], last)), range = document.createRange();
     try { range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset); } catch (e) { continue; }
-    const rects = [...range.getClientRects()].filter((q) => q.width > 0);
+    // its first and last letters' boxes, not every line's (a long quote has many, and measuring them
+    // is most of the cost of drawing a passage with many quotes)
+    const letter = (p) => { const k = charAt(p), lr = document.createRange(); lr.setStart(k.node, k.offset); lr.setEnd(k.node, Math.min(k.node.length, k.offset + 1)); return [...lr.getClientRects()].find((q) => q.width > 0); };
+    let rects = [letter(Math.max(r[0], first)), letter(Math.min(r[1], last) - 1)];
+    if (!rects[0] || !rects[1]) rects = [...range.getClientRects()].filter((q) => q.width > 0);
     if (!rects.length) continue;
     const colour = readerColor(x.s), ends = layers.get(colour) || [];
+    // at most LAYERS deep: each layer of each colour is a rule in the page's style, which every element
+    // pays for (hundreds, with many quotes overlapping, made every change to the page slow), and a
+    // fifth overlap would hardly show deeper anyway; deeper ones share the layer that ends first
     let layer = ends.findIndex((e) => e <= r[0]);
-    if (layer < 0) { layer = ends.length; ends.push(0); }
+    if (layer < 0 && ends.length < LAYERS) { layer = ends.length; ends.push(0); }
+    if (layer < 0) layer = ends.indexOf(Math.min(...ends));
     ends[layer] = r[1]; layers.set(colour, ends);
     // one reader's quotes alternate between two shades, in the order they come, so where one ends and
     // the next begins (quotes side by side) shows
@@ -242,6 +261,7 @@ function markQuotes() {
     }
     spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
+  for (const rule of unpainted.splice(0)) paint.sheet.insertRule(rule);
   if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
   drawEnds();
   document.dispatchEvent(new CustomEvent('followquotes'));
