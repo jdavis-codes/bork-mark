@@ -6,8 +6,12 @@ import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
 import { settings } from './state.js';
 import { paintTrim, startTrim, trim, trimEditor } from './trim.js';
-import { keyOf, quoteRange } from './quotes.js';
+import { keyOf, pageLabel, quoteRange } from './quotes.js';
+import { pageOf } from './sources/pdf.js';
+import { locate } from './text/book.js';
 import { $, audio, bookPaused, bookTime, calm, el, fmt, setText } from './ui/dom.js';
+import { stored } from './storage.js';
+import { figureName, figureTable, openFigure } from './viewer.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
 // and the places heard for pictures), plus what this panel hears for itself: one place every
@@ -64,30 +68,51 @@ function build(at) {
     const k = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
     if (k >= a && k < z && !keys.has(k)) keys.set(k, readerColor(x.s));
   }
+  const pages = pageBreaks(a, z);
   // Headings: the text is plain, but the contents say where each entry begins; the lines there that
   // are its name, or a number ("1", "Not Fade Away" for "1. Not Fade Away"), are its heading.
   const fold = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const heads = (cur.meta && cur.meta.toc || []).filter((x) => x.at >= a - 200 && x.at < z).map((x) => ({ at: x.at, name: fold(x.label || '') }));
+  const heads = (cur.meta && cur.meta.toc || []).filter((x) => x.at >= a - 200 && x.at < z).map((x) => ({ at: x.at, name: fold(x.label || ''), label: x.label || '' }));
+  // the book's pictures and tables, each between the paragraphs where the book had it
+  for (const u of figUrls.splice(0)) URL.revokeObjectURL(u);
+  const figs = ((cur.meta && cur.meta.figures) || []).map((f, i) => ({ f, i })).filter(({ f }) => f.at >= a && f.at <= z);
+  let nextFig = 0;
+  const figsUpTo = (at) => { while (nextFig < figs.length && figs[nextFig].f.at <= at) { frag.append(figureNode(figs[nextFig].f, figs[nextFig].i)); nextFig++; } };
   let heading = null;
   let p = a;
   while (p < z) {
+    figsUpTo(p);
     let e = text.indexOf('\n', p);
     if (e < 0 || e > z) e = z;
-    heading = heads.find((h) => Math.abs(h.at - p) < 3) || heading;
+    const starts = heads.find((h) => Math.abs(h.at - p) < 3);
+    heading = starts || heading;
     const line = fold(text.slice(p, e));
     const isHead = !!heading && e - p <= 90 && !!line && (/^(\d{1,3}|[ivxlc]+)$/.test(line) || heading.name.includes(line) || line.includes(heading.name));
     if (!isHead) heading = null;   // the heading is over at the first line that isn't part of it
     const para = el('p', isHead ? 'head' : '');
+    // a line that only repeats a picture's caption or a table's cells (the book's text has them as
+    // text too): the figure itself is shown, so the line is not (still there, for places in the text)
+    if (!isHead && echoes(text.slice(p, e), figs, p)) para.classList.add('figecho');
+    if (isHead && starts) para.dataset.toc = starts.label;   // where a chapter starts: its extras go beside it (desk/layout.js)
     SENTENCE.lastIndex = 0;
     const chunk = text.slice(p, e);
     for (let m; (m = SENTENCE.exec(chunk)) && m[0];) {
       const s = { a: p + m.index, b: p + m.index + m[0].length, node: el('span', 'sent') };
       let from = 0;
-      for (const [k, colour] of [...keys].filter(([k]) => k >= s.a && k < s.b).sort((x, y) => x[0] - y[0])) {
-        // spaces (text, so a quote's highlight covers it as it does the words) with the bookmark drawn on them
-        const pin = el('span', 'textpin', '\u2002\u2009');
-        pin.style.color = colour; pin.setAttribute('role', 'img'); pin.setAttribute('aria-label', 'bookmarked here');
-        s.node.append(document.createTextNode(m[0].slice(from, k - s.a)), pin);
+      const here = [...keys].filter(([k]) => k >= s.a && k < s.b).map(([k, colour]) => ({ k, colour }))
+        .concat(pages.filter((g) => g.at >= s.a && g.at < s.b).map((g) => ({ k: g.at, page: g.label })))
+        .sort((x, y) => x.k - y.k);
+      for (const { k, colour, page } of here) {
+        let mark;
+        if (page) {   // a print page starts here: its number in the gutter, a hairline at the word (no text of its own, so places in the sentence don't move)
+          mark = el('span', 'pgbreak');
+          mark.dataset.page = page; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'page ' + page);
+          if (k === p) mark.classList.add('atstart');   // at a paragraph's start the number is enough
+        } else {   // spaces (text, so a quote's highlight covers it as it does the words) with the bookmark drawn on them
+          mark = el('span', 'textpin', '\u2002\u2009');
+          mark.style.color = colour; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'bookmarked here');
+        }
+        s.node.append(document.createTextNode(m[0].slice(from, k - s.a)), mark);
         from = k - s.a;
       }
       s.node.append(document.createTextNode(m[0].slice(from)));
@@ -97,9 +122,71 @@ function build(at) {
     if (para.childNodes.length) frag.append(para);
     p = e + 1;
   }
+  figsUpTo(z);
   box.replaceChildren(frag);
   shown = { a, z, sents, now: -1 };
   markQuotes();
+}
+// A picture (read from the device as the passage is drawn) or a table, its name under it; a click
+// opens it large (the viewer, a lightbox on a wide screen). A picture arriving moves the text under
+// it, so the quotes beside the text are placed again.
+// Where the print edition's pages start in the passage: from the EPUB's own list of pages, or
+// else found from the page scan (each page's first words looked for in the book's text, once a
+// book; the scan's words are machine-read, so a page that can't be placed has no mark).
+let pagesFor = null, pageAt = new Map();
+function pageBreaks(a, z) {
+  const listed = (cur.meta && cur.meta.pages) || [];
+  // (a page list's labels can be words: "page 60." is shown as 60)
+  const bare = (l) => String(l).replace(/^\s*(?:page|p\.)\s*/i, '').replace(/[.\s]+$/, '');
+  if (listed.length) return listed.filter((g) => g.at >= a && g.at < z && g.label).map((g) => ({ at: g.at, label: bare(g.label) }));
+  const src = cur.pageSrc;
+  if (!src || !src.index) return [];
+  if (pagesFor !== cur.book.id) { pagesFor = cur.book.id; pageAt = new Map(); }
+  const t = cur.text.text, first = pageOf(src.index, t.slice(Math.max(0, a - 500), a), t.slice(a, a + 400));
+  const last = pageOf(src.index, t.slice(Math.max(0, z - 500), z), t.slice(z, z + 400));
+  if (first == null || last == null) return [];
+  const out = [], scan = src.index.book, wordAt = (c) => { let lo = 0, hi = scan.starts.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (scan.starts[mid] < c) lo = mid + 1; else hi = mid; } return lo; };
+  for (let p = first + 1; p <= Math.min(last + 1, src.count - 1); p++) {
+    if (!pageAt.has(p)) {
+      const w = wordAt(src.index.starts[p]), words = scan.words.slice(Math.max(0, w - 30), w + 30);
+      const loc = words.length >= 12 ? locate(cur.text, words, Math.min(30, w)) : null;
+      pageAt.set(p, loc && loc.found ? cur.text.starts[Math.min(loc.split, cur.text.starts.length - 1)] : null);
+    }
+    const at = pageAt.get(p), label = pageLabel(cur.book, src, p);
+    if (at != null && at >= a && at < z && label) out.push({ at, label });
+  }
+  return out;
+}
+let figUrls = [];
+const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function echoes(line, figs, p) {
+  const s = squash(line);
+  if (s.length < 4) return false;
+  const near = figs.filter(({ f }) => Math.abs(f.at - p) < 600).map(({ f }) => (f.cap || '') + (f.rows ? f.rows.flat().join('') : '')).join('');
+  return !!near && squash(near).includes(s);
+}
+function figureNode(f, i) {
+  const fig = el('figure', 'textfig' + (f.kind === 'table' ? ' table' : ''));
+  fig.contentEditable = 'false';
+  const open = el('button', 'figopen');
+  open.type = 'button'; open.setAttribute('aria-label', 'Open ' + figureName(f, i));
+  open.addEventListener('click', () => openFigure(i));
+  if (f.kind === 'table') open.append(figureTable(f));
+  else {
+    const book = cur.book.id;
+    stored(book, 'img-' + f.img).then((file) => {
+      if (!file || !cur || cur.book.id !== book || !fig.isConnected) return;
+      const img = el('img'), url = URL.createObjectURL(file);
+      figUrls.push(url);
+      img.alt = f.cap || ''; img.decoding = 'async';
+      img.addEventListener('load', () => { if (shown && fig.isConnected && !editing()) markQuotes(); }, { once: true });
+      img.src = url;
+      open.append(img);
+    });
+  }
+  fig.append(open);
+  if (f.cap || f.kind !== 'table') fig.append(el('figcaption', '', figureName(f, i)));
+  return fig;
 }
 function render() {
   const t = bookTime(), at = guess(t);
@@ -207,12 +294,16 @@ export function selectQuote(id, hover, keep) {   // a click picks it, or lets it
   drawEnds();
 }
 export const selectedQuote = () => selected;
+// The chapters starting in the passage, where they are in it (set with the quotes' places, markQuotes).
+let chapterTops = [];
+export const headSpots = () => chapterTops;
 function markQuotes() {
   const box = $('followText');
   box.querySelectorAll('.qmark').forEach((n) => n.remove());
   spots = [];
   read.clear();
   if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
+  chapterTops = [];
   if (!shown || !shown.sents.length) return;
   const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b;
   const at = (rect) => ({ x: rect.left - base.left, right: rect.right - base.left, y: rect.top - base.top + st, h: rect.height });
@@ -252,6 +343,7 @@ function markQuotes() {
     }
     spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
+  chapterTops = [...box.querySelectorAll('p.head[data-toc]')].map((p) => ({ label: p.dataset.toc, top: p.getBoundingClientRect().top - base.top + st }));
   for (const rule of unpainted.splice(0)) paint.sheet.insertRule(rule);
   if (window.CSS && CSS.highlights && window.Highlight) for (const [name, ranges] of groups) CSS.highlights.set(name, new Highlight(...ranges));
   drawEnds();

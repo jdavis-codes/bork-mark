@@ -64,6 +64,38 @@ function openAdd() {
 }
 $('addBtn').addEventListener('click', () => openAdd());
 
+// Files dropped on the library (a computer) go where they belong in Add a book, which opens for them:
+// the audio, the text, and a PDF as the extras unless its name says it is the print edition's scan.
+const SLOT = [
+  [/\.(m4b|m4a|mp3|aac)$/i, 'Audio'], [/\.(epub|md|markdown|mdown|txt|text)$/i, 'Text'],
+  [/(scan|print|pages?)\b.*\.pdf$/i, 'Pdf'], [/\.pdf$/i, 'Extras'],
+];
+const carriesFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !$('library').hidden;
+window.addEventListener('dragover', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  document.documentElement.classList.add('dropping');
+});
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.documentElement.classList.remove('dropping'); });
+window.addEventListener('drop', (e) => {
+  document.documentElement.classList.remove('dropping');
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  if ($('addDlg').classList.contains('busy')) return;
+  const files = [...e.dataTransfer.files], took = [];
+  if (!$('addDlg').open) openAdd();
+  for (const f of files) {
+    const slot = (SLOT.find(([re]) => re.test(f.name)) || [])[1];
+    if (!slot || took.includes(slot)) continue;
+    const dt = new DataTransfer(); dt.items.add(f);
+    $('add' + slot).files = dt.files;
+    $('add' + slot).dispatchEvent(new Event('change'));
+    took.push(slot);
+  }
+  log('add: ' + took.length + ' of ' + files.length + ' dropped files taken');
+  if (!took.length) warn('Those files aren’t an audiobook, a book’s text or a PDF.');
+});
+
 // A book someone shared arrives by its link, which opens the sheet further down. The Home Screen
 // app has no address bar to put a link in, and a link tapped in Messages opens in Safari, which
 // keeps its own books. So Add a book has one button for it: copy the link, then tap. The
