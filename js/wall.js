@@ -135,13 +135,38 @@ export function renderWall() {
     p.textContent = view.words.trim() ? 'No bookmarks contain “' + view.words.trim() + '”.'
       : view.show === 'new' ? 'All caught up. Bookmarks you make land here until you’ve played, copied or ticked them.'
         : 'No bookmarks yet.';
+    list.style.height = '';
     list.append(p);
     return;
   }
-  for (const { b, m } of shown) list.append(card(b, m));
+  // A page of cards at first, and another each time the end comes near (#wallMore, more): a thousand
+  // cards drawn at once took seconds. The same view drawn again (an edit, a note) keeps as many.
+  const key = [view.show, view.book, view.words, wallOrder()].join('|');
+  if (key !== viewKey) { viewKey = key; limit = PAGE; }
+  pending = shown;
+  for (const { b, m } of shown.slice(0, limit)) list.append(card(b, m));
   tile();
+  soonMore();
   if (trim && trim.host === wallHost) paintTrim();   // the highlight and handles, once the card is laid out
 }
+
+const PAGE = 60;
+let limit = PAGE, viewKey = '', pending = [];
+function more() {
+  if (limit >= pending.length || $('wall').hidden) return;
+  const list = $('wallList'), next = pending.slice(limit, limit + PAGE).map(({ b, m }) => card(b, m));
+  limit += PAGE;
+  list.append(...next);
+  for (const c of next) sizer.observe(c);
+  layout();
+  soonMore();
+}
+// Another page when the end of the list is within a screen and a half of the view; the observer
+// says so only when that changes, so after a page is added it is asked again here.
+function soonMore() {
+  requestAnimationFrame(() => { if ($('wallMore').getBoundingClientRect().top < innerHeight * 2.5) more(); });
+}
+new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) more(); }, { rootMargin: '0px 0px 150% 0px' }).observe($('wallMore'));
 
 // New and All, then a chip for each book that has bookmarks (with its count in the current one).
 function renderFilters(n) {
@@ -188,70 +213,75 @@ function quoteOf(m) {
   return el('p', 'muted wallwait', WAITING[m.status] || 'Not in the book text.');
 }
 
-// The wall's tiling (#wallList in index.html), a masonry placed here: the grid gives the columns and
-// rows 2px tall; each card, in the wall's order, goes in the column with the most room at the top
-// and spans as many rows as it is tall (and the gap under it). An opened quote spans two columns
-// when there are two, and stays where it was: it widens into the column on its right, or on its
-// left from the last column, and the cards there move round it. A ResizeObserver lays them out
-// again whenever a card's height changes (opened, trimmed, a note added) or the window's width.
-// (CSS columns rebalance on every change and cannot span two; grid's own masonry is not in iOS yet.)
-const ROW = 2, GAP = 12;
-const held = new Map();   // an opened quote's place: id → { col, row }, its first column and row
-let placing = false;
+// The wall's tiling (#wallList in index.html), a masonry placed here: columns at least MIN wide,
+// and each card, in the wall's order, set at the top of the column with the most room (position:
+// absolute, at a left and top worked out here). An opened quote is two columns wide when there are
+// two, and stays where it was: it widens into the column on its right, or on its left from the last
+// column, and the cards there move round it. A ResizeObserver lays them out again whenever a card's
+// height changes (opened, trimmed, a note added) or the list's width.
+// (CSS columns rebalance on every change and cannot span two; a grid of small rows, each card
+// spanning its height, worked but sizing its thousands of rows took a fifth of a second a time; grid's
+// own masonry is not in iOS yet.)
+const MIN = 270, GAP = 12;
+const held = new Map();   // an opened quote's place: id → { col, y }
+let placing = false, listWidth = 0;
 function layout() {
   const list = $('wallList'), cards = [...list.querySelectorAll('.wallcard')];
-  if (!cards.length || placing) return;
+  if (placing) return;
+  if (!cards.length) { list.style.height = ''; return; }
   placing = true;
-  const cols = Math.max(1, getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);
-  // the opened ones first, at two columns wide, so that each is measured at the width it will have
+  const W = list.clientWidth, cols = Math.max(1, Math.floor((W + GAP) / (MIN + GAP))), cw = (W - GAP * (cols - 1)) / cols;
+  listWidth = W;
+  list.style.setProperty('--cw', cw + 'px');
+  // which are two columns wide, before any is measured, so each is measured at its own width
   for (const c of cards) {
-    const was = { col: +c.dataset.col || 0, row: +c.dataset.row || 0 };
     const wide = cols > 1 && opened.has(c.dataset.id) && !c.classList.contains('trimming');
     c.classList.toggle('wide', wide);
-    if (!wide) {   // one column wide, before it is measured (it may have been two)
-      held.delete(c.dataset.id);
-      if (/span 2/.test(c.style.gridColumn)) c.style.gridColumn = (Math.min(was.col, cols - 1) + 1) + ' / span 1';
-      continue;
-    }
-    if (!held.has(c.dataset.id)) held.set(c.dataset.id, { col: Math.min(was.col, cols - 2), row: was.row });
+    if (!wide) { held.delete(c.dataset.id); continue; }
+    if (!held.has(c.dataset.id)) held.set(c.dataset.id, { col: Math.min(+c.dataset.col || 0, cols - 2), y: +c.dataset.y || 0 });
     const h = held.get(c.dataset.id);
     h.col = Math.min(h.col, cols - 2);
-    c.style.gridColumn = (h.col + 1) + ' / span 2';
   }
-  const rows = (c) => Math.ceil((c.getBoundingClientRect().height + GAP) / ROW);
+  // every card's height read in one go, before any is placed: a height read after a card has been
+  // placed would have the page laid out again, once for each card
+  const size = new Map(cards.map((c) => [c, c.offsetHeight + GAP]));
   // the opened ones keep their places; the others fill in round them, in order
   const taken = [], tops = new Array(cols).fill(0);
   for (const c of cards) {
     const h = held.get(c.dataset.id);
-    if (h && c.classList.contains('wide')) taken.push({ c, col: h.col, w: 2, row: h.row, n: rows(c) });
+    if (h && c.classList.contains('wide')) taken.push({ c, col: h.col, w: 2, y: h.y, n: size.get(c) });
   }
-  const clash = (col, row, n) => taken.find((t) => col >= t.col && col < t.col + t.w && row < t.row + t.n && t.row < row + n);
-  const put = (c, col, w, row, n) => {
-    c.dataset.col = col; c.dataset.row = row;
-    const gc = (col + 1) + ' / span ' + w, gr = (row + 1) + ' / span ' + n;
-    if (c.style.gridColumn !== gc) c.style.gridColumn = gc;
-    if (c.style.gridRow !== gr) c.style.gridRow = gr;
+  const clash = (col, y, n) => taken.find((t) => col >= t.col && col < t.col + t.w && y < t.y + t.n && t.y < y + n);
+  let bottom = 0;
+  const put = (c, col, y, n) => {
+    c.dataset.col = col; c.dataset.y = y;
+    const left = Math.round(col * (cw + GAP)) + 'px', top = Math.round(y) + 'px';
+    if (c.style.left !== left) c.style.left = left;
+    if (c.style.top !== top) c.style.top = top;
+    bottom = Math.max(bottom, y + n);
   };
   for (const c of cards) {
     const t = taken.find((x) => x.c === c);
-    if (t) { put(c, t.col, 2, t.row, t.n); continue; }
-    const n = rows(c);
+    if (t) { put(c, t.col, t.y, t.n); continue; }
+    const n = size.get(c);
     let best = null;
     for (let col = 0; col < cols; col++) {
-      let row = tops[col], hit;
-      while ((hit = clash(col, row, n))) row = hit.row + hit.n;
-      if (!best || row < best.row) best = { col, row };
+      let y = tops[col], hit;
+      while ((hit = clash(col, y, n))) y = hit.y + hit.n;
+      if (!best || y < best.y) best = { col, y };
     }
-    put(c, best.col, 1, best.row, n);
-    tops[best.col] = best.row + n;
+    put(c, best.col, best.y, n);
+    tops[best.col] = best.y + n;
   }
+  list.style.height = Math.max(0, bottom - GAP) + 'px';
   placing = false;
 }
 // (answered at the next frame: a change made in the observer's own turn, which resizes a card, is
 // what WebKit reports as a ResizeObserver loop)
 let queued = 0;
 const relayout = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; layout(); }); };
-const sizer = new ResizeObserver(relayout);
+// a card's height, or the list's width (its height is set here, and is no reason to lay it out again)
+const sizer = new ResizeObserver((seen) => { if (seen.some((e) => e.target !== $('wallList') || e.target.clientWidth !== listWidth)) relayout(); });
 function tile() {
   sizer.disconnect();
   sizer.observe($('wallList'));

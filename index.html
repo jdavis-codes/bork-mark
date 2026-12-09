@@ -620,11 +620,12 @@
   .wallbook .thumb { width: 22px; border-radius: 50%; }
   .wallbookname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
   .wallsep { flex: none; width: 1px; height: 22px; background: var(--line); }
-  /* A masonry (layout in wall.js places each card): columns at least 270px wide and rows 2px tall,
-     each card spanning as many rows as it is tall; an opened quote spans two columns (.wide) when
-     there are two. The gap under a card is in its span, not a row gap. */
-  #wallList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); grid-auto-rows: 2px; column-gap: 12px; align-items: start; margin-top: 10px; }
-  .wallempty { grid-column: 1 / -1; grid-row: span 60; margin: 40px auto; max-width: 34ch; text-align: center; }
+  /* A masonry (layout in wall.js places each card, and sets the list's height): columns at least
+     270px wide (--cw, worked out there), an opened quote two of them (.wide) when there are two. */
+  #wallList { position: relative; margin-top: 10px; }
+  #wallList > .wallcard { position: absolute; box-sizing: border-box; width: var(--cw, 100%); }
+  #wallList > .wallcard.wide { width: calc(var(--cw) * 2 + 12px); }
+  .wallempty { margin: 40px auto; max-width: 34ch; text-align: center; }
   .wallcard { display: grid; gap: 7px; margin: 0; padding: 10px 13px 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
   .wallcard.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
   .wallcard.leaving { opacity: 0; transform: scale(0.96); }
@@ -1807,6 +1808,7 @@
       <button id="wallAllSeen" type="button" class="wallround" aria-label="Mark these as seen" title="Mark these as seen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l4.5 4.5L16.5 7.5M11 16l1 1L21.5 7.5"/></svg><span>Mark these as seen</span></button>
     </div>
     <div id="wallList"></div>
+    <div id="wallMore" aria-hidden="true"></div>
   </section>
   <div id="addZone">
     <button id="addBtn" aria-label="Add a book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>

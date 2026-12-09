@@ -132,14 +132,21 @@ function marginBox() {
 function drawMargin() {
   const inner = marginBox();
   cards = [];
-  let floor = 0;
-  for (const x of [...quoteSpots()].sort((a, b) => a.top - b.top)) {
-    const c = callout(x), top = Math.max(x.top, floor);
+  // all the cards in, then their heights read in one go, then each placed under the last: reading a
+  // height between one card's placing and the next would lay the page out once a card
+  const placed = [...quoteSpots()].sort((a, b) => a.top - b.top).map((x) => {
+    const c = callout(x);
     if (x.m.id === selectedQuote()) c.classList.add('picked');
-    inner.append(c);
+    return { x, c };
+  });
+  inner.append(...placed.map((p) => p.c));
+  const heights = placed.map((p) => p.c.offsetHeight);
+  let floor = 0;
+  placed.forEach(({ x, c }, i) => {
+    const top = Math.max(x.top, floor);
     c.style.top = top + 'px';
-    floor = top + c.offsetHeight + 10;
-  }
+    floor = top + heights[i] + 10;
+  });
   $('deskCount').textContent = '';
   neighbours();
 }
