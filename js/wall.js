@@ -139,13 +139,17 @@ export function renderWall() {
     list.append(p);
     return;
   }
-  // A page of cards at first, and another each time the end comes near (#wallMore, more): a thousand
+  // A page of cards at first, and another each time the end comes near (more): a thousand
   // cards drawn at once took seconds. The same view drawn again (an edit, a note) keeps as many.
   const key = [view.show, view.book, view.words, wallOrder()].join('|');
   if (key !== viewKey) { viewKey = key; limit = PAGE; }
   pending = shown;
   for (const { b, m } of shown.slice(0, limit)) list.append(card(b, m));
+  // trimming in a card (a phone): that card alone until Save or Cancel, brought up under the heading
+  const editing = !!(trim && trim.host === wallHost), began = editing && !$('wall').classList.contains('editing');
+  $('wall').classList.toggle('editing', editing);
   tile();
+  if (began) { const c = list.querySelector('.wallcard.trimming'); if (c) c.scrollIntoView({ block: 'start' }); }
   soonMore();
   if (trim && trim.host === wallHost) paintTrim();   // the highlight and handles, once the card is laid out
 }
@@ -153,7 +157,7 @@ export function renderWall() {
 const PAGE = 60;
 let limit = PAGE, viewKey = '', pending = [];
 function more() {
-  if (limit >= pending.length || $('wall').hidden) return;
+  if (limit >= pending.length || $('wall').hidden || $('wall').classList.contains('editing')) return;
   const list = $('wallList'), next = pending.slice(limit, limit + PAGE).map(({ b, m }) => card(b, m));
   limit += PAGE;
   list.append(...next);
@@ -161,12 +165,14 @@ function more() {
   layout();
   soonMore();
 }
-// Another page when the end of the list is within a screen and a half of the view; the observer
-// says so only when that changes, so after a page is added it is asked again here.
-function soonMore() {
-  requestAnimationFrame(() => { if ($('wallMore').getBoundingClientRect().top < innerHeight * 2.5) more(); });
-}
-new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) more(); }, { rootMargin: '0px 0px 150% 0px' }).observe($('wallMore'));
+// Another page when the end of the cards drawn (`drawnTo`, under the list's top) is within a screen
+// and a half of the view. The list is kept as tall as all the cards will be, estimated (layout), so
+// the page does not grow as pages are added: on an iPhone a page growing during a flick left the
+// heading and the mini player out of place until it stopped.
+let drawnTo = 0;
+const nearEnd = () => $('wallList').getBoundingClientRect().top + drawnTo < innerHeight * 2.5;
+function soonMore() { requestAnimationFrame(() => { if (nearEnd()) more(); }); }
+window.addEventListener('scroll', () => { if (limit < pending.length && !$('wall').hidden && nearEnd()) more(); }, { passive: true });
 
 // New and All, then a chip for each book that has bookmarks (with its count in the current one).
 function renderFilters(n) {
@@ -227,7 +233,7 @@ const held = new Map();   // an opened quote's place: id → { col, y }
 let placing = false, listWidth = 0;
 function layout() {
   const list = $('wallList'), cards = [...list.querySelectorAll('.wallcard')];
-  if (placing) return;
+  if (placing || $('wall').classList.contains('editing')) return;
   if (!cards.length) { list.style.height = ''; return; }
   placing = true;
   const W = list.clientWidth, cols = Math.max(1, Math.floor((W + GAP) / (MIN + GAP))), cw = (W - GAP * (cols - 1)) / cols;
@@ -273,7 +279,10 @@ function layout() {
     put(c, best.col, best.y, n);
     tops[best.col] = best.y + n;
   }
-  list.style.height = Math.max(0, bottom - GAP) + 'px';
+  // as tall as the cards to come will make it too, at the cards' average height
+  drawnTo = bottom;
+  const left = Math.max(0, pending.length - cards.length);
+  list.style.height = Math.max(0, bottom - GAP + (left ? Math.ceil(left / cols) * ([...size.values()].reduce((x, y) => x + y, 0) / cards.length) : 0)) + 'px';
   placing = false;
 }
 // (answered at the next frame: a change made in the observer's own turn, which resizes a card, is

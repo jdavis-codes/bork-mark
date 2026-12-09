@@ -12,7 +12,6 @@ import { setPresenter } from '../ui/sheets.js';
 // mirrors its state (hidden, greyed out, pressed) and clicks it, so what a button does stays in one place.
 const STRIP = [
   { of: 'backBtn', label: 'Back to the library' },
-  { of: 'followBtn' },
   { gap: true },
   { of: 'searchBtn', panel: 'searchDlg' },
   { of: 'figsBtn', panel: 'figsDlg' },

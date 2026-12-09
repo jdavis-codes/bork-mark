@@ -106,7 +106,7 @@ export function trimEditor() {
   preset('Sentence', 'trimSentence', () => trim.sentence);
   preset('Paragraph', 'trimPara', () => trim.para);
   preset('As captured', 'trimBase', () => trim.base);
-  box.append(el('p', 'muted small', settings.trimSnap ? 'Tap a sentence, drag a handle, or press and hold anywhere to drag from there. The ends settle on whole sentences. Drag the bookmark to move it.' : 'Tap a word, drag a handle, or press and hold anywhere to drag from there. Drag the bookmark to move it.'), presets);
+  box.append(presets);
 
   const widen = (label, grow) => {
     const btn = el('button', 'more');

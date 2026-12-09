@@ -177,30 +177,29 @@ export function renderMarks() {
     list.append(el('p', 'muted', 'No bookmarks contain “' + filter.trim() + '”.'));
   } else if (order !== 'book') {
     const group = el('div', 'group');
-    [...shown].sort(ORDERS[order]).forEach((m) => group.append(markCard(b, m, true)));
+    [...shown].sort(ORDERS[order]).slice(0, markLimit).forEach((m) => group.append(markCard(b, m, true)));
     list.append(group);
   } else {
     // In book order, under a heading for each chapter that has bookmarks.
-    let group = null, last = null, count = null, inGroup = 0;
+    let group = null, last = null, drawn = 0;
+    const counts = new Map();
+    for (const m of shown) { const i = chapterAt(b, m.t).i; counts.set(i, (counts.get(i) || 0) + 1); }
     // Chapters inside a part are set in, under the part's name when the part has no bookmarks itself.
     const order = [...new Set([...shown].sort((x, y) => x.t - y.t).map((m) => chapterAt(b, m.t).i))];
     const places = new Map(chapterOutline(b, order).map((o, k) => [order[k], o]));
     for (const m of [...shown].sort((x, y) => x.t - y.t)) {
+      if (drawn++ >= markLimit) break;
       const c = chapterAt(b, m.t);
       if (c.i !== last) {
-        if (count) count.textContent = String(inGroup);
         const place = places.get(c.i) || { depth: 0 };
         if (place.missing) { const part = el('div', 'group partonly'), name = el('div', 'grouphead'); name.append(el('span', '', place.parent), el('span')); part.append(name); list.append(part); }
-        group = el('div', place.depth ? 'group sub' : 'group'); last = c.i; inGroup = 0;
+        group = el('div', place.depth ? 'group sub' : 'group'); last = c.i;
         const head = el('div', 'grouphead');
-        count = el('span');
-        head.append(el('span', '', c.count > 1 ? c.title : b.title), count);
+        head.append(el('span', '', c.count > 1 ? c.title : b.title), el('span', '', String(counts.get(c.i))));
         group.append(head); list.append(group);
       }
-      inGroup++;
       group.append(markCard(b, m, false));
     }
-    if (count) count.textContent = String(inGroup);
   }
   if (filter.trim()) {
     showRelated(b, list, new Set(shown.map((m) => m.id)));
@@ -208,6 +207,18 @@ export function renderMarks() {
   }
   if (trim) paintTrim();
 }
+
+// A page of bookmarks at first, and another as the end of the sheet comes near: a book with a
+// thousand took seconds to open. Back to one page when the sheet closes, or the order or the words
+// searched for change.
+const MARK_PAGE = 60;
+let markLimit = MARK_PAGE;
+$('marksDlg').addEventListener('scroll', () => {
+  const d = $('marksDlg');
+  if (markLimit >= cur.book.marks.length + readers().reduce((n, s) => n + s.marks.length, 0)) return;
+  if (d.scrollTop + d.clientHeight > d.scrollHeight - d.clientHeight * 1.5) { markLimit += MARK_PAGE; renderMarks(); }
+}, { passive: true });
+$('marksDlg').addEventListener('close', () => { markLimit = MARK_PAGE; });
 
 // ---- related by meaning ----
 // Below the bookmarks that contain the words, the ones about the same thing
@@ -244,7 +255,7 @@ function showRelated(b, list, skip) {
 }
 // The magnifier in the heading swaps the title for a search field; Cancel (or
 // closing the sheet) clears it and shows every bookmark again.
-function setFilter(value) { filter = value; renderMarks(); findRelated(); }
+function setFilter(value) { filter = value; markLimit = MARK_PAGE; renderMarks(); findRelated(); }
 $('marksSearchBtn').addEventListener('click', () => {
   $('marksDlg').classList.add('searching');
   $('marksSearchInput').value = filter; $('marksSearchInput').focus();
@@ -296,7 +307,7 @@ function peopleRow() {
 }
 $('markSort').addEventListener('click', () => {
   const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
-  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; save(true); renderMarks(); } })),
+  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; markLimit = MARK_PAGE; save(true); renderMarks(); } })),
     { inside: $('marksDlg'), foot: peopleRow() });
 });
 

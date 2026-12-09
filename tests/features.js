@@ -33,22 +33,22 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('#viewClose'); await page.waitForTimeout(300); await page.click('#figsClose'); await page.waitForTimeout(300);
 
   // The text beside the player (follow.js): only on a wide screen; a tap on a sentence moves the audio.
-  check('the text button is not offered on a phone-sized screen', await page.$eval('#followBtn', (n) => getComputedStyle(n).display === 'none'));
+  check('the text is not shown on a phone-sized screen', await page.$eval('#follow', (n) => getComputedStyle(n).display === 'none'));
   const phone = page.viewportSize();
   await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300);
   await page.waitForTimeout(1300);   // on by default on a wide screen (the listening desk, desk.js)
   const side = await page.evaluate(() => {
     const r = (id) => document.getElementById(id).getBoundingClientRect(), f = r('follow'), s = r('deskSide'), q = r('deskRail');
-    return { between: f.width > 400 && f.left >= s.right && f.right <= q.left, sents: document.querySelectorAll('#followText .sent').length, now: document.querySelectorAll('#followText .sent.now').length };
+    // the quotes are the text's margin, so its panel takes in their column (desk/layout.js)
+    return { between: f.width > 400 && f.left >= s.right && f.right <= q.right + 1, sents: document.querySelectorAll('#followText .sent').length, now: document.querySelectorAll('#followText .sent.now').length };
   });
-  check('wide, the text sits between the contents and the quotes, the sentence being read lit', side.between && side.sents > 3 && side.now === 1, JSON.stringify(side));
+  check('wide, the text sits beside the contents, its margin the quotes, the sentence being read lit', side.between && side.sents > 3 && side.now === 1, JSON.stringify(side));
   const heardFrom = await page.evaluate(() => document.getElementById('audio').currentTime);
   await page.click('#followText .sent >> nth=-1'); await page.waitForTimeout(500);
   const heardTo = await page.evaluate(() => document.getElementById('audio').currentTime);
   check('a tap on a later sentence moves the audio on', heardTo > heardFrom + 5, heardFrom.toFixed(1) + ' -> ' + heardTo.toFixed(1));
-  await page.click('#followBtn'); await page.waitForTimeout(300);
-  check('the text button turns the text off, for the cover', await page.evaluate(() => !document.documentElement.classList.contains('follow') && getComputedStyle(document.querySelector('.coverwrap')).display !== 'none'));
-  await page.click('#followBtn'); await page.setViewportSize(phone); await page.waitForTimeout(300);
+  check('Settings has the desktop switch for listening along', await page.$eval('#deskSettings', (n) => getComputedStyle(n).display !== 'none'));
+  await page.setViewportSize(phone); await page.waitForTimeout(300);
   await page.evaluate(() => { document.getElementById('audio').currentTime = 0; });
 
   await page.click('#searchBtn'); await page.waitForTimeout(300);
