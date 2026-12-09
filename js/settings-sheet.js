@@ -8,10 +8,10 @@ import { requoteAll } from './quotes.js';
 import { retuneSounds } from './sounds.js';
 import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings, state } from './state.js';
-import { clearLeftovers, leftovers } from './heal.js';
+import { clearLeftovers, leftovers, leftoverTitle } from './heal.js';
 import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
-import { $, fillRange, fmt, toast } from './ui/dom.js';
+import { $, el, fillRange, fmt, toast } from './ui/dom.js';
 import { closeSheet, openSheet } from './ui/sheets.js';
 
 // Each slider: element id, where its value lives, and how to show it.
@@ -34,9 +34,30 @@ async function renderLeft() {
   $('leftField').hidden = true;
   const list = state.books.length || (state.trash || []).length ? await leftovers() : [];
   $('leftField').hidden = !list.length;
-  $('leftNote').textContent = list.length + (list.length === 1 ? ' folder' : ' folders') + ' with no book, ' + (list.reduce((n, x) => n + x.bytes, 0) / 1048576).toFixed(1) + ' MB';
+  $('leftNote').textContent = size(list.reduce((n, x) => n + x.bytes, 0));
 }
-$('leftClear').addEventListener('click', async () => { $('leftClear').disabled = true; const n = await clearLeftovers(); $('leftClear').disabled = false; toast(n + (n === 1 ? ' leftover folder cleared' : ' leftover folders cleared')); renderLeft(); });
+// Inspect: every leftover folder, what its audio says it is, and each file in it.
+const KINDS = { audio: 'the audiobook', text: 'the book’s text', meta: 'contents, pages and figures', cover: 'cover', pagepdf: 'page scan (PDF)', pagesrc: 'page scan (its words)', extraspdf: 'extras (PDF)', extras: 'extras (what was found)', shared: 'other readers’ bookmarks' };
+const size = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+$('leftInspect').addEventListener('click', async () => {
+  const list = await leftovers(), box = $('leftList');
+  $('leftSum').textContent = list.length + (list.length === 1 ? ' folder' : ' folders') + ' on this device with no book in the library or in Recently deleted, ' + size(list.reduce((n, x) => n + x.bytes, 0)) + ' in all.';
+  box.replaceChildren();
+  for (const x of list) {
+    const sec = el('section'), name = el('h3', '', x.files.length ? 'A book’s files' : 'An empty folder'), table = el('table');
+    const when = x.files.length ? new Date(Math.max(...x.files.map((f) => f.modified))).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+    sec.append(name, el('p', 'muted', [size(x.bytes), x.files.length + (x.files.length === 1 ? ' file' : ' files'), when && 'last written ' + when, x.id].filter(Boolean).join(' · ')));
+    const pics = x.files.filter((f) => /^img-\d+$/.test(f.name));
+    for (const f of x.files.filter((f) => !/^img-\d+$/.test(f.name))) { const tr = el('tr'); tr.append(el('td', '', KINDS[f.name] || f.name), el('td', '', size(f.size)), el('td', '', new Date(f.modified).toLocaleDateString([], { month: 'short', day: 'numeric' }))); table.append(tr); }
+    if (pics.length) { const tr = el('tr'); tr.append(el('td', '', pics.length + (pics.length === 1 ? ' picture' : ' pictures') + ' from the text'), el('td', '', size(pics.reduce((n, f) => n + f.size, 0))), el('td', '')); table.append(tr); }
+    if (x.files.length) sec.append(table);
+    box.append(sec);
+    leftoverTitle(x.id).then((t) => { if (t) name.textContent = t; });
+  }
+  if (!$('leftDlg').open) $('leftDlg').showModal();
+});
+$('leftClose').addEventListener('click', () => closeSheet($('leftDlg')));
+$('leftClear').addEventListener('click', async () => { $('leftClear').disabled = true; const n = await clearLeftovers(); $('leftClear').disabled = false; toast('Untracked files cleared'); renderLeft(); });
 export function renderSettings() {
   renderLeft();
   renderTrash();

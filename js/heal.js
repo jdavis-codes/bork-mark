@@ -65,13 +65,18 @@ export async function leftovers() {
   for (const id of await bookFolders()) {
     if (known.has(id)) continue;
     let bytes = 0;
+    const files = [];   // each file in it: { name, size, modified }
     try {
       const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(NS + id);
-      for await (const h of dir.values()) if (h.kind === 'file') bytes += (await h.getFile()).size;
+      for await (const h of dir.values()) if (h.kind === 'file') { const f = await h.getFile(); bytes += f.size; files.push({ name: h.name, size: f.size, modified: f.lastModified }); }
     } catch (e) { /* counted as empty */ }
-    out.push({ id, bytes });
+    out.push({ id, bytes, files: files.sort((x, y) => y.size - x.size) });
   }
   return out;
+}
+// What a leftover folder's audio says it is (its title and author), for the list in Settings.
+export async function leftoverTitle(id) {
+  try { const a = await stored(id, 'audio'); if (!a || !a.size) return ''; const t = (await openAudio(a)).tags; return [t.title, t.author].filter(Boolean).join(' · '); } catch (e) { return ''; }
 }
 export async function clearLeftovers() {
   const list = await leftovers();

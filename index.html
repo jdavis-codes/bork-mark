@@ -179,6 +179,7 @@
   .trashhead { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
   .trashhead h4 { margin: 0; font-size: 0.9rem; }
   .trashhead h4 .muted { font-weight: 400; }
+  .leftacts { gap: 14px; flex: none; }
   .trashlist li { grid-template-columns: 20px minmax(0, 1fr) auto auto; }
   .trashlist .forgood { padding: 6px; border: none; background: none; color: var(--muted); }
   .trashlist .forgood svg { stroke: currentColor; }
@@ -247,7 +248,7 @@
   #follow { display: none; }
   #deskSettings { display: none; }   /* Settings' section for a wide screen */
   @media (min-width: 1000px) {
-    #deskSettings { display: block; }
+    #deskSettings { display: grid; }   /* as the other sections (.sheet section) */
     html.follow:not(.desk) #player { --follow-gap: max(24px, calc((100vw - 1280px) / 2)); padding-left: var(--follow-gap); padding-right: calc(100vw - var(--follow-gap) - 440px); }
     html.follow:not(.desk) #follow {
       display: flex; flex-direction: column; position: absolute; top: 0; bottom: 0; left: calc(var(--follow-gap) + 440px + 48px); right: var(--follow-gap);
@@ -1421,9 +1422,9 @@
 
   /* Add a book, and a shared book's sheet, on a wide screen: a dialog in the middle, not a sheet from the bottom */
   @media (min-width: 1000px) and (min-height: 560px) {
-    #addDlg, #gotDlg { margin: auto; height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
-    #addDlg::before, #gotDlg::before, #addDlg .sheethd::before, #gotDlg .sheethd::before { display: none; }   /* no grab handle */
-    #addDlg.closing, #gotDlg.closing { animation: fade-out 0.14s ease-in forwards; }
+    #addDlg, #gotDlg, #leftDlg { margin: auto; height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+    #addDlg::before, #gotDlg::before, #leftDlg::before, #addDlg .sheethd::before, #gotDlg .sheethd::before, #leftDlg .sheethd::before { display: none; }   /* no grab handle */
+    #addDlg.closing, #gotDlg.closing, #leftDlg.closing { animation: fade-out 0.14s ease-in forwards; }
   }
   /* files dragged over the library (add-book.js): the whole window takes them */
   html.dropping body::after {
@@ -1431,6 +1432,15 @@
     border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--bg) 82%, transparent);
     font-size: 1.2rem; font-weight: 650; color: var(--accent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
   }
+  /* the leftover files, folder by folder */
+  #leftDlg { overflow-y: auto; }
+  .leftlist { display: grid; gap: 12px; margin-top: 12px; }
+  .leftlist section { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .leftlist h3 { margin: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+  .leftlist .muted { font-size: 0.8rem; margin: 2px 0 6px; overflow-wrap: anywhere; }
+  .leftlist table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .leftlist td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .leftlist td:nth-child(2), .leftlist td:nth-child(3) { text-align: right; white-space: nowrap; padding-left: 12px; color: var(--muted); }
   /* pictures, tables and scanned pages */
   #viewDlg { overflow-y: auto; }
   /* On a wide screen it is a lightbox: in the middle, as large as the picture needs, over a dark page */
@@ -2235,6 +2245,11 @@
         <div class="trashhead"><h4>Bookmarks</h4><button id="trashMarksEmpty" class="plain danger">Empty</button></div>
         <ul id="trashMarkList" class="trashlist"></ul>
       </div>
+      <!-- files on the device that belong to no book (heal.js; settings-sheet.js) -->
+      <div id="leftField" class="trashgroup" hidden>
+        <div class="trashhead"><h4>Other untracked files</h4><span class="row leftacts"><button id="leftInspect" class="plain">Inspect</button><button id="leftClear" class="plain danger">Clear</button></span></div>
+        <p class="muted"><span id="leftNote"></span> on this device that belongs to no book here: left by an older version, or by adding a book that was cut short.</p>
+      </div>
     </section>
 
     <section>
@@ -2250,11 +2265,6 @@
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <div class="row"><button id="logCopy">Copy log</button><button id="logCopyRecent">Copy last 5 minutes</button></div>
-      <div id="leftField" class="field beside" hidden>
-        <div class="fieldhead"><span class="fieldname">Leftover files</span><button type="button" class="tipbtn" popovertarget="tipLeft" aria-label="About leftover files"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipLeft" class="tip" popover>Files on this device that belong to no book in your library or in Recently deleted: left by an older version of the app, or by adding a book that was cut short. Clearing them frees the space and touches nothing else.</div></div>
-        <button id="leftClear" type="button" class="small">Clear</button>
-        <p id="leftNote" class="muted"></p>
-      </div>
       <div class="field beside">
         <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
@@ -2490,6 +2500,12 @@
   <ol id="speedList" class="picklist"></ol>
 </dialog>
 
+<!-- what the leftover files are, folder by folder (Settings, Diagnostics; settings-sheet.js) -->
+<dialog id="leftDlg" class="bottom tall pinhead">
+  <div class="row spread sheethd"><h2 tabindex="-1" autofocus>Other untracked files</h2><button id="leftClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p id="leftSum" class="muted"></p>
+  <div id="leftList" class="leftlist"></div>
+</dialog>
 <dialog id="sleepDlg" class="bottom pinhead">
   <div class="row spread sheethd"><h2 tabindex="-1" autofocus>Sleep timer</h2><button id="sleepClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <ol id="sleepList" class="picklist"></ol>

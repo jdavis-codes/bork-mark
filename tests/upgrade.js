@@ -93,10 +93,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const books = await page.evaluate(async () => (await import('./js/state.js')).state.books.length);
   await page.evaluate(() => document.getElementById('settingsBtn').click()); await page.waitForTimeout(800);
   const offered = await page.evaluate(() => !document.getElementById('leftField').hidden && document.getElementById('leftNote').textContent);
+  await page.evaluate(() => document.getElementById('leftInspect').click()); await page.waitForTimeout(800);
+  const seen = await page.evaluate(() => { const d = document.getElementById('leftDlg'), r = d.open && document.querySelectorAll('#leftList section').length + ' ' + /the audiobook/.test(d.textContent); document.getElementById('leftClose').click(); return r; });
+  await page.waitForTimeout(500);
   await page.evaluate(() => document.getElementById('leftClear').click()); await page.waitForTimeout(1200);
   const cleared = await page.evaluate(async () => ({ left: (await (await import('./js/heal.js')).leftovers()).length, hidden: document.getElementById('leftField').hidden, books: (await import('./js/state.js')).state.books.length }));
-  check('files with no book are not made a book beside a whole record; Settings counts them and clears them, and the library is untouched',
-    stray.none === 0 && stray.now === 1 && books === 1 && /^1 folder/.test(offered || '') && cleared.left === 0 && cleared.hidden && cleared.books === 1, JSON.stringify({ stray, books, offered, cleared }));
+  check('files with no book are not made a book beside a whole record; Settings (Recently deleted) offers them, lists what they are and clears them, and the library is untouched',
+    stray.none === 0 && stray.now === 1 && books === 1 && /KB|MB/.test(offered || '') && seen === '1 true' && cleared.left === 0 && cleared.hidden && cleared.books === 1, JSON.stringify({ stray, books, offered, seen, cleared }));
   done(page);
   await ctx.close(); server.kill();
 })().catch((err) => { console.log('  FAIL upgrade: ' + ((err && err.message) || err).split('\n')[0]); process.exit(1); });
