@@ -892,6 +892,8 @@ function renderAccount() {
   $('accountFace').replaceChildren(on ? avatar(who, who.name || 'G') : avatar(null, 'G'));
   $('accountName').textContent = on ? who.name || 'Signed in to Google' : 'Not signed in to Google';
   $('accountMail').textContent = on ? who.email || '' : 'Signing in sends your bookmarks to the shared folder.';
+  $('accountMail').classList.toggle('mail', on);
+  $('accountMail').title = on ? who.email || '' : '';
   $('accountBtn').replaceChildren(...(on ? ['Sign out'] : [icon(DRIVE), 'Sign in with Google']));
   $('accountBtn').classList.toggle('primary', !on);
   $('accountBtn').disabled = !!working;
