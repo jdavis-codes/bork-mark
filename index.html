@@ -1014,12 +1014,17 @@
   /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
      label's colours. What happened is said underneath. */
   .feedbackrow { align-items: stretch; flex-wrap: nowrap; }   /* GitHub stays at the end of this row, whatever the label */
-  html.desk .feedbackrow, html.desklib .feedbackrow { gap: 6px; }
-  html.desk #feedbackLink > span, html.desklib #feedbackLink > span { display: none; }   /* the panel is narrow: no arrow */
   .feedbackrow #feedbackSend { border: 1px solid transparent; }
-  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 9.5rem; padding: 10px 12px 10px 14px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
+  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
   #feedbackLabel:not(.ghlabel) { color: var(--muted); }
   #feedbackLabel::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+  /* With a mouse, in the narrow panel: smaller and less padded, so the row fits whatever the label. */
+  html:is(.desk, .desklib) .feedbackrow { gap: 6px; }
+  html:is(.desk, .desklib) .feedbackrow #feedbackSend { padding: 7px 14px; font-size: 0.88rem; }
+  html:is(.desk, .desklib) #feedbackLabel { width: 8.6rem; padding: 7px 10px 7px 13px; font-size: 0.85rem; }
+  html:is(.desk, .desklib) #feedbackLink { gap: 5px; font-size: 0.85rem; }
+  html:is(.desk, .desklib) #feedbackLink svg { width: 16px; height: 16px; }
+  html:is(.desk, .desklib) #feedbackText { font-size: 0.92rem; padding: 8px 10px; }
   /* The other way, at the end of the row: writing the issue on GitHub oneself. */
   #feedbackLink { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 2px; color: var(--muted); font-size: 0.9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
   #feedbackLink svg { width: 18px; height: 18px; fill: currentColor; }
@@ -1436,6 +1441,7 @@
   }
   /* the leftover files, folder by folder */
   #leftDlg { overflow-y: auto; }
+  #leftSum { margin: 14px 0 0; }   /* clear of the fade under the pinned heading */
   .leftlist { display: grid; gap: 12px; margin-top: 12px; }
   .leftlist section { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
   .leftlist h3 { margin: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
