@@ -93,3 +93,16 @@ document.addEventListener('keydown', (e) => {
 // Leaving the desk (back to the library, or a narrower window) closes them, but Settings, which the
 // library's strip has too.
 setInterval(() => { for (const id of PANELS) if ($(id).classList.contains('panel') && !atDesk() && !(id === 'settingsDlg' && atLibDesk())) closePanel($(id), true); }, 500);
+
+// An ⓘ's explanation (.tip, a popover) on a wide screen: beside its button, not in the middle of
+// the window, and nothing dimmed (index.html). A phone keeps it centred over the sheet.
+function placeTip(tip) {
+  const btn = document.querySelector('[popovertarget="' + tip.id + '"]');
+  if (!btn || !matchMedia('(min-width: 1000px)').matches) { tip.style.cssText = ''; return; }
+  tip.style.cssText = 'position: fixed; inset: auto; margin: 0; width: 300px;';
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = r.right + 10 + w <= innerWidth - 12 ? r.right + 10 : Math.max(12, r.left - 10 - w);
+  tip.style.left = left + 'px';
+  tip.style.top = Math.max(12, Math.min(r.top + r.height / 2 - h / 2, innerHeight - 12 - h)) + 'px';
+}
+document.addEventListener('toggle', (e) => { if (e.target instanceof HTMLElement && e.target.matches('.tip') && e.newState === 'open') placeTip(e.target); }, true);
