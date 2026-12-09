@@ -500,6 +500,17 @@
   html.desk.follow:not(.qlist) #deskRail > * { pointer-events: auto; }
   html.desk.follow:not(.qlist) #deskQuotes, html.desk.follow:not(.qlist) #deskBack { display: none; }
   .deskmargin { position: absolute; top: 0; right: 0; width: calc(var(--rail-w) - 46px); }
+  /* a chapter's extras beside where it starts (desk/layout.js): a small picture of its first page, what was found in it */
+  .extracard .callicon { color: var(--muted); }
+  .extracard .callicon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .extracard .who { color: var(--fg); }
+  .extracard .exbody { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; padding-bottom: 6px; }
+  .extracard .exthumbbtn { display: block; width: 64px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: zoom-in; }
+  .extracard .exthumbbtn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .extracard .exlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 0.8rem; }
+  .extracard .exlist button { width: 100%; padding: 3px 6px; margin-left: -6px; border: none; border-radius: 6px; background: none; color: var(--fg); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .extracard .exlist button:hover { background: var(--soft); }
+  .extracard .exlist .muted { padding: 3px 0; }
   .deskcard.callout { position: absolute; left: 0; right: 0; margin: 0; gap: 6px; padding: 9px 12px 6px; cursor: default; }
   .deskcard.callout.picked { border-color: color-mix(in srgb, var(--fg) 35%, var(--line)); }
   .calltop span.avatar { background: var(--who, var(--soft)); color: #fff; }
@@ -1373,8 +1384,43 @@
   .pagezoom.big { cursor: zoom-out; }
   .pagezoom.big canvas { width: 240%; max-width: none; }
 
+  /* Add a book, and a shared book's sheet, on a wide screen: a dialog in the middle, not a sheet from the bottom */
+  @media (min-width: 1000px) and (min-height: 560px) {
+    #addDlg, #gotDlg { margin: auto; height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+    #addDlg::before, #gotDlg::before, #addDlg .sheethd::before, #gotDlg .sheethd::before { display: none; }   /* no grab handle */
+    #addDlg.closing, #gotDlg.closing { animation: fade-out 0.14s ease-in forwards; }
+  }
+  /* files dragged over the library (add-book.js): the whole window takes them */
+  html.dropping body::after {
+    content: "Drop to add a book"; position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; pointer-events: none;
+    border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--bg) 82%, transparent);
+    font-size: 1.2rem; font-weight: 650; color: var(--accent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
   /* pictures, tables and scanned pages */
   #viewDlg { overflow-y: auto; }
+  /* On a wide screen it is a lightbox: in the middle, as large as the picture needs, over a dark page */
+  html.desk #viewDlg { margin: auto; width: fit-content; min-width: min(520px, calc(100vw - 96px)); max-width: min(1100px, calc(100vw - 96px)); height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  html.desk #viewDlg::backdrop { background: rgba(0, 0, 0, 0.62); }
+  html.desk #viewDlg.closing { animation: fade-out 0.14s ease-in forwards; }
+  html.desk #viewDlg::before, html.desk #viewDlg .sheethd::before { display: none; }   /* no grab handle */
+  html.desk #viewDlg .figimg { width: auto; max-width: 100%; max-height: calc(90vh - 150px); margin: 0 auto; object-fit: contain; }
+  @keyframes lightbox-in { from { opacity: 0; transform: scale(0.97); } }
+  @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
+  /* the book's pictures and tables in the text beside the player (follow.js) */
+  .followtext p.figecho { display: none; }
+  /* print pages (follow.js): the number in the gutter on the line where the page starts, a hairline at the word */
+  html.desk .followtext { margin-left: -44px; padding-left: 44px; }   /* the gutter, inside the scroller so it scrolls with the text */
+  .followtext p { position: relative; }
+  .followtext .pgbreak::before { content: attr(data-page); position: absolute; left: -44px; width: 34px; text-align: right; font: 600 0.68rem/2.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .followtext .pgbreak.atstart::after { display: none; }
+  .followtext .pgbreak::after { content: ""; display: inline-block; width: 1px; height: 0.95em; margin: 0 3px 0 2px; vertical-align: -0.12em; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+  .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
+  .followtext .figopen { display: block; width: 100%; padding: 0; border: none; border-radius: 10px; background: none; cursor: zoom-in; text-align: left; }
+  .followtext .textfig img { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 6px 18px rgba(0, 0, 0, 0.08); }
+  .followtext .textfig.table .figopen { width: fit-content; max-width: 100%; padding: 2px; background: var(--card); border: 1px solid var(--line); }
+  .followtext .textfig .figtable { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .followtext .textfig figcaption { margin-top: 8px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+  .followtext .textfig.table figcaption { text-align: left; }
   #viewTitle { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
   #viewBody { margin-top: 12px; }
   .figimg { display: block; width: 100%; height: auto; border-radius: 8px; background: #fff; }

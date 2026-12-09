@@ -7,9 +7,10 @@ import { coverUrl, hueOf } from '../library.js';
 import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
 import { quoteRange, shareText } from '../quotes.js';
-import { editInText, editTop, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
+import { editInText, editTop, headSpots, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
 import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
+import { extrasFor, pageThumb, showExtrasPage } from '../extras.js';
 import { save, settings } from '../state.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
 
@@ -20,6 +21,7 @@ const GLYPH = {
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   picture: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17',
+  extras: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
 };
 const chaptersOf = (b) => (b.chapters && b.chapters.length ? b.chapters : [{ start: 0, title: '' }]);
 
@@ -135,9 +137,11 @@ function drawMargin() {
   cards = [];
   // all the cards in, then their heights read in one go, then each placed under the last: reading a
   // height between one card's placing and the next would lay the page out once a card
-  const placed = [...quoteSpots()].sort((a, b) => a.top - b.top).map((x) => {
-    const c = callout(x);
-    if (x.m.id === selectedQuote()) c.classList.add('picked');
+  // and beside each chapter starting in the passage, what the extras have for it
+  const extras = headSpots().map((h) => ({ top: h.top, ex: extrasFor(h.label) })).filter((y) => y.ex);
+  const placed = [...quoteSpots(), ...extras].sort((a, b) => a.top - b.top).map((x) => {
+    const c = x.ex ? extrasCard(x.ex) : callout(x);
+    if (x.m && x.m.id === selectedQuote()) c.classList.add('picked');
     return { x, c };
   });
   inner.append(...placed.map((p) => p.c));
@@ -235,6 +239,28 @@ for (const [id, v] of [['qFollow', 'margin'], ['qList', 'list']]) $(id).addEvent
 showSwitch();
 // A quote's card in the margin: who made it (a Google Drive mark in a shared book), when, their note,
 // and play, edit (one's own, in the text itself) and copy.
+// A chapter's extras: a small picture of its first page and what was found in it; a click opens a
+// page large (the viewer's lightbox), with the pages either side a click away.
+function extrasCard(ex) {
+  const card = el('article', 'deskcard callout extracard'), top = el('div', 'calltop'), mark = el('span', 'callicon');
+  mark.append(icon(GLYPH.extras));
+  top.append(mark, el('b', 'who', 'Extras'), el('span', 'when', 'p. ' + ex.page));
+  const body = el('div', 'exbody'), thumb = el('button', 'exthumbbtn');
+  thumb.type = 'button'; thumb.setAttribute('aria-label', 'Open page ' + ex.page + ' of the extras');
+  thumb.style.aspectRatio = '1 / ' + ((cur.extras && cur.extras.ratio) || 1.4);   // its room kept while it is drawn
+  thumb.addEventListener('click', () => showExtrasPage(ex.page, ex.name));
+  pageThumb(ex.page).then((url) => { if (url && thumb.isConnected) { const img = el('img'); img.alt = ''; img.src = url; thumb.append(img); } });
+  const list = el('ul', 'exlist');
+  for (const e of ex.rows.slice(0, 4)) {
+    const li = el('li'), b = el('button', '', e.label + (e.title ? ' · ' + e.title : ''));
+    b.type = 'button'; b.addEventListener('click', () => showExtrasPage(e.page, e.label));
+    li.append(b); list.append(li);
+  }
+  if (ex.rows.length > 4) list.append(el('li', 'muted', '+' + (ex.rows.length - 4) + ' more'));
+  body.append(thumb, list);
+  card.append(top, body);
+  return card;
+}
 function callout({ m, own, s }, editing) {
   const card = el('article', 'deskcard callout' + (own ? '' : ' theirs')), top = el('div', 'calltop');
   card.dataset.id = m.id;

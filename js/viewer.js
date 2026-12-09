@@ -37,24 +37,28 @@ export function showViewer(title, node, figure, tools = []) {
   if (!$('viewDlg').open) $('viewDlg').showModal();
   $('viewDlg').scrollTop = 0;
 }
+// A table from the book, as a table (here, and in the text beside the player, follow.js).
+export function figureTable(f) {
+  const table = el('table', 'figtable');
+  f.rows.forEach((cells, r) => {
+    const tr = el('tr');
+    for (const c of cells) {
+      const cell = el(r === 0 ? 'th' : 'td', '', c);
+      if (cells.length === 1) cell.colSpan = 12;   // a note that runs across the table
+      tr.append(cell);
+    }
+    table.append(tr);
+  });
+  const wrap = el('div', 'figscroll'); wrap.append(table);
+  return wrap;
+}
 export const figureName = (f, i) => f.cap || (f.kind === 'table' ? 'Table' : 'Picture') + ' ' + (i + 1);
 export async function openFigure(i) {
   if (!cur) return;
   const f = cur.meta.figures[i];
   if (!f) return;
   if (f.kind === 'table') {
-    const table = el('table', 'figtable');
-    f.rows.forEach((cells, r) => {
-      const tr = el('tr');
-      for (const c of cells) {
-        const cell = el(r === 0 ? 'th' : 'td', '', c);
-        if (cells.length === 1) cell.colSpan = 12;   // a note that runs across the table
-        tr.append(cell);
-      }
-      table.append(tr);
-    });
-    const wrap = el('div', 'figscroll'); wrap.append(table);
-    showViewer(f.plain ? 'Table' : figureName(f, i), wrap, i);
+    showViewer(f.plain ? 'Table' : figureName(f, i), figureTable(f), i);
     return;
   }
   const file = await stored(cur.book.id, 'img-' + f.img);
