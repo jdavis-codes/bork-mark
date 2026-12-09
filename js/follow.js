@@ -107,7 +107,7 @@ function build(at) {
         if (page) {   // a print page starts here: its number in the gutter, a hairline at the word (no text of its own, so places in the sentence don't move)
           mark = el('span', 'pgbreak');
           mark.dataset.page = page; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'page ' + page);
-          if (k === p) mark.classList.add('atstart');   // at a paragraph's start the number is enough
+          if (k === p) mark.classList.add('atstart');   // its rule goes in the gap above the paragraph
         } else {   // spaces (text, so a quote's highlight covers it as it does the words) with the bookmark drawn on them
           mark = el('span', 'textpin', '\u2002\u2009');
           mark.style.color = colour; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'bookmarked here');
@@ -343,14 +343,19 @@ function markQuotes() {
     }
     spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
-  // each page number at the middle of its line: the middle of the letter after its mark, from the
-  // top of the paragraph (where the number is placed from), less half the number's 12px
+  // each page's rule and number, at the boundary above the line it starts on, from the top of the
+  // paragraph (where they are placed from): half a line above the middle of the letter after its
+  // mark, or, when the page starts with the paragraph, in the middle of the gap above it
   for (const n of box.querySelectorAll('.pgbreak')) {
     const t = n.nextSibling, para = n.closest('p');
     if (!t || t.nodeType !== 3 || !t.length || !para) continue;
     const lr = document.createRange(); lr.setStart(t, 0); lr.setEnd(t, 1);
-    const c = lr.getClientRects()[0];
-    if (c) n.style.setProperty('--pgy', (c.top + c.height / 2 - para.getBoundingClientRect().top - 6).toFixed(1) + 'px');
+    const c = lr.getClientRects()[0], cs = getComputedStyle(para);
+    if (!c) continue;
+    const top = para.getBoundingClientRect().top, above = para.previousElementSibling;
+    const y = !n.classList.contains('atstart') ? c.top + c.height / 2 - parseFloat(cs.lineHeight) / 2 - top
+      : above ? (above.getBoundingClientRect().bottom - top) / 2 : -parseFloat(cs.marginBottom) / 2;   // the gap's middle, whatever is above (a heading, a picture)
+    n.style.setProperty('--pgy', y.toFixed(1) + 'px');
   }
   chapterTops = [...box.querySelectorAll('p.head[data-toc]')].map((p) => ({ label: p.dataset.toc, top: p.getBoundingClientRect().top - base.top + st }));
   for (const rule of unpainted.splice(0)) paint.sheet.insertRule(rule);
