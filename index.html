@@ -394,7 +394,7 @@
   html.desk.follow .coverwrap, html.desk.follow #title, html.desk.follow #author { display: none; }
   html.desk.follow #follow {
     display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: relative;
-    padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others */
+    padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others; the left 32px is the page numbers' gutter (.followtext) */
   }
   /* where the text and the quotes go under their headings, they fade out rather than stop at a line */
   html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
@@ -1420,19 +1420,20 @@
   @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
   /* the book's pictures and tables in the text beside the player (follow.js) */
   .followtext p.figecho { display: none; }
-  /* Print pages (follow.js), in a gutter left of the text: where a page starts, a hairline across the
-     gutter at the boundary above that line (between two lines, or in the gap between paragraphs),
-     and the page's number on it, in the middle of the gutter. Nothing in the text itself.
-     --pgy, from the paragraph's top, is measured in follow.js. */
-  html.desk .followtext { margin-left: -60px; padding-left: 60px; }   /* the gutter, inside the scroller so it scrolls with the text */
+  /* Print pages (follow.js), in the gutter left of the text (the text's panel's own 32px, never over
+     the contents): where a page starts, a hairline at the boundary above that line (between two lines,
+     or in the gap between paragraphs), from the gutter a little way in under the text, and the page's
+     number just above it in the middle of the gutter, as a book's page number sits over its rule.
+     Nothing in the text itself. --pgy, from the paragraph's top, is measured in follow.js. */
+  html.desk .followtext { margin-left: -32px; padding-left: 32px; }   /* the gutter, inside the scroller so it scrolls with the text */
   .followtext p { position: relative; }
   .followtext .pgbreak::after {
-    content: ""; position: absolute; left: -46px; width: 34px; top: var(--pgy, 0px); height: 1px; pointer-events: none;
-    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--muted) 40%, transparent) 30%, color-mix(in srgb, var(--muted) 40%, transparent));
+    content: ""; position: absolute; left: -26px; width: 44px; top: var(--pgy, 0px); height: 1px; pointer-events: none;
+    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, transparent) 60%, transparent);   /* fading out under the text */
   }
   .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
-    content: attr(data-page); position: absolute; z-index: 1; left: -29px; top: calc(var(--pgy, 0px) - 6px); height: 12px; transform: translateX(-50%);
-    display: flex; align-items: center; padding: 0 5px; background: var(--bg); pointer-events: none;   /* over the rule, which it interrupts */
+    content: attr(data-page); position: absolute; left: -16px; top: calc(var(--pgy, 0px) - 15px); height: 12px; transform: translateX(-50%);
+    display: flex; align-items: flex-end; pointer-events: none;
     font: 500 0.64rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
   .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
