@@ -80,6 +80,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await page.reload(); await page.waitForTimeout(4500);
   const rebuilt = await kept(page);
   check('with the copy gone too, the book is put back from its files (without its bookmarks)', rebuilt.books === 1 && rebuilt.id === before.id && rebuilt.audio === before.audio && rebuilt.text === before.text, JSON.stringify(rebuilt));
+  // ---- files with no book: counted in Settings, and cleared from there ----
+  await page.evaluate(async () => { Storage.prototype.setItem = Object.getPrototypeOf(localStorage).constructor.prototype.setItem; });
+  await page.reload(); await page.waitForTimeout(2500);
+  const stray = await page.evaluate(async () => {
+    const { store, stored } = await import('./js/storage.js'), { state } = await import('./js/state.js'), { leftovers } = await import('./js/heal.js');
+    const none = (await leftovers()).length;
+    await store('write', '11111111-2222-3333-4444-555555555555', 'audio', await stored(state.books[0].id, 'audio'));
+    return { none, now: (await leftovers()).length };
+  });
+  await page.reload(); await page.waitForTimeout(2500);
+  const books = await page.evaluate(async () => (await import('./js/state.js')).state.books.length);
+  await page.evaluate(() => document.getElementById('settingsBtn').click()); await page.waitForTimeout(800);
+  const offered = await page.evaluate(() => !document.getElementById('leftField').hidden && document.getElementById('leftNote').textContent);
+  await page.evaluate(() => document.getElementById('leftClear').click()); await page.waitForTimeout(1200);
+  const cleared = await page.evaluate(async () => ({ left: (await (await import('./js/heal.js')).leftovers()).length, hidden: document.getElementById('leftField').hidden, books: (await import('./js/state.js')).state.books.length }));
+  check('files with no book are not made a book beside a whole record; Settings counts them and clears them, and the library is untouched',
+    stray.none === 0 && stray.now === 1 && books === 1 && /^1 folder/.test(offered || '') && cleared.left === 0 && cleared.hidden && cleared.books === 1, JSON.stringify({ stray, books, offered, cleared }));
   done(page);
   await ctx.close(); server.kill();
 })().catch((err) => { console.log('  FAIL upgrade: ' + ((err && err.message) || err).split('\n')[0]); process.exit(1); });

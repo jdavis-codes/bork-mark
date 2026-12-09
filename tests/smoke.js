@@ -134,6 +134,8 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   await page.route('https://worker.test/feedback', answer((r) => r.fulfill({ status: 429, json: { error: 'Too many at once. Try again in a minute.' }, headers: cors })));
   await page.fill('#feedbackText', 'Again'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
   check('feedback: a refusal is said, and the words are kept', await page.textContent('#toast') === 'Too many at once. Try again in a minute.' && await page.inputValue('#feedbackText') === 'Again' && !(await page.$eval('#feedbackSend', (n) => n.disabled)));
+  // Nothing the suite did (adding, replacing, removing, emptying Recently deleted) left files with no book.
+  { const left = await page.evaluate(async () => (await (await import('./js/heal.js')).leftovers()).map((x) => x.id + ' ' + x.bytes)); check('no files are left on the device without a book', left.length === 0, left.join(', ')); }
   await page.click('#settingsClose'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();

@@ -7,7 +7,8 @@ import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
 import { retuneSounds } from './sounds.js';
 import { restartModel } from './speech.js';
-import { DEFAULTS, save, settings } from './state.js';
+import { DEFAULTS, save, settings, state } from './state.js';
+import { clearLeftovers, leftovers } from './heal.js';
 import { renderSwatches } from './theme.js';
 import { renderTrash } from './trash.js';
 import { $, fillRange, fmt, toast } from './ui/dom.js';
@@ -28,7 +29,16 @@ const isSkip = (a) => a === 'fwd' || a === 'back';
 // The sound chosen for each event. Older settings had one style for all and a switch for each.
 const EVENT_SOUNDS = ['soundMark', 'soundSkip', 'soundFigure'];
 const soundChoice = (id) => (settings[id] === false ? 'none' : typeof settings[id] === 'string' ? settings[id] : settings.soundStyle || 'chime');
+// Leftover files (heal.js): shown only when there are some.
+async function renderLeft() {
+  $('leftField').hidden = true;
+  const list = state.books.length || (state.trash || []).length ? await leftovers() : [];
+  $('leftField').hidden = !list.length;
+  $('leftNote').textContent = list.length + (list.length === 1 ? ' folder' : ' folders') + ' with no book, ' + (list.reduce((n, x) => n + x.bytes, 0) / 1048576).toFixed(1) + ' MB';
+}
+$('leftClear').addEventListener('click', async () => { $('leftClear').disabled = true; const n = await clearLeftovers(); $('leftClear').disabled = false; toast(n + (n === 1 ? ' leftover folder cleared' : ' leftover folders cleared')); renderLeft(); });
 export function renderSettings() {
+  renderLeft();
   renderTrash();
   for (const [id, obj, key, show] of SLIDERS) {
     const input = $(id);

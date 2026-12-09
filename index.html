@@ -366,6 +366,9 @@
     padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
     animation: panel-in 0.22s 0.08s cubic-bezier(0.2, 0.85, 0.25, 1) both;
   }
+  /* Settings is laid out edge to edge, on the page's colour, its own heading pinned at the very top */
+  html.desk #settingsDlg.panel, html.desklib #settingsDlg.panel { padding: 0; background: var(--bg); }
+  html.desk #settingsDlg.panel .sheethead::before, html.desklib #settingsDlg.panel .sheethead::before { display: none; }
   html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing, html.desklib #settingsDlg.panel.closing { animation: panel-out 0.14s ease-in forwards; }
   html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before, html.desklib #settingsDlg.panel::before, html.desklib #settingsDlg.panel .sheethd::before { display: none; }   /* no grab handle */
   html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead, html.desklib #settingsDlg.panel .sheethd { top: calc(-16px - env(safe-area-inset-top)); }
@@ -1786,7 +1789,7 @@
   .field.beside > .fieldhead { grid-column: 1; }
   /* with no note under it, the name is centred on the list */
   .field.beside > .fieldhead:nth-last-child(2) { grid-row: 1 / span 2; align-self: center; }
-  .field.beside > .select { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
+  .field.beside > .select, .field.beside > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
   .field.beside > .muted { grid-column: 1; margin-top: 3px; }
   .field.beside select { width: 100%; padding: 9px 34px 9px 12px; font-size: 0.95rem; }
   .field.beside .select::after { right: 13px; }
@@ -2247,6 +2250,11 @@
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
       <div class="row"><button id="logCopy">Copy log</button><button id="logCopyRecent">Copy last 5 minutes</button></div>
+      <div id="leftField" class="field beside" hidden>
+        <div class="fieldhead"><span class="fieldname">Leftover files</span><button type="button" class="tipbtn" popovertarget="tipLeft" aria-label="About leftover files"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipLeft" class="tip" popover>Files on this device that belong to no book in your library or in Recently deleted: left by an older version of the app, or by adding a book that was cut short. Clearing them frees the space and touches nothing else.</div></div>
+        <button id="leftClear" type="button" class="small">Clear</button>
+        <p id="leftNote" class="muted"></p>
+      </div>
       <div class="field beside">
         <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>

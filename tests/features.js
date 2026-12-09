@@ -328,6 +328,8 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     return { forever, foreverText, shortText, stillThere, gone };
   });
   check('“Keep for” is honoured: until emptied keeps, a shorter time waits for the next launch', keepFor.forever && /until emptied/.test(keepFor.foreverText) && /next opens/.test(keepFor.shortText) && keepFor.stillThere && keepFor.gone, JSON.stringify(keepFor));
+  // Nothing the suite did (adding, replacing, removing, emptying Recently deleted) left files with no book.
+  { const left = await page.evaluate(async () => (await (await import('./js/heal.js')).leftovers()).map((x) => x.id + ' ' + x.bytes)); check('no files are left on the device without a book', left.length === 0, left.join(', ')); }
   await page.click('#settingsClose');
   done(page); await browser.close();
 })();
