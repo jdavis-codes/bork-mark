@@ -14,7 +14,7 @@ import { stored } from './storage.js';
 import { entryAt, findInBook } from './text/book.js';
 import { $, bookPaused, bookTime, el, fmt, icon, tabState, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
-import { figureName, openFigure } from './viewer.js';
+import { figureName, figurePage, openFigure } from './viewer.js';
 
 // To chime or pause at a picture, the app has to know which part of the text
 // is being read. It keeps "anchors", moments where audio time and text
@@ -190,9 +190,21 @@ export function renderFigList() {
       group = el('ol');
       section.append(head, group); box.append(section);
     }
-    const li = el('li'), view = el('button', 'figrow'), text = el('span', 'figtext');
-    text.append(el('span', 'figcap', figureName(f, i)), el('span', 'muted', f.kind === 'table' ? 'Table' : 'Picture'));
-    view.append(text);
+    // a small picture (a table: a grid drawn in its place), the name, and the printed page when known
+    const li = el('li'), view = el('button', 'figrow'), text = el('span', 'figtext'), thumb = el('span', 'figthumb' + (f.kind === 'table' ? ' table' : ''));
+    if (f.kind === 'table') thumb.append(icon('M4 5h16v14H4zM4 10h16M4 15h16M10 5v14'));
+    else {
+      const mine = cur;
+      stored(mine.book.id, 'img-' + f.img).then((file) => {
+        if (!file || cur !== mine || !thumb.isConnected) return;
+        const img = el('img'), url = URL.createObjectURL(file);
+        figUrls.push(url); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = url;
+        thumb.append(img);
+      });
+    }
+    const page = figurePage(i);
+    text.append(el('span', 'figcap', figureName(f, i)), el('span', 'muted', (f.kind === 'table' ? 'Table' : 'Picture') + (page ? ' · p. ' + page : '')));
+    view.append(thumb, text);
     view.addEventListener('click', () => openFigure(i));
     const go = el('button', 'round');
     go.setAttribute('aria-label', 'Go to this in the audio');

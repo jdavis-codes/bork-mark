@@ -5,6 +5,7 @@ import { cur } from './player.js';
 import { pageLabel } from './quotes.js';
 import { pageOf, renderPdfPage } from './sources/pdf.js';
 import { stored } from './storage.js';
+import { pageNumber } from './text/book.js';
 import { $, el, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 
@@ -52,7 +53,40 @@ export function figureTable(f) {
   const wrap = el('div', 'figscroll'); wrap.append(table);
   return wrap;
 }
-export const figureName = (f, i) => f.cap || (f.kind === 'table' ? 'Table' : 'Picture') + ' ' + (i + 1);
+// A figure's name: its caption, or, where the book's caption only says what it is ("Images"), the
+// caption line printed under it in the text (photo credits passed over), or else Picture 3.
+const GENERIC = /^(images?|pictures?|photos?|photographs?|figures?|illustrations?|graphics?|plates?)\.?$/i;
+const CREDIT = /^(photo(graph)?s?|image|picture|credit|source|courtesy|copyright|©)\b/i;
+function captionNear(f) {
+  if (!cur || !cur.text) return '';
+  if (f.near === undefined) {
+    const lines = cur.text.text.slice(f.at, f.at + 320).split('\n').map((l) => l.trim()).filter(Boolean);
+    f.near = lines.find((l) => l.length >= 3 && l.length <= 140 && !CREDIT.test(l)) || '';   // kept on the figure for the sitting
+  }
+  return f.near;
+}
+export const figureName = (f, i) => (f.cap && !GENERIC.test(f.cap.trim()) ? f.cap : captionNear(f)) || (f.kind === 'table' ? 'Table' : 'Picture') + ' ' + (i + 1);
+// The printed page a figure is on: from the EPUB's own list of pages, or found in the page scan (not
+// when the scan was found not to match the text). Empty when it can't be said.
+const pagesOf = new Map();
+let pagesMeta = null, pagesScan = null;   // what they were worked out from: a new text or scan, worked out again
+export function figurePage(i) {
+  if (!cur || !cur.text) return '';
+  if (pagesMeta !== cur.meta || pagesScan !== cur.pageSrc) { pagesOf.clear(); pagesMeta = cur.meta; pagesScan = cur.pageSrc; }
+  if (pagesOf.has(i)) return pagesOf.get(i);
+  const f = cur.meta.figures[i], listed = cur.meta.pages || [];
+  let out = '';
+  if (listed.length) {
+    let last = null;
+    for (const g of listed) { if (g.at <= f.at) last = g; else break; }
+    out = last ? pageNumber(last.label) : '';
+  } else if (cur.pageSrc && !(cur.book.scanMatch && cur.book.scanMatch.found < 4)) {
+    const t = cur.text.text, p = pageOf(cur.pageSrc.index, t.slice(Math.max(0, f.at - 500), f.at), t.slice(f.at, f.at + 400));
+    out = p == null ? '' : pageLabel(cur.book, cur.pageSrc, p);
+  }
+  pagesOf.set(i, out);
+  return out;
+}
 export async function openFigure(i) {
   if (!cur) return;
   const f = cur.meta.figures[i];
