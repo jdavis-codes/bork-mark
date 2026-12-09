@@ -24,6 +24,7 @@ import { removeExtras, useExtras } from './extras.js';
 import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
+import { renderJump } from './jumps.js';
 import { crumb, detail, leavingNow, log, mb } from './log.js';
 import { avatar, renderMarks } from './marks.js';
 import { chapterAt, cur, seek } from './player.js';
@@ -158,6 +159,8 @@ function theirMarks(file, source) {
   const person = { by: who, name: String(meta.name || who).slice(0, 80), email: String(meta.email || '').slice(0, 120), photo: /^https:\/\//.test(meta.photo || '') ? String(meta.photo).slice(0, 400) : '' };
   // Where they are in the book, when the folder shows that (renderProgress).
   if (Number(meta.at) >= 0 && meta.at !== '' && meta.at != null) Object.assign(person, { at: Number(meta.at), atWhen: Number(meta.atWhen) || 0 });
+  // One's own jump list (jumps.js), which rides with the place.
+  if (Array.isArray(meta.jumps) && Number(meta.jumpsWhen) > 0) Object.assign(person, { jumps: meta.jumps.filter((j) => j && j.from >= 0 && j.to >= 0 && j.when > 0).slice(-30).map((j) => ({ from: Number(j.from), to: Number(j.to), when: Number(j.when) })), jumpsWhen: Number(meta.jumpsWhen) });
   return { person, raw: whole ? marks : null, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
     id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
     status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',
@@ -200,7 +203,7 @@ export async function refreshShared(mine, force, quiet) {
       const same = file.id !== b.drive.data && had.get(file.id);
       if (same && same.modified === file.modified) { now.push(same); continue; }
       const { person, marks, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
-      if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw, at: person.at, atWhen: person.atWhen });
+      if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw, at: person.at, atWhen: person.atWhen, jumps: person.jumps, jumpsWhen: person.jumpsWhen });
       else now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
     }
     relabel(now);
@@ -305,6 +308,9 @@ function takeOwn(mine, own, all) {
     b.posWhen = place.atWhen;
     toast('Picked up at ' + fmt(place.at) + ', where you were on your other device');
   }
+  // The jump list, as it was last changed on any of one's devices: the newer list is the one kept.
+  const hops = own.filter((o) => o.jumps && o.jumpsWhen).sort((x, y) => y.jumpsWhen - x.jumpsWhen)[0];
+  if (hops && hops.jumpsWhen > (b.jumpsWhen || 0)) { b.jumps = hops.jumps; b.jumpsWhen = hops.jumpsWhen; if (cur === mine) renderJump(); }
   const first = own.map((o) => o.file).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
   if (first.id !== d.data) {
     // Another device's file is the one to use: this device has seen none of it yet.
@@ -424,7 +430,7 @@ export async function publishMarks(b) {
     return b.drive[key] ? drive.upload({ id: b.drive[key], blob }).catch((err) => { if (err.status !== 404) throw err; return fresh(); }) : fresh();
   };
   try {
-    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by, settings.shareWho, progressOn(b) ? { at, atWhen: Date.now() } : null), 'application/json');
+    b.drive.data = await put('data', '.bork.json', bookmarksData(b, by, settings.shareWho, progressOn(b) ? { at, atWhen: Date.now(), ...(b.jumpsWhen ? { jumps: b.jumps || [], jumpsWhen: b.jumpsWhen } : {}) } : null), 'application/json');
     if (marksToo) b.drive.mine = await put('mine', '.bork.md', bookmarksMarkdown(b, by, true), 'text/markdown');   // the one for reading says nothing of the place
   } catch (err) {
     // Google lets this app write only where it made the folder itself, so in a folder someone

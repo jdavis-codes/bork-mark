@@ -6,6 +6,7 @@ import { loadBookText, loadPageScan } from './book-files.js';
 import { loadExtras } from './extras.js';
 import { forgetTrackPosition, renderFigTab, resetFigureTracking, showPendingFigure, trackFigures } from './figures.js';
 import { renderInfo } from './info.js';
+import { noteJump, renderJump } from './jumps.js';
 import { detail, log, mb } from './log.js';
 import { addMark, renderMarks } from './marks.js';
 import { runQueue } from './queue.js';
@@ -89,6 +90,7 @@ function showBook(book, file, blob, coverAt) {
   if (coverAt) $('cover').src = coverAt; else $('cover').removeAttribute('src');
   for (const img of [$('cover'), $('miniCover'), $('coverBorky')]) img.style.setProperty('--hue', hueOf(book));
   showPlayer();
+  renderJump();
   setScroll($('title'), book.title);
   $('author').textContent = book.author;
   $('playerError').hidden = true;
@@ -218,9 +220,11 @@ export function renderTime(t) {
   setText($('remaining'), '−' + fmt(c.end - t));
   renderOverall(t);
 }
-export function seek(t) {
+// quiet: not noted in the jump list (jumps.js): going back along that list itself.
+export function seek(t, quiet) {
   if (!cur) return;
   t = Math.max(0, Math.min(cur.book.duration - 0.5, t));
+  if (!quiet) noteJump(bookTime(), t);
   cur.book.position = t;
   cur.book.posWhen = Date.now();
   if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
