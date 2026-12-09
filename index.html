@@ -1840,6 +1840,29 @@
   .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
   .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
+  /* Settings in the wide screen's panel, used with a mouse: everything a size smaller and closer
+     together. (:where keeps these no stronger than a control's own rules, as in Feedback.) */
+  html:is(.desk, .desklib) #settingsDlg .sheet { font-size: 0.9rem; }
+  html:is(.desk, .desklib) #settingsDlg .sheet section { row-gap: 18px; padding-bottom: 20px; border-top-width: 8px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet .stack { row-gap: 18px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet h3 { padding: 12px 16px 6px; margin-bottom: -10px; font-size: 1rem; }
+  html:is(.desk, .desklib) #settingsDlg .sheet section > h3 + p.muted { margin-bottom: -8px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet .muted { font-size: 0.78rem; }
+  html:is(.desk, .desklib) #settingsDlg .field { gap: 6px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.sheet button:not(.tipbtn):not(.swatch):not(.plain):not(.forgood):not(.iconbtn)), html:is(.desk, .desklib) #settingsDlg :where(.sheet .filebtn) { padding: 6px 11px; font-size: 0.86rem; border-radius: 8px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.sheet select) { padding: 6px 28px 6px 10px; font-size: 0.86rem; border-radius: 8px; }
+  html:is(.desk, .desklib) #settingsDlg .select::after { right: 11px; width: 6px; height: 6px; border-width: 1.6px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.textfield) { min-height: 34px; padding: 7px 10px; font-size: 0.9rem; }
+  html:is(.desk, .desklib) #settingsDlg .switch { width: 40px; height: 24px; border-radius: 12px; }
+  html:is(.desk, .desklib) #settingsDlg .switch::after { width: 18px; height: 18px; }
+  html:is(.desk, .desklib) #settingsDlg .switch:checked::after { transform: translateX(16px); }
+  html:is(.desk, .desklib) #settingsDlg .swatches { gap: 9px; }
+  html:is(.desk, .desklib) #settingsDlg .swatch { width: 30px; height: 30px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range] { height: 24px; --fill: calc(9px + var(--f, 0) * (100% - 18px)); }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-webkit-slider-runnable-track { height: 4px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg .tipbtn svg { width: 15px; height: 15px; }
   .channelswitch .muted:empty { display: none; }
   /* Notifications drop in at the top, under the status bar, where they don't
      cover the controls. */

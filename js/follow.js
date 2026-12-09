@@ -198,8 +198,8 @@ function render() {
     shown.sents.forEach((s, k) => { s.node.classList.toggle('read', k < i); s.node.classList.toggle('now', k === i); });
     shown.now = i;
     if (!handScrolled()) {
-      const box = $('followText'), node = shown.sents[i].node;
-      box.scrollTo({ top: Math.max(0, node.offsetTop - box.clientHeight * 0.3), behavior: Math.abs(node.offsetTop - box.scrollTop) > box.clientHeight * 2 ? 'auto' : 'smooth' });
+      const box = $('followText'), top = topOf(shown.sents[i].node);
+      box.scrollTo({ top: Math.max(0, top - box.clientHeight * 0.3), behavior: Math.abs(top - box.scrollTop) > box.clientHeight * 2 ? 'auto' : 'smooth' });
     }
   }
   const c = chapterAt(cur.book, t);
@@ -211,9 +211,14 @@ function render() {
   setText($('followState'), listening ? 'Listening for the place…' : !near ? 'Finding the place…' : ago != null && ago >= 0 && ago < 120 ? 'Heard ' + Math.round(ago) + ' s ago' : 'Guessed from the pace');
   // Back to where it's reading: an arrow up or down to it
   const back = $('followBack'), node = shown.sents[shown.now] && shown.sents[shown.now].node;
-  back.hidden = !handScrolled();
-  if (!back.hidden && node) back.classList.toggle('up', node.offsetTop < $('followText').scrollTop);
+  // (not offered while that sentence is on screen: there is nowhere to go back to)
+  const box = $('followText'), top = node ? topOf(node) : 0, seen = node && top + node.offsetHeight > box.scrollTop && top < box.scrollTop + box.clientHeight;
+  back.hidden = !handScrolled() || !!seen;
+  if (!back.hidden && node) back.classList.toggle('up', top < box.scrollTop);
 }
+// How far down the scrolled text a sentence starts. Measured, not offsetTop: paragraphs are
+// positioned (for the page numbers), so offsetTop is only the place within its paragraph.
+const topOf = (node) => { const box = $('followText'); return (node.getClientRects()[0] || node.getBoundingClientRect()).top - box.getBoundingClientRect().top + box.scrollTop; };
 // A wheel or a drag in the text stops it scrolling by itself for a while; Back brings it back.
 let handAt = 0;
 const handScrolled = () => Date.now() - handAt < 8000;
