@@ -106,3 +106,28 @@ function placeTip(tip) {
   tip.style.top = Math.max(12, Math.min(r.top + r.height / 2 - h / 2, innerHeight - 12 - h)) + 'px';
 }
 document.addEventListener('toggle', (e) => { if (e.target instanceof HTMLElement && e.target.matches('.tip') && e.newState === 'open') placeTip(e.target); }, true);
+// With a mouse, pointing at an ⓘ opens its explanation, and moving off it (and off the explanation)
+// puts it away. A click still opens it to stay: one opened by pointing is kept, not toggled shut.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  let hovered = null, wait = null;   // hovered: the tip opened by pointing, not by a click
+  const tipOf = (node) => { const b = node instanceof Element && node.closest('.tipbtn[popovertarget]'); return b ? document.getElementById(b.getAttribute('popovertarget')) : null; };
+  const shut = () => { if (hovered) { try { hovered.hidePopover(); } catch (e) { /* already shut */ } hovered = null; } };
+  document.addEventListener('mouseover', (e) => {
+    const tip = tipOf(e.target);
+    if (tip) {
+      clearTimeout(wait);
+      if (tip === hovered || tip.matches(':popover-open')) return;
+      wait = setTimeout(() => { shut(); try { tip.showPopover(); hovered = tip; } catch (err) { /* not connected */ } }, 120);
+    } else if (hovered && e.target instanceof Element && e.target.closest('.tip') === hovered) clearTimeout(wait);
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (!tipOf(e.target) && !(hovered && e.target instanceof Element && e.target.closest('.tip') === hovered)) return;
+    clearTimeout(wait);
+    wait = setTimeout(shut, 200);
+  });
+  document.addEventListener('click', (e) => {
+    const tip = tipOf(e.target);
+    if (tip && tip === hovered) { e.preventDefault(); hovered = null; clearTimeout(wait); }   // kept open, as if clicked open
+  }, true);
+  document.addEventListener('toggle', (e) => { if (e.target === hovered && e.newState === 'closed') hovered = null; }, true);
+}
