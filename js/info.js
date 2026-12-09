@@ -134,7 +134,7 @@ export function renderInfo() {
   fileRow('Audio file', b.audioName + ' (' + b.kind + ')', 'audio');
   if (b.hasText) fileRow('Book text', b.textName || 'added', 'text');
   if (b.pageSrcName) {
-    fileRow('Page PDF', b.pageSrcName + (cur.pageSrc ? ' (' + cur.pageSrc.count + ' pages)' : ''), 'pdf');
+    fileRow('Page PDF', b.pageSrcName + (cur.pageSrc ? ' (' + cur.pageSrc.count + ' pages)' : '') + (b.scanMatch && b.scanMatch.found < 4 ? ' · doesn’t match the book’s text (' + b.scanMatch.found + ' of ' + b.scanMatch.tried + ' passages found)' : ''), 'pdf');
     // Scans start with unnumbered front matter; this says where page 1 is.
     if (cur.pageSrc && !cur.pageSrc.labels) {
       row('Page 1 is', editable(String(b.pageFirst || 1), 'which PDF page is printed page 1', (typed) => {

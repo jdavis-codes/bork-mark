@@ -274,7 +274,7 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
     try { await storeExtras(book, xf, (p) => addSay('Reading the extras… ' + Math.round(p * 100) + '%', 0.9 + p * 0.1)); detail('extras stored: ' + took()); }
     catch (err) { extrasProblem = (err && err.message) || String(err); }
   }
-  if (pdf) { book.hasPagePdf = true; book.pageSrcName = pf.name; book.pageFirst = guessFirstNumbered(pdf.pages) || 1; }
+  if (pdf) { book.hasPagePdf = true; book.pageSrcName = pf.name; book.pageFirst = guessFirstNumbered(pdf.pages) || 1; if (doc) book.scanUnchecked = true; }   // checked against the text once both are loaded (matchScan)
   if (finish) finish(book);
   resolveMeta(book);
   state.books.unshift(book);

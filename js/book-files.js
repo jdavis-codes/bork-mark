@@ -9,7 +9,7 @@ import { runQueue } from './queue.js';
 import { findPages, placeQuote, rematch, requote } from './quotes.js';
 import { isOrnament } from './sources/epub.js';
 import { readBook } from './sources/index.js';
-import { buildPageIndex, guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
+import { buildPageIndex, guessFirstNumbered, pageOf, pdfCover, readPdfPages } from './sources/pdf.js';
 import { removeExtras } from './extras.js';
 import { clearCover, setCover, TRASH } from './library.js';
 import { fromDoc, resolveMeta, save } from './state.js';
@@ -74,6 +74,7 @@ export async function loadBookText(mine) {
   const t0 = performance.now();
   mine.text = buildBook(bookText);
   detail('book text ready: ' + mine.text.words.length + ' words, ' + mine.text.grams.size + ' three-word keys, ' + Math.round(performance.now() - t0) + ' ms');
+  matchScan(mine);
   if (mine.rewrap) {
     // Quotes saved from the old text carry its line breaks: cut them again from the joined text.
     for (const m of book.marks) {
@@ -120,8 +121,33 @@ export async function loadPageScan(mine) {
   try {
     const src = JSON.parse(await f.text());
     mine.pageSrc = { labels: src.labels, count: src.pages.length, index: buildPageIndex(src.pages) };
-    findPages(); renderInfo();
+    findPages(); matchScan(mine); renderInfo();
   } catch (e) { /* unreadable page source: carry on without it */ }
+}
+
+// Whether a page scan just added is the book's own: a dozen passages from the middle of the text (the
+// front and back matter of an edition differ, and say little) looked for in it. Few found means
+// another edition, or another language: said in a notice, and in About this book (scanMatch). Run
+// when a scan or a text is added (`now`), or, for a book added with both, once both have loaded
+// (scanUnchecked); books already here are not checked. True when it warned.
+export function matchScan(mine, now = false) {
+  const b = mine.book;
+  if (!now && !b.scanUnchecked) return false;
+  if (!mine.pageSrc || !mine.text || cur !== mine) return false;
+  delete b.scanUnchecked;
+  const t = mine.text.text, tried = 12;
+  let found = 0;
+  for (let k = 0; k < tried; k++) {
+    const at = t.indexOf(' ', Math.floor(t.length * (0.15 + 0.7 * k / (tried - 1)))) + 1;
+    if (pageOf(mine.pageSrc.index, t.slice(Math.max(0, at - 600), at), t.slice(at, at + 400)) != null) found++;
+  }
+  b.scanMatch = { found, tried };
+  save(true);
+  log('page scan against the text: ' + found + ' of ' + tried + ' passages found');
+  if (found >= 4) return false;   // a rough machine-read scan of the right edition finds most
+  toast('This page scan doesn’t match the book’s text (' + found + ' of ' + tried + ' passages found). Is it the same edition, in the same language?', 'warn');
+  renderInfo();
+  return true;
 }
 
 // A book added without a cover takes one from text or a page scan added later.
@@ -178,6 +204,7 @@ $('textFile').addEventListener('change', async (e) => {
     mine.meta = { toc: doc.toc, pages: doc.pages, figures: doc.figures, tablesDone: true, unwrapped: true, sized: true };
     renderFigTab();
     mine.text = buildBook(doc.text);
+    matchScan(mine, true);
     renderSearchTab();
     metaChanged(); rematch(); runQueue();
     toast('Book text added');
@@ -198,13 +225,14 @@ $('pageFile').addEventListener('change', async (e) => {
     b.hasPagePdf = true;
     b.pageSrcName = f.name;
     b.pageFirst = guessFirstNumbered(pdf.pages) || 1;
+    delete b.scanMatch;   // the last scan's verdict
     save(true);
     await coverIfNone(mine, () => pdfCover(f));
     if (cur !== mine) return;
     mine.pageSrc = { labels: pdf.labels, count: pdf.pages.length, index: buildPageIndex(pdf.pages) };
     const quotes = b.marks.filter((m) => m.status === 'done').length, found = findPages();
     renderInfo();
-    toast(quotes ? 'Pages found for ' + found + ' of ' + quotes + (quotes === 1 ? ' quote' : ' quotes') : 'Page scan added');
+    if (!matchScan(mine, true)) toast(quotes ? 'Pages found for ' + found + ' of ' + quotes + (quotes === 1 ? ' quote' : ' quotes') : 'Page scan added');
   } catch (err) {
     if (cur === mine) { renderInfo(); toast('Page scan not added: ' + ((err && err.message) || err), 'warn'); }
   } finally { done(); }
@@ -233,7 +261,7 @@ async function removePageScan(mine) {
   const b = mine.book;
   await store('remove', b.id, 'pagesrc');
   await store('remove', b.id, 'pagepdf');
-  b.hasPagePdf = false; b.pageSrcName = ''; delete b.pageFirst;
+  b.hasPagePdf = false; b.pageSrcName = ''; delete b.pageFirst; delete b.scanMatch;
   if (b.links) delete b.links.pdf;
   // Page numbers that came from the scan go with it.
   for (const m of b.marks) if (m.pdfPage != null) { delete m.pdfPage; m.page = ''; }

@@ -162,7 +162,7 @@ const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 function echoes(line, figs, p) {
   const s = squash(line);
   if (s.length < 4) return false;
-  const near = figs.filter(({ f }) => Math.abs(f.at - p) < 600).map(({ f }) => (f.cap || '') + (f.rows ? f.rows.flat().join('') : '')).join('');
+  const near = figs.filter(({ f }) => Math.abs(f.at - p) < 600).map(({ f, i }) => (f.cap || '') + figureName(f, i) + (f.rows ? f.rows.flat().join('') : '')).join('');   // the name shown under it too, when it came from the text
   return !!near && squash(near).includes(s);
 }
 function figureNode(f, i) {
