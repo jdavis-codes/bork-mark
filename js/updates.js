@@ -1,7 +1,7 @@
 // Versions: reloading, noticing and moving to a newer build, and the switch between the
 // released and development copies.
 
-import { flushLog, log } from './log.js';
+import { flushLog, leaving, log } from './log.js';
 import { cur } from './player.js';
 import { save } from './state.js';
 import { $, bookPaused, bookTime, el } from './ui/dom.js';
@@ -85,6 +85,7 @@ export async function autoUpdate() {
     if (!bookPaused() || document.querySelector('dialog[open]')) return;
     sessionStorage.setItem('borkmark.reloadedFor', latest);
     log('updating to build ' + latest);
+    leaving('for an update to build ' + latest);
     if (cur) { cur.book.position = bookTime() || cur.book.position; save(true); }
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.update().catch(() => {});
