@@ -159,7 +159,7 @@ async function coverIfNone(mine, get) {
     await showCover(mine, blob);
   } catch (e) { /* no cover then */ }
 }
-async function showCover(mine, blob) {
+export async function showCover(mine, blob) {
   const u = await setCover(mine.book, blob);
   if (cur === mine && u) { mine.coverUrl = u; $('cover').src = u; }
 }
@@ -175,64 +175,83 @@ $('coverFile').addEventListener('change', async (e) => {
     log('cover not usable: ' + ((err && err.message) || err)); toast('That picture can’t be shown here', 'warn'); return;
   }
   try { await showCover(mine, f); } catch (err) { log('cover not saved: ' + ((err && err.message) || err)); toast('Cover not saved', 'warn'); return; }
+  changed(mine.book, 'cover');
   log('cover ' + (had ? 'changed' : 'added') + (cur === mine && mine.coverUrl ? '' : ', but not shown'));
   if (cur === mine) renderInfo();
   toast(had ? 'Cover changed' : 'Cover added');
 });
 
+// A piece of a book changed here by hand (About this book): a shared book's sharer sends it to the
+// folder (shared.js listens), for the other readers' copies to take in.
+const changed = (b, kind) => document.dispatchEvent(new CustomEvent('piecechanged', { detail: { book: b, kind } }));
+
+// A text in place of the book's (read from a file, or the sharer's as kept in a shared folder).
+export async function useText(mine, doc, name) {
+  const b = mine.book;
+  await storeText(b.id, doc);
+  b.hasText = true; b.textName = name; b.pageCount = doc.pages.length;
+  b.fromText = fromDoc(doc);
+  // Saved positions pointed into the old text, so they can't be re-cut against the new one.
+  for (const m of b.marks) {
+    if (m.pin != null && m.loc) m.moved = m.pin - m.loc[1];   // a mark moved by hand: found again from the quote's words, with this
+    delete m.loc; delete m.figs; delete m.trim; delete m.pin;
+  }
+  delete b.anchors; delete b.autoNaming;
+  resolveMeta(b); save(true);
+  await coverIfNone(mine, () => doc.cover);
+  if (cur !== mine) return;
+  mine.meta = { toc: doc.toc, pages: doc.pages, figures: doc.figures, tablesDone: true, unwrapped: true, sized: true };
+  renderFigTab();
+  mine.text = buildBook(doc.text);
+  matchScan(mine, true);
+  renderSearchTab();
+  metaChanged(); rematch(); runQueue();
+}
 // Adding or replacing the text or page scan from About this book.
 $('textFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f || !cur) return;
-  const mine = cur, b = mine.book, done = busy('Adding text');
+  const mine = cur, done = busy('Adding text');
   try {
     toast('Reading the text…');
-    const doc = await readBook(f);
-    await storeText(b.id, doc);
-    b.hasText = true; b.textName = f.name; b.pageCount = doc.pages.length;
-    b.fromText = fromDoc(doc);
-    // Saved positions pointed into the old text, so they can't be re-cut against the new one.
-    for (const m of b.marks) {
-      if (m.pin != null && m.loc) m.moved = m.pin - m.loc[1];   // a mark moved by hand: found again from the quote's words, with this
-      delete m.loc; delete m.figs; delete m.trim; delete m.pin;
-    }
-    delete b.anchors; delete b.autoNaming;
-    resolveMeta(b); save(true);
-    await coverIfNone(mine, () => doc.cover);
-    if (cur !== mine) return;
-    mine.meta = { toc: doc.toc, pages: doc.pages, figures: doc.figures, tablesDone: true, unwrapped: true, sized: true };
-    renderFigTab();
-    mine.text = buildBook(doc.text);
-    matchScan(mine, true);
-    renderSearchTab();
-    metaChanged(); rematch(); runQueue();
-    toast('Book text added');
+    await useText(mine, await readBook(f), f.name);
+    if (mine.book.drive && !mine.book.drive.owner) delete mine.book.drive.text;   // a reader's own text: places in it no longer mean the sharer's
+    changed(mine.book, 'text');
+    if (cur === mine) toast('Book text added');
   } catch (err) {
     if (cur === mine) { renderInfo(); toast('Could not read that file', 'warn'); }
   } finally { done(); }
 });
+// A page scan in place of the book's. Resolves to how many quotes it gave pages to, of how many,
+// and whether it was found not to match the text (which has said so).
+export async function usePageScan(mine, f, say = () => {}) {
+  const b = mine.book;
+  say('Reading ' + f.name + '…');
+  const pdf = await readPdfPages(f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
+  await store('write', b.id, 'pagesrc', new Blob([JSON.stringify(pdf)], { type: 'application/json' }));
+  await store('write', b.id, 'pagepdf', f);
+  b.hasPagePdf = true;
+  b.pageSrcName = f.name;
+  b.pageFirst = guessFirstNumbered(pdf.pages) || 1;
+  delete b.scanMatch;   // the last scan's verdict
+  save(true);
+  await coverIfNone(mine, () => pdfCover(f));
+  if (cur !== mine) return { quotes: 0, found: 0, warned: false };
+  mine.pageSrc = { labels: pdf.labels, count: pdf.pages.length, index: buildPageIndex(pdf.pages) };
+  const quotes = b.marks.filter((m) => m.status === 'done').length, found = findPages();
+  renderInfo();
+  return { quotes, found, warned: matchScan(mine, true) };
+}
 $('pageFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f || !cur) return;
-  const mine = cur, b = mine.book, say = (msg) => { if (cur === mine) $('textStatus').textContent = msg; }, done = busy('Adding pages');
+  const mine = cur, say = (msg) => { if (cur === mine) $('textStatus').textContent = msg; }, done = busy('Adding pages');
   try {
-    say('Reading ' + f.name + '…');
-    const pdf = await readPdfPages(f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
-    await store('write', b.id, 'pagesrc', new Blob([JSON.stringify(pdf)], { type: 'application/json' }));
-    await store('write', b.id, 'pagepdf', f);
-    b.hasPagePdf = true;
-    b.pageSrcName = f.name;
-    b.pageFirst = guessFirstNumbered(pdf.pages) || 1;
-    delete b.scanMatch;   // the last scan's verdict
-    save(true);
-    await coverIfNone(mine, () => pdfCover(f));
-    if (cur !== mine) return;
-    mine.pageSrc = { labels: pdf.labels, count: pdf.pages.length, index: buildPageIndex(pdf.pages) };
-    const quotes = b.marks.filter((m) => m.status === 'done').length, found = findPages();
-    renderInfo();
-    if (!matchScan(mine, true)) toast(quotes ? 'Pages found for ' + found + ' of ' + quotes + (quotes === 1 ? ' quote' : ' quotes') : 'Page scan added');
+    const { quotes, found, warned } = await usePageScan(mine, f, say);
+    changed(mine.book, 'pages');
+    if (cur === mine && !warned) toast(quotes ? 'Pages found for ' + found + ' of ' + quotes + (quotes === 1 ? ' quote' : ' quotes') : 'Page scan added');
   } catch (err) {
     if (cur === mine) { renderInfo(); toast('Page scan not added: ' + ((err && err.message) || err), 'warn'); }
   } finally { done(); }
@@ -241,7 +260,7 @@ $('pageFile').addEventListener('change', async (e) => {
 // ---------- The pieces of a book in About this book ----------
 // Each tile is one piece. A missing one is added with a tap; one that is there
 // offers Replace (the same file picker) and Remove.
-async function removeText(mine) {
+export async function removeText(mine) {
   const b = mine.book, id = b.id;
   await store('remove', id, 'text');
   await store('remove', id, 'meta');
@@ -257,7 +276,7 @@ async function removeText(mine) {
   mine.meta = { toc: [], pages: [], figures: [] };
   metaChanged(); renderFigTab(); renderSearchTab(); renderMarks();
 }
-async function removePageScan(mine) {
+export async function removePageScan(mine) {
   const b = mine.book;
   await store('remove', b.id, 'pagesrc');
   await store('remove', b.id, 'pagepdf');
@@ -270,7 +289,7 @@ async function removePageScan(mine) {
   mine.pageSrc = null;
   renderMarks(); renderInfo();
 }
-async function removeCover(mine) {
+export async function removeCover(mine) {
   const card = await clearCover(mine.book);
   if (cur !== mine) return;
   mine.coverUrl = card;
@@ -278,10 +297,10 @@ async function removeCover(mine) {
   renderInfo();
 }
 const PIECES = {
-  text: { name: 'book text', input: 'textFile', has: (b) => b.hasText, remove: removeText },
-  page: { name: 'page scan', input: 'pageFile', has: (b) => !!b.pageSrcName, remove: removePageScan },
-  extras: { name: 'extras', input: 'extrasFile', has: (b) => b.hasExtras, remove: removeExtras },
-  cover: { name: 'cover', input: 'coverFile', has: (b) => b.hasCover, remove: removeCover },
+  text: { name: 'book text', input: 'textFile', has: (b) => b.hasText, remove: removeText, kind: 'text' },
+  page: { name: 'page scan', input: 'pageFile', has: (b) => !!b.pageSrcName, remove: removePageScan, kind: 'pages' },
+  extras: { name: 'extras', input: 'extrasFile', has: (b) => b.hasExtras, remove: removeExtras, kind: 'extras' },
+  cover: { name: 'cover', input: 'coverFile', has: (b) => b.hasCover, remove: removeCover, kind: 'cover' },
   marks: { input: 'marksFile', has: () => false },
 };
 const REPLACE = 'M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4';
@@ -293,7 +312,7 @@ function pieceMenu(tile, piece, live) {
   return showMenu(tile.getBoundingClientRect(), [
       { label: 'Replace', icon: REPLACE, run: () => $(piece.input).click() },
       { label: 'Remove', icon: TRASH, danger: true, run: async () => {
-        try { await piece.remove(mine); log(piece.name + ' removed'); toast(piece.name[0].toUpperCase() + piece.name.slice(1) + ' removed'); }
+        try { await piece.remove(mine); changed(mine.book, piece.kind); log(piece.name + ' removed'); toast(piece.name[0].toUpperCase() + piece.name.slice(1) + ' removed'); }
         catch (err) { log(piece.name + ' not removed: ' + ((err && err.message) || err)); toast('Couldn’t remove the ' + piece.name, 'warn'); }
       } },
   ], { inside: $('infoDlg'), live });

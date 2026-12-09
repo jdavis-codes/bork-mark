@@ -284,6 +284,17 @@ async function drawThumb(n) {
 }
 $('viewDlg').addEventListener('close', () => { showing = 0; $('viewTools').classList.remove('pager'); });
 
+// Extras in place of the book's (from About this book, or the sharer's from a shared folder).
+export async function useExtras(mine, f, say = () => {}) {
+  say('Reading ' + f.name + '…');
+  const info = await storeExtras(mine.book, f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
+  save(true);
+  if (cur !== mine) return info;
+  mine.extras = info;
+  renderFigTab(); renderInfo();
+  document.dispatchEvent(new CustomEvent('followquotes'));   // into the text's margin too
+  return info;
+}
 // Adding or replacing the extras from About this book.
 $('extrasFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -291,13 +302,9 @@ $('extrasFile').addEventListener('change', async (e) => {
   if (!f || !cur) return;
   const mine = cur, say = (msg) => { if (cur === mine) $('textStatus').textContent = msg; }, done = busy('Adding extras');
   try {
-    say('Reading ' + f.name + '…');
-    const info = await storeExtras(mine.book, f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
-    save(true);
+    const info = await useExtras(mine, f, say);
+    document.dispatchEvent(new CustomEvent('piecechanged', { detail: { book: mine.book, kind: 'extras' } }));   // a shared book's sharer sends it (shared.js)
     if (cur !== mine) return;
-    mine.extras = info;
-    renderFigTab(); renderInfo();
-    document.dispatchEvent(new CustomEvent('followquotes'));   // into the text's margin too
     toast('Extras added: ' + (info.entries.length ? info.entries.length + ' items' : info.count + ' pages'));
   } catch (err) {
     log('extras failed: ' + ((err && err.message) || err));

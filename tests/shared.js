@@ -437,6 +437,29 @@ function drive() {
       return cur.book.chapters.map((c) => c.title).join(', ');
     });
     check('a later change to the sharer’s names arrives; a chapter named here stays', renamed === 'Opening, Revised, Mine', renamed);
+    // The sharer's book details too, unless this reader typed their own.
+    const later2 = d.inFolder(made.folder).find((f) => f.name === 'bork.json'), info2 = JSON.parse(later2.body.toString());
+    info2.title = 'A Better Title'; info2.author = 'Someone Else';
+    later2.body = Buffer.from(JSON.stringify(info2)); later2.modifiedTime = new Date(Date.now() + 9.5e6).toISOString();
+    const details = await two.page.evaluate(async () => {
+      const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js');
+      cur.book.edited = { ...(cur.book.edited || {}), author: 'My Own Author' };
+      cur.sharedAt = 0; await refreshShared(cur);
+      return { title: cur.book.title, author: cur.book.author, shown: document.getElementById('title').textContent };
+    });
+    check('the sharer’s change to the book’s details arrives; a detail typed here stays', details.title === 'A Better Title' && details.author === 'My Own Author' && /A Better Title/.test(details.shown), JSON.stringify(details));
+    // A piece the sharer adds or replaces after sharing (here a page scan) goes into the folder, and comes to the others at their next look.
+    await one.page.evaluate(() => document.getElementById('infoBtn').click()); await one.page.waitForTimeout(300);
+    await one.page.setInputFiles('#pageFile', FIX + '/extras.pdf'); await one.page.waitForTimeout(6000);
+    const sentScan = d.inFolder(made.folder).find((f) => f.name === 'extras.pdf'), sentInfo = manifest();
+    check('a page scan the sharer adds after sharing goes into the folder, and bork.json names it', !!sentScan && sentInfo.files.pages === 'extras.pdf' && sentInfo.changed && sentInfo.changed.pages > 0, JSON.stringify({ file: !!sentScan, files: sentInfo.files.pages, changed: sentInfo.changed }));
+    await one.page.evaluate(() => document.getElementById('infoClose').click());
+    const took = await two.page.evaluate(async () => {
+      const { cur } = await import('./js/player.js'), { refreshShared } = await import('./js/shared.js');
+      cur.sharedAt = 0; await refreshShared(cur);
+      return { has: !!cur.book.hasPagePdf, name: cur.book.pageSrcName, pages: !!cur.pageSrc, seen: (cur.book.drive.pieces || {}).pages };
+    });
+    check('…and another reader’s copy takes it in at its next look', took.has && took.name === 'extras.pdf' && took.pages && took.seen === sentInfo.changed.pages, JSON.stringify(took));
     const theirs = await two.page.$$eval('#marks .mark.theirs', (l) => l.map((n) => n.innerText.replace(/\s+/g, ' ')));
     const whose = await two.page.$eval('#marks .mark.theirs .marktop', (n) => ({ name: n.querySelector('.who').textContent, hint: n.querySelector('.who').title, picture: n.querySelector('img.avatar') ? n.querySelector('img.avatar').src : '' }));
     await two.page.click('#marks .mark.theirs .who'); await two.page.waitForTimeout(200);
