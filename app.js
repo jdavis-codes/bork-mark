@@ -11,6 +11,7 @@ import { retryModel, warmModel } from './js/speech.js';
 import { save, settings, state } from './js/state.js';
 import { cur, prepareBook } from './js/player.js';
 import { showLibrary } from './js/screens.js';
+import { heal } from './js/heal.js';
 import { purgeTrash } from './js/trash.js';
 import { $ } from './js/ui/dom.js';
 import { autoUpdate } from './js/updates.js';
@@ -78,6 +79,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 purgeTrash();   // what was deleted over ten days ago goes for good
 renderLibrary();
+heal();   // the record against the files on the device (heal.js)
 // The book that was open last time is opened again, paused, behind the library: the mini player is there to carry on.
 if (state.books.some((b) => b.id === settings.openBook)) {
   prepareBook(settings.openBook).then((show) => { if (show && !cur) { show(); showLibrary(); } }).catch(() => {});

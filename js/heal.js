@@ -1,0 +1,95 @@
+// The library heals itself, without a word. The record of the books (state.js) is kept in
+// localStorage, and an iPhone has handed that back empty while every book's files (storage.js)
+// were still on the device (2026-12-09, straight after an update): the app opened as new. So:
+// - a copy of the record is kept with the files, written a moment after every save. A launch that
+//   finds no record, or one with nothing in it, takes the copy and starts again with it.
+// - a book whose files are on the device but which is in neither the record nor Recently deleted is
+//   made a book again from its files (its bookmarks are not in its files: a shared book's come
+//   back from its folder when its link is opened again, which finds this book and connects it).
+// Each launch logs what it found, to learn more the next time.
+
+import { openAudio } from './audio/container.js';
+import { freeHue, renderLibrary } from './library.js';
+import { flushLog, log } from './log.js';
+import { guessFirstNumbered } from './sources/pdf.js';
+import { found, KEY, NS, onSave, resolveMeta, save, state } from './state.js';
+import { store, stored } from './storage.js';
+
+const COPY = ['library', 'record.json'];   // a folder beside the books' own, in the same namespace
+let ready = false, timer = null;
+function keepCopy() {
+  clearTimeout(timer); timer = null;
+  if (!ready) return;
+  store('write', COPY[0], COPY[1], new Blob([JSON.stringify(state)], { type: 'application/json' })).catch((err) => log('copy of the library not kept: ' + ((err && err.message) || err)));
+}
+onSave(() => { if (ready && !timer) timer = setTimeout(keepCopy, 3000); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) keepCopy(); });
+
+// The folders of books on the device (this copy of the app's own: the two copies' are told apart by their names).
+async function bookFolders() {
+  const ids = [];
+  try {
+    const root = await navigator.storage.getDirectory();
+    for await (const [name, handle] of root.entries()) {
+      if (handle.kind !== 'directory' || !name.startsWith(NS) || (!NS && name.startsWith('dev.'))) continue;
+      const id = name.slice(NS.length);
+      if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) ids.push(id);
+    }
+  } catch (e) { /* no listing here: nothing to find */ }
+  return ids;
+}
+// A book again, from its files.
+async function rebuild(id) {
+  const audio = await stored(id, 'audio');
+  if (!audio || !audio.size) return null;
+  const src = await openAudio(audio);
+  const json = async (name) => { const f = await stored(id, name); if (!f) return null; try { return JSON.parse(await f.text()); } catch (e) { return null; } };
+  const meta = await stored(id, 'text') ? await json('meta') : null, pages = await json('pagesrc'), extras = await json('extras');
+  const book = {
+    id, fromAudio: { title: src.tags.title || '', author: src.tags.author || '' }, fromText: {},
+    audioName: 'audiobook.' + (/mp3/i.test(src.kind) ? 'mp3' : 'm4b'), kind: src.kind, duration: src.duration, chapters: src.chapters,
+    hasCover: !!(await stored(id, 'cover')), hasText: !!meta, textName: meta ? 'book text' : '', pageCount: meta && meta.pages ? meta.pages.length : 0,
+    position: 0, speed: 1, added: audio.lastModified || Date.now(), marks: [], hue: freeHue(state.books), recovered: Date.now(),
+  };
+  if (pages && pages.pages) { book.hasPagePdf = true; book.pageSrcName = 'pages.pdf'; book.pageFirst = guessFirstNumbered(pages.pages) || 1; }
+  if (extras) { book.hasExtras = true; book.extrasName = 'extras.pdf'; book.extrasPages = extras.count || 0; }
+  resolveMeta(book);
+  return book;
+}
+
+export async function heal() {
+  let copy = null, text = '';
+  try { const f = await stored(COPY[0], COPY[1]); if (f) { text = await f.text(); copy = JSON.parse(text); } } catch (e) { copy = null; }
+  const has = (s) => !!s && Array.isArray(s.books) && (s.books.length > 0 || (s.trash || []).length > 0);
+  const folders = await bookFolders(), known = new Set([...state.books.map((b) => b.id), ...(state.trash || []).filter((x) => x.kind === 'book').map((x) => x.book.id)]);
+  const lost = folders.filter((id) => !known.has(id));
+  let keys = -1;
+  try { keys = localStorage.length; } catch (e) { /* no storage */ }
+  log('library record: ' + found + ', ' + state.books.length + ' books, ' + keys + ' things kept; copy with the files: ' + (copy ? (copy.books || []).length + ' books' : 'none')
+    + '; book folders on the device: ' + folders.length + (lost.length ? ', ' + lost.length + ' not in the library' : ''));
+  // The record gone, and a copy with something in it: the copy is the record, from the next moment.
+  if (!has(state) && has(copy) && !sessionStorage.getItem('borkmark.healed')) {
+    try {
+      sessionStorage.setItem('borkmark.healed', '1');   // once a sitting: never a loop
+      localStorage.setItem(KEY, text);
+      log('library restored from the copy kept with the files: ' + copy.books.length + ' books');
+      flushLog();
+      location.reload();
+      return;
+    } catch (e) { log('library not restored: ' + ((e && e.message) || e)); }
+  }
+  if (!has(state) && has(copy)) return;   // could not be restored: the copy is left as it is, not written over
+  // Books on the device that the record doesn't know: made books again.
+  let back = 0;
+  for (const id of lost) {
+    try {
+      const book = await rebuild(id);
+      if (!book || state.books.some((b) => b.id === id)) continue;
+      state.books.push(book); back++;
+      log('book found on the device and put back in the library: ' + book.title + ' (its bookmarks were not with its files)');
+    } catch (e) { log('a book folder on the device could not be read: ' + ((e && e.message) || e)); }
+  }
+  ready = true;
+  if (back) { save(true); renderLibrary(); }
+  keepCopy();
+}
