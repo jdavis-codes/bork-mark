@@ -345,9 +345,6 @@
   .deskstrip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .deskstrip .gap { height: 10px; flex: none; }
   .deskstrip .end { flex: 1; }
-  html.desk #deskSide { padding-top: calc(18px + env(safe-area-inset-top)); }
-  html.desk #deskRail { padding-top: calc(10px + env(safe-area-inset-top)); }
-  html.desk.follow #follow { padding-top: calc(18px + env(safe-area-inset-top)); }
   /* The panels: About this book, Sharing, Search, Figures, Settings. One takes the contents' place, as a
      desktop app's sidebar does: the same width as the contents (--panel-w, which the first column
      always is), so nothing beside it moves; the contents fade and the panel fades in over them, down
@@ -388,7 +385,7 @@
   .deskmenu .muted { font-size: 0.8rem; }
   @media (prefers-reduced-motion: reduce) { .deskmenu:popover-open { animation: none; } }
   html.desk #deskSide { display: flex; flex-direction: column; grid-column: 1; grid-row: 1 / 5; min-height: 0; border-right: 1px solid var(--line); background: var(--card); padding: calc(18px + env(safe-area-inset-top)) 12px 12px; }
-  html.desk #deskRail { display: flex; flex-direction: column; grid-column: 3; grid-row: 2 / 5; min-height: 0; padding: 4px 20px 0 8px; position: relative; }
+  html.desk #deskRail { display: flex; flex-direction: column; grid-column: 3; grid-row: 2 / 5; min-height: 0; padding: calc(18px + env(safe-area-inset-top)) 20px 0 8px; position: relative; }
   html.desk #deskBar { display: block; order: -1; grid-column: 1 / -1; grid-row: 5 / 7; background: var(--card); border-top: 1px solid var(--line); }   /* first, so it is under the controls */
   html.desk .followfoot { display: none; }   /* the trial's record of its guesses: not in the desk */
   html.desk .coverwrap { grid-column: 2; grid-row: 2; margin: 12px 32px; }
@@ -397,7 +394,7 @@
   html.desk.follow .coverwrap, html.desk.follow #title, html.desk.follow #author { display: none; }
   html.desk.follow #follow {
     display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: relative;
-    padding: 8px 32px 0; border: none;   /* the text runs to the bar, and is cut by it */
+    padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others */
   }
   /* where the text and the quotes go under their headings, they fade out rather than stop at a line */
   html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
@@ -437,7 +434,8 @@
   #deskCover[src] { width: auto; max-width: 44px; object-fit: contain; }
   .deskbook b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.95rem; line-height: 1.2; }
   .deskbook span { display: block; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .desklabel { font-size: 0.78rem; font-weight: 650; color: var(--muted); margin: 4px 6px 6px; }
+  /* the three columns' headings (Contents, the chapter, Quotes) on one line: each 32px tall, its words in the middle, from the same top */
+  .desklabel { display: flex; align-items: center; height: 32px; font-size: 0.86rem; font-weight: 650; color: var(--muted); margin: 0 6px 6px; }
   .deskcontents { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
   .deskcontents button { width: 100%; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 6px; align-items: center; text-align: left; border: none; border-radius: 8px; padding: 7px 12px 7px 8px; font-size: 0.88rem; color: var(--fg); background: none; }
   .deskcontents button:hover { background: var(--soft); }
@@ -450,7 +448,8 @@
   .deskcontents .marks .pin { margin: 0; width: 10px; height: 15px; }
   .deskcontents .marks small { flex: none; width: 21px; font-size: 0.72rem; font-weight: 650; margin-left: 3px; line-height: 1; margin-bottom: -1px; }   /* kept on every row, +N or empty (MORE_W in desk/layout.js) */   /* its baseline on the bookmarks' foot */
   /* the quotes: all of the book's, in order, with a line where the reading is now */
-  .deskrailhead { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px; font-size: 0.9rem; }
+  .deskrailhead { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; margin-bottom: 6px; font-size: 0.86rem; }
+  .deskrailhead b { font-weight: 650; color: var(--muted); }
   .qswitch { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border-radius: 9px; background: var(--soft); }
   .qswitch button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: none; border-radius: 7px; background: none; color: var(--muted); }
   .qswitch button[aria-pressed="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
@@ -505,6 +504,9 @@
      Quotes heading and the nearest quotes above and below stay over it, in the quotes' column. */
   html.desk.follow:not(.qlist) #follow { grid-column: 2 / 4; }
   html.desk.follow:not(.qlist) .followhead { margin-right: var(--rail-w); }
+  html.desk .followhead { height: 32px; align-items: center; font-size: 0.86rem; }
+  html.desk .followhead b { font-weight: 650; }
+  html.desk #followState { display: none; }   /* how the place was found: not worth a word on a wide screen */
   html.desk.follow:not(.qlist) .followtext { padding-right: var(--rail-w); }
   html.desk.follow:not(.qlist) #followBack { left: calc((100% - var(--rail-w)) / 2); }
   html.desk.follow:not(.qlist) #deskRail { z-index: 3; pointer-events: none; }
@@ -1418,15 +1420,20 @@
   @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
   /* the book's pictures and tables in the text beside the player (follow.js) */
   .followtext p.figecho { display: none; }
-  /* print pages (follow.js): the number in the gutter on the line where the page starts, a hairline at the word */
-  html.desk .followtext { margin-left: -44px; padding-left: 44px; }   /* the gutter, inside the scroller so it scrolls with the text */
+  /* Print pages (follow.js), in a gutter left of the text: where a page starts, a hairline across the
+     gutter at the boundary above that line (between two lines, or in the gap between paragraphs),
+     and the page's number on it, in the middle of the gutter. Nothing in the text itself.
+     --pgy, from the paragraph's top, is measured in follow.js. */
+  html.desk .followtext { margin-left: -60px; padding-left: 60px; }   /* the gutter, inside the scroller so it scrolls with the text */
   .followtext p { position: relative; }
-  /* the number: small, in the gutter, centred on the line it starts on (placed from its paragraph's
-     top, measured in follow.js). No mark in the text itself: the words are left alone. */
+  .followtext .pgbreak::after {
+    content: ""; position: absolute; left: -46px; width: 34px; top: var(--pgy, 0px); height: 1px; pointer-events: none;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--muted) 40%, transparent) 30%, color-mix(in srgb, var(--muted) 40%, transparent));
+  }
   .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
-    content: attr(data-page); position: absolute; left: -44px; width: 32px; top: var(--pgy, auto); height: 12px;   /* --pgy: the middle of its line, from the paragraph's top (follow.js) */ display: flex; align-items: center; justify-content: flex-end;
-    font: 500 0.62rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); opacity: 0.75;
-    font-variant-numeric: tabular-nums; letter-spacing: 0.02em; pointer-events: none;
+    content: attr(data-page); position: absolute; z-index: 1; left: -29px; top: calc(var(--pgy, 0px) - 6px); height: 12px; transform: translateX(-50%);
+    display: flex; align-items: center; padding: 0 5px; background: var(--bg); pointer-events: none;   /* over the rule, which it interrupts */
+    font: 500 0.64rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
   .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
   .followtext .figopen { display: block; width: 100%; padding: 0; border: none; border-radius: 10px; background: none; cursor: zoom-in; text-align: left; }
