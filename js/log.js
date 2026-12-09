@@ -48,10 +48,20 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // keeps a note of whether it is on screen, and the next launch reads it: ended
 // in the background is iOS making room (or the app being swiped away), which
 // is ordinary; ended while on screen is a crash.
-const OPEN = 'borkmark.' + NS + 'open';
+const OPEN = 'borkmark.' + NS + 'open', LEFT = 'borkmark.' + NS + 'left';
+// The app is about to reload itself (an update): the next launch says why, and requests cut off by
+// the reload meanwhile aren't taken for a network that didn't answer.
+let goingAway = false;
+export const leavingNow = () => goingAway;
+export function leaving(why) {
+  goingAway = true;
+  try { localStorage.setItem(LEFT, why); } catch (e) { /* the next launch just won't know */ }
+}
 try {
-  const was = localStorage.getItem(OPEN);
-  if (was) log('the last session was ended ' + (was === 'hidden' ? 'in the background (by iOS, or swiped away)' : 'while on screen: a crash'));
+  const was = localStorage.getItem(OPEN), left = localStorage.getItem(LEFT);
+  localStorage.removeItem(LEFT);
+  if (left) log('reopened ' + left);   // the app left on purpose (leaving), whatever the note says
+  else if (was) log('the last session was ended ' + (was === 'hidden' ? 'in the background (by iOS, or swiped away)' : 'while on screen: a crash'));
   const note = () => localStorage.setItem(OPEN, document.visibilityState === 'hidden' ? 'hidden' : 'shown');
   note();
   document.addEventListener('visibilitychange', note);

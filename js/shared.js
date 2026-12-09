@@ -24,7 +24,7 @@ import { removeExtras, useExtras } from './extras.js';
 import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
-import { crumb, detail, log, mb } from './log.js';
+import { crumb, detail, leavingNow, log, mb } from './log.js';
 import { avatar, renderMarks } from './marks.js';
 import { chapterAt, cur } from './player.js';
 import { runQueue } from './queue.js';
@@ -211,7 +211,7 @@ export async function refreshShared(mine, force, quiet) {
     if (changed || !quiet) detail('shared bookmarks: ' + now.length + ' readers, ' + now.reduce((n, s) => n + s.marks.length, 0) + ' bookmarks' + (changed ? '' : ' (no change)'));
     if (changed) { store('write', b.id, 'shared', new Blob([JSON.stringify(now)], { type: 'application/json' })).catch(() => {}); renderMarks(); renderShare(); }
   } catch (err) {
-    log('shared bookmarks not refreshed: ' + said(err) + (err.status ? ' (' + err.status + ')' : ', no answer'));
+    if (!leavingNow()) log('shared bookmarks not refreshed: ' + said(err) + (err.status ? ' (' + err.status + ')' : ', no answer'));
     if (err.status === 404 && cur === mine) folderGone(b);
     // No answer at all, as an iPhone gives for a moment after the app comes back (and once for
     // 12 minutes): asked again shortly, for as long as it lasts.

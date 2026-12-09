@@ -2,7 +2,7 @@
 // making a folder and writing files to it. What a shared book is made of is in shared.js.
 
 import { ask, WORKER } from './helper.js';
-import { detail, log } from './log.js';
+import { detail, leavingNow, log } from './log.js';
 import { NS } from './state.js';
 import { CHANNEL } from './version.js';
 
@@ -158,6 +158,7 @@ async function call(url, init) {
     unanswered = 0;
     return res;
   } catch (err) {
+    if (leavingNow()) throw err;   // cut off by the app reloading itself: not Drive's doing
     if (!unanswered) unansweredSince = t0;
     unanswered++;
     log('Google Drive did not answer (' + unanswered + ' in a row): ' + what(url, init)
