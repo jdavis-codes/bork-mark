@@ -26,7 +26,7 @@ import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
 import { crumb, detail, leavingNow, log, mb } from './log.js';
 import { avatar, renderMarks } from './marks.js';
-import { chapterAt, cur } from './player.js';
+import { chapterAt, cur, seek } from './player.js';
 import { runQueue } from './queue.js';
 import { rematch } from './quotes.js';
 import { META, onSave, resolveMeta, save, settings, state } from './state.js';
@@ -34,7 +34,7 @@ import { metaChanged } from './info.js';
 import { download, store, stored } from './storage.js';
 import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
-import { $, el, fmt, icon, setAttr, setText, toast } from './ui/dom.js';
+import { $, bookPaused, el, fmt, icon, setAttr, setText, toast } from './ui/dom.js';
 import { closeSheet, openSheet } from './ui/sheets.js';
 
 const MARKS = /\.bork\.md$/i, DATA = /\.bork\.json$/i, AUDIO = /\.(m4b|m4a|mp3|aac)$/i, TEXT = /\.(epub|md|markdown|mdown|txt|text)$/i, PDF = /\.pdf$/i, PICTURE = /\.(jpe?g|png|webp)$/i;
@@ -200,7 +200,7 @@ export async function refreshShared(mine, force, quiet) {
       const same = file.id !== b.drive.data && had.get(file.id);
       if (same && same.modified === file.modified) { now.push(same); continue; }
       const { person, marks, raw } = theirMarks(file, await (await drive.fetchFile(file)).text());
-      if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw });
+      if (file.id === b.drive.data || (me && DATA.test(file.name) && person.email.toLowerCase() === me)) own.push({ file, raw, at: person.at, atWhen: person.atWhen });
       else now.push({ id: file.id, modified: file.modified, who: person.by, ...person, marks });
     }
     relabel(now);
@@ -295,6 +295,16 @@ function theirsWins(m, k, known) {
 function takeOwn(mine, own, all) {
   const b = mine.book, d = b.drive;
   if (!own.length) return;
+  // One's place in the book, as this account last sent it from another device (or from this one,
+  // before its record was lost): taken when it was sent after the place last moved here, the book
+  // is paused, and it is somewhere else.
+  const place = own.filter((o) => typeof o.at === 'number' && o.atWhen).sort((x, y) => y.atWhen - x.atWhen)[0];
+  if (place && cur === mine && bookPaused() && place.atWhen > (b.posWhen || 0) + 5000 && Math.abs(place.at - (b.position || 0)) > 15) {
+    log('place taken from the shared folder: ' + fmt(place.at) + ' (here it was ' + fmt(b.position || 0) + ')');
+    seek(place.at);
+    b.posWhen = place.atWhen;
+    toast('Picked up at ' + fmt(place.at) + ', where you were on your other device');
+  }
   const first = own.map((o) => o.file).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
   if (first.id !== d.data) {
     // Another device's file is the one to use: this device has seen none of it yet.

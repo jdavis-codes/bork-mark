@@ -4,7 +4,9 @@
 #   lint     eslint over app.js and js/                                ~5 s
 #   quick    lint; smoke and gestures in Chromium; smoke and the
 #            keyboard in WebKit (Safari's engine)                       ~2 min
-#   full     quick, then features and shared in both, and crash         ~4 min
+#   full     quick, then upgrade, features and shared in both, and crash ~5 min
+#   upgrade  a profile from the released version opened on this one, in
+#            both: nothing lost; and a lost record heals itself         ~1.5 min
 #   shared   only the shared-books suite, in both (Google Drive is
 #            answered by the test)                                      ~1 min
 #   speech   the real speech model end to end, in Chromium and WebKit
@@ -45,6 +47,19 @@ webkit() {  # webkit <name>: the same in WebKit, as an iPhone
   }
   BROWSER=webkit PLAYWRIGHT_BROWSERS_PATH="$PWD/.browsers" BASE=http://localhost:8765/ node "$1.js"
 }
+# upgrade: a profile made on the version people have (the released one, or UPGRADE_FROM, or failing
+# that the commit before this) is opened on this version, in both browsers: nothing may be lost.
+upgrade() {
+  FROM=${UPGRADE_FROM:-origin/main}
+  git -C "$ROOT" rev-parse -q --verify "$FROM^{commit}" >/dev/null 2>&1 || FROM=HEAD~1
+  WAS=$(mktemp -d)
+  git -C "$ROOT" worktree add -q --detach "$WAS/app" "$FROM"
+  echo "== upgrade (from $FROM)"
+  OLD_DIR="$WAS/app" node upgrade.js || { git -C "$ROOT" worktree remove --force "$WAS/app"; exit 1; }
+  echo "== upgrade (webkit, from $FROM)"
+  BROWSER=webkit PLAYWRIGHT_BROWSERS_PATH="$PWD/.browsers" OLD_DIR="$WAS/app" node upgrade.js || { git -C "$ROOT" worktree remove --force "$WAS/app"; exit 1; }
+  git -C "$ROOT" worktree remove --force "$WAS/app"
+}
 lint() {
   echo "== lint"
   [ -f fixtures/browser-globals.json ] || node browser-globals.js
@@ -55,7 +70,8 @@ lint() {
 case "$LEVEL" in
   lint) lint ;;
   quick) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard ;;
-  full) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; suite features; webkit features; suite shared; webkit shared; suite crash ;;
+  full) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; upgrade; suite features; webkit features; suite crash; suite shared; webkit shared ;;
+  upgrade) upgrade ;;
   shared) serve "$ROOT" 8765; suite shared; webkit shared ;;
   webkit) serve "$ROOT" 8765; webkit smoke; webkit keyboard; webkit features; webkit shared ;;
   speech) serve "$ROOT" 8765; suite speech; webkit speech ;;

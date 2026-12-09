@@ -63,9 +63,15 @@ export async function heal() {
   const has = (s) => !!s && Array.isArray(s.books) && (s.books.length > 0 || (s.trash || []).length > 0);
   const folders = await bookFolders(), known = new Set([...state.books.map((b) => b.id), ...(state.trash || []).filter((x) => x.kind === 'book').map((x) => x.book.id)]);
   const lost = folders.filter((id) => !known.has(id));
-  let keys = -1;
-  try { keys = localStorage.length; } catch (e) { /* no storage */ }
-  log('library record: ' + found + ', ' + state.books.length + ' books, ' + keys + ' things kept; copy with the files: ' + (copy ? (copy.books || []).length + ' books' : 'none')
+  // how much is kept in localStorage, and in what: WebKit has emptied it on passing 2.5 million characters (bug 245479)
+  let keys = -1, sizes = '';
+  try {
+    keys = localStorage.length;
+    const all = [];
+    for (let i = 0; i < keys; i++) { const k = localStorage.key(i); all.push([k, (localStorage.getItem(k) || '').length]); }
+    sizes = ' (' + all.reduce((n, x) => n + x[1], 0) + ' characters: ' + all.sort((x, y) => y[1] - x[1]).slice(0, 4).map((x) => x[0].replace('borkmark.', '') + ' ' + x[1]).join(', ') + ')';
+  } catch (e) { /* no storage */ }
+  log('library record: ' + found + ', ' + state.books.length + ' books, ' + keys + ' things kept' + sizes + '; copy with the files: ' + (copy ? (copy.books || []).length + ' books' : 'none')
     + '; book folders on the device: ' + folders.length + (lost.length ? ', ' + lost.length + ' not in the library' : ''));
   // The record gone, and a copy with something in it: the copy is the record, from the next moment.
   if (!has(state) && has(copy) && !sessionStorage.getItem('borkmark.healed')) {

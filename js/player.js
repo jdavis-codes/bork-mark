@@ -140,6 +140,7 @@ audio.addEventListener('loadedmetadata', () => {
 audio.addEventListener('timeupdate', () => {
   if (!cur || holding() || audio.readyState < 1) return;
   cur.book.position = audio.currentTime;
+  cur.book.posWhen = Date.now();   // when the place last moved here: a later one from this reader's other device is taken (shared.js)
   save();
   if (!scrubbing) renderTime(audio.currentTime);
   if (!$('mini').hidden) renderMini();
@@ -221,6 +222,7 @@ export function seek(t) {
   if (!cur) return;
   t = Math.max(0, Math.min(cur.book.duration - 0.5, t));
   cur.book.position = t;
+  cur.book.posWhen = Date.now();
   if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
   else try { audio.currentTime = t; } catch (e) {}
   renderTime(t);
