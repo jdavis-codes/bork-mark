@@ -95,7 +95,8 @@ function chapterName(title, b) {
 }
 // A bookmark for each of a chapter's bookmarks, as many as fit between its name and the edge, the
 // rest as +N. Again whenever the column changes width.
-const PIN_W = 12;   // a bookmark and the gap after it
+const PIN_W = 12;
+const MORE_W = 24;   // the +N after them (.deskcontents .marks small)   // a bookmark and the gap after it
 function fitMarks() {
   for (const btn of $('deskContents').querySelectorAll('button')) {
     const marks = btn.querySelector('.marks'), name = btn.querySelector('.name'), n = Number(marks.dataset.n);
@@ -106,10 +107,10 @@ function fitMarks() {
     const r = document.createRange();
     r.selectNodeContents(name);
     const room = btn.getBoundingClientRect().right - 12 - r.getBoundingClientRect().right - 14;   // the button's padding, and a gutter after the name
-    let fit = Math.max(1, Math.floor(room / PIN_W));
-    if (fit < n) fit = Math.max(1, Math.floor((room - 22) / PIN_W));   // leave room for +N
+    // the room for +N is kept on every row, so every row's bookmarks end at the same place
+    const fit = Math.max(1, Math.floor((room - MORE_W) / PIN_W));
     for (let k = 0; k < Math.min(n, fit); k++) marks.append(pin());
-    if (n > fit) marks.append(el('small', '', '+' + (n - fit)));
+    marks.append(el('small', '', n > fit ? '+' + (n - fit) : ''));
   }
 }
 new ResizeObserver(() => { if (atDesk()) fitMarks(); }).observe($('deskContents'));

@@ -58,6 +58,7 @@ export const DEFAULTS = {
   citeStyle: 'simple',           // simple | mla | apa | chicago
   citeTime: true,                // citations end with the place in the audio
   citeTimeText: 'audiobook, {time}',
+  followListen: true,            // the text beside the player (follow.js) listens every 20 s to keep its place
   wallOrder: 'new',              // the library's quotes: the same orders, newest first unless chosen
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
@@ -66,7 +67,6 @@ export const DEFAULTS = {
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
-  follow: true,                  // a wide screen's player shows the text being read (follow.js; its book button turns it off)
   quotesView: 'margin',          // beside that text, its quotes: margin (in its margin, following it) | list (all, scrolled on their own); desk/layout.js
 };
 export const settings = state.settings = {

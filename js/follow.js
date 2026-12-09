@@ -4,7 +4,7 @@
 import { anchorList, listenAt, pace, textAt, timeAt } from './figures.js';
 import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
-import { save, settings } from './state.js';
+import { settings } from './state.js';
 import { paintTrim, startTrim, trim, trimEditor } from './trim.js';
 import { keyOf, quoteRange } from './quotes.js';
 import { $, audio, bookPaused, bookTime, calm, el, fmt, setText } from './ui/dom.js';
@@ -30,12 +30,9 @@ function guess(t) {
 // On as soon as the player opens, for a book with text, though the text arrives a moment later: the
 // panel holds the place meanwhile, so the cover doesn't show first and give way.
 const hasText = () => !!(cur && (cur.text || cur.book.hasText));
-export const following = () => !!(settings.follow && wide.matches && hasText() && !$('player').hidden);
+export const following = () => !!(wide.matches && hasText() && !$('player').hidden);
 function sync() {
   if (cur !== mine) { mine = cur; heard = []; checks = []; lastHeard = null; nextTry = 0; soon = true; shown = null; $('followText').textContent = ''; renderChecks(); }
-  const can = hasText();
-  if ($('followBtn').hidden === can) $('followBtn').hidden = !can;
-  $('followBtn').setAttribute('aria-pressed', String(!!settings.follow));
   const on = following();
   document.documentElement.classList.toggle('follow', on);
   if (!on || !cur.text || editing()) return;
@@ -43,12 +40,6 @@ function sync() {
   if (sig !== drawnMarks) { drawnMarks = sig; shown = null; }   // a bookmark added, trimmed or arrived: draw the passage again
   render();
 }
-$('followBtn').addEventListener('click', () => {
-  settings.follow = !settings.follow;
-  save(true);
-  soon = true;
-  sync();
-});
 wide.addEventListener('change', sync);
 audio.addEventListener('timeupdate', () => { sync(); if (following() && cur.text) maybeListen(); });
 audio.addEventListener('seeked', () => { soon = true; nextTry = 0; });
@@ -325,7 +316,7 @@ function playFrom(at) {
 // ---------- keeping in step ----------
 async function maybeListen() {
   const t = bookTime();
-  if (listening || bookPaused() || document.visibilityState !== 'visible' || t < nextTry) return;
+  if (settings.followListen === false || listening || bookPaused() || document.visibilityState !== 'visible' || t < nextTry) return;
   const cold = soon;   // straight after opening or a seek, when there was little to go on
   listening = true;
   const book = cur, before = guess(t);
