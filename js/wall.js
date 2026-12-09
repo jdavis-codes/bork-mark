@@ -43,6 +43,7 @@ const iconButton = (glyph, label, cls) => {
 // What the wall shows: `show` is new | all, `book` a book's id or '' for every book, `words` what
 // is typed in its search field. The view itself (books | quotes) is kept in settings.libView.
 const view = { show: 'new', book: '', words: '' };
+let showChosen = false;   // New or All tapped: kept, whatever the count
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const said = (m) => (m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '');
 
@@ -86,6 +87,7 @@ const roomy = window.matchMedia('(min-width: 900px) and (min-height: 560px)');
 wide.addEventListener('change', () => renderWall());
 roomy.addEventListener('change', () => renderWall());
 export const wallShown = () => settings.libView === 'quotes';
+settings.libView = 'books';   // the app opens on the books; Quotes is chosen for the sitting
 function setView(v) {
   settings.libView = v;
   save(true);
@@ -125,6 +127,8 @@ export function renderWall() {
   if (!trim || (trim.host !== wallHost && trim.host !== editHost)) letTextGo();
   if (!quotes) return;
   if (view.book && !state.books.some((b) => b.id === view.book)) view.book = '';
+  // with nothing new, All, until New or All is chosen by hand
+  if (!showChosen && view.show === 'new' && !n) view.show = 'all';
   renderFilters(n);
   sortBtn.classList.toggle('on', wallOrder() !== 'new');
   const list = $('wallList'), shown = entries();
@@ -182,13 +186,13 @@ function renderFilters(n) {
   const pill = (label, on, run) => {
     const p = el('button', 'wallpill', label);
     p.type = 'button'; p.setAttribute('aria-pressed', String(on));
-    p.style.viewTransitionName = 'wallpill-' + (key++);   // for closing the search (closeSearch)
+    p.style.setProperty('--vt', 'wallpill-' + (key++));   // its name for closing the search (closeSearch, html.wallvt), and only then
     p.addEventListener('click', run);
     row.append(p);
     return p;
   };
-  pill('New' + (n ? ' ' + n : ''), view.show === 'new', () => { view.show = 'new'; renderWall(); });
-  pill('All', view.show === 'all', () => { view.show = 'all'; renderWall(); });
+  pill('New ' + n, view.show === 'new', () => { view.show = 'new'; showChosen = true; renderWall(); });
+  pill('All', view.show === 'all', () => { view.show = 'all'; showChosen = true; renderWall(); });
   row.append(sortBtn);   // the order, beside which bookmarks
   row.append(el('span', 'wallsep'));
   for (const b of state.books) {

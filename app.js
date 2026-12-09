@@ -8,7 +8,9 @@ import { renderLibrary } from './js/library.js';
 import { detail, lastCrash, mb } from './js/log.js';
 import { renderSettings } from './js/settings-sheet.js';
 import { retryModel, warmModel } from './js/speech.js';
-import { save, state } from './js/state.js';
+import { save, settings, state } from './js/state.js';
+import { cur, prepareBook } from './js/player.js';
+import { showLibrary } from './js/screens.js';
 import { purgeTrash } from './js/trash.js';
 import { $ } from './js/ui/dom.js';
 import { autoUpdate } from './js/updates.js';
@@ -76,6 +78,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 purgeTrash();   // what was deleted over ten days ago goes for good
 renderLibrary();
+// The book that was open last time is opened again, paused, behind the library: the mini player is there to carry on.
+if (state.books.some((b) => b.id === settings.openBook)) {
+  prepareBook(settings.openBook).then((show) => { if (show && !cur) { show(); showLibrary(); } }).catch(() => {});
+}
 if (navigator.storage && navigator.storage.estimate) {
   // Asked again at each launch (adding a book asks too): storage the browser
   // has agreed to keep is not cleared to make room, books and model alike.

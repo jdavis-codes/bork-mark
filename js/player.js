@@ -83,6 +83,7 @@ export async function prepareBook(id) {
 }
 function showBook(book, file, blob, coverAt) {
   closeBook();
+  settings.openBook = book.id; save(true);   // opened again, paused, when the app next opens (app.js)
   cur = { book, source: null, text: null, meta: { toc: [], pages: [], figures: [] }, pageSrc: null, audioUrl: null, coverUrl: coverAt, openedAt: Date.now() };
   detail('opening ' + book.title + ': audio ' + mb(file.size));
   if (coverAt) $('cover').src = coverAt; else $('cover').removeAttribute('src');
