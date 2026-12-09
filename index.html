@@ -1013,9 +1013,11 @@
   }
   /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
      label's colours. What happened is said underneath. */
-  .feedbackrow { align-items: stretch; }
+  .feedbackrow { align-items: stretch; flex-wrap: nowrap; }   /* GitHub stays at the end of this row, whatever the label */
+  html.desk .feedbackrow, html.desklib .feedbackrow { gap: 6px; }
+  html.desk #feedbackLink > span, html.desklib #feedbackLink > span { display: none; }   /* the panel is narrow: no arrow */
   .feedbackrow #feedbackSend { border: 1px solid transparent; }
-  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
+  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 9.5rem; padding: 10px 12px 10px 14px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
   #feedbackLabel:not(.ghlabel) { color: var(--muted); }
   #feedbackLabel::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
   /* The other way, at the end of the row: writing the issue on GitHub oneself. */
@@ -1028,7 +1030,7 @@
   #feedbackDone.sent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 11px 12px; border-radius: 10px; background: var(--tint); color: var(--fg); font-size: 0.9rem; font-weight: 600; animation: fadein 0.25s; }
   #feedbackDone.sent svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   #feedbackDone.sent a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-  #menu button .labelwhat { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
+  #menu button .labelwhat { display: block; white-space: normal; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */

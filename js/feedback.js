@@ -52,6 +52,7 @@ labelBtn.addEventListener('click', async () => {
     labelBtn.disabled = false;
     if (!labels) return;
   }
+  const wide = matchMedia('(min-width: 1000px)').matches;   // with room around it: nothing dimmed, and centred under its button
   const choose = (l) => () => { label = l; showLabel(); };
   showMenu(labelBtn.getBoundingClientRect(), [
     { label: 'No label', on: !label, run: choose(null) },
@@ -61,7 +62,7 @@ labelBtn.addEventListener('click', async () => {
       if (l.description) row.append(el('span', 'labelwhat', l.description));
       return { label: row, on: !!label && label.name === l.name, run: choose(l) };
     }),
-  ], { inside: $('settingsDlg') });
+  ], { inside: $('settingsDlg'), clear: wide, centre: wide });
 });
 // The link opens a new issue on GitHub with the details already under the space for the message.
 function render() {

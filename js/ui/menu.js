@@ -11,9 +11,10 @@ export const TICK = 'M5 12.5l4.5 4.5L19 7';
 // foot: something to put under the items, which taps don't close the menu from (the Bookmarks menu's row of readers).
 // inside: an open sheet to put it in (outside one, Safari won't let it be tapped).
 // clear: no dimming (on a wide screen, where the page around stays plain to see).
+// centre: centred on the box rather than starting at its left edge.
 // live: taps on the shade close it from the start; otherwise call the returned
 // live() once the finger that opened it has let go.
-export function showMenu(box, items, { inside = null, live = true, onClose = null, foot = null, clear = false } = {}) {
+export function showMenu(box, items, { inside = null, live = true, onClose = null, foot = null, clear = false, centre = false } = {}) {
   closeMenu(true);
   const shade = el('div'), menu = el('div');
   shade.id = 'menuShade'; menu.id = 'menu';
@@ -33,16 +34,17 @@ export function showMenu(box, items, { inside = null, live = true, onClose = nul
   shade.addEventListener('click', () => closeMenu());
   (inside || document.body).append(shade, menu);
   // In a sheet both are placed within it, which scrolls; otherwise within the screen.
-  let dx = 0, dy = 0;
+  let dx = 0, dy = 0, min = 16, max = innerWidth - 16;   // min, max: the sides it stays between
   if (inside) {
     const r = inside.getBoundingClientRect();
+    if (r.width < innerWidth) { min = r.left + 8; max = r.right - 8; menu.style.maxWidth = max - min + 'px'; }   // a panel: it would be cut off past its edge
     dx = -r.left; dy = inside.scrollTop - r.top;
     shade.style.position = menu.style.position = 'absolute';
     shade.style.height = inside.scrollHeight + 'px';
   }
   const w = menu.offsetWidth, h = menu.offsetHeight;
   const below = box.bottom + 8 + h < innerHeight - 16;
-  const left = Math.max(16, Math.min(box.left, innerWidth - 16 - w));
+  const left = Math.max(min, Math.min(centre ? box.left + box.width / 2 - w / 2 : box.left, max - w));
   menu.style.top = (below ? box.bottom + 8 : box.top - 8 - h) + dy + 'px';
   menu.style.left = left + dx + 'px';
   menu.style.transformOrigin = (below ? 'top ' : 'bottom ') + (left + w / 2 < box.left + box.width / 2 ? 'right' : 'left');
