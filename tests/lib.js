@@ -10,7 +10,7 @@ const FIX = path.join(__dirname, 'fixtures');
 const OUT = path.join(__dirname, 'out');
 let failures = 0;
 
-async function open({ model = false, touch = true, sw = false } = {}) {
+async function open({ model = false, touch = true, sw = false, failCard = false } = {}) {
   let browser, ctx, page;
   if (ENGINE === 'webkit') {
     // WebKit has no on-device file storage (OPFS) in a throwaway profile, like
@@ -34,6 +34,9 @@ async function open({ model = false, touch = true, sw = false } = {}) {
   const blocked = (e) => e === 'Importing a module script failed.' || (/cannot load https?:\/\/\S*(transformers|onnxruntime|huggingface)/i.test(e) && /access control checks/.test(e));
   if (!model) { const drop = () => { page.errors = page.errors.filter((e) => !blocked(e)); }; page.on('pageerror', drop); page.on('console', drop); }
   if (!model) await page.route(/transformers|onnxruntime|huggingface/, (r) => r.abort());   // no speech model unless asked
+  // …and so its card saying it didn't load would cover the buttons the tests tap: kept out of the way
+  // (the card itself is checked by asking for it with { failCard: true })
+  if (!model && !failCard) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#modelFail { display: none !important; }'; document.head.append(s); }));
   page.on('dialog', (d) => d.accept());
   return { browser, ctx, page };
 }

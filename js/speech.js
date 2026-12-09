@@ -122,9 +122,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Loads the speech model ahead of time, so the first bookmark doesn't have
 // to do it in the middle of playback.
 // While it loads, the notice at the top says so; nothing is said when it is
-// ready. Only a failure gets words: a box in the library with a Try again
+// ready. Only a failure gets words: a card from the bottom with a Try again
 // button, and the same line in the Bookmarks sheet.
-let warming = null, modelNotice = null, failText = '';
+let warming = null, modelNotice = null, failText = '', failures = 0, setAside = -1;   // setAside: the failure Not now was tapped for
 export function warmModel() {
   if (modelState === 'ready') return Promise.resolve();
   if (warming) return warming;
@@ -136,7 +136,7 @@ export function warmModel() {
   warming = loadModel().then(() => {
     modelState = 'ready'; readyAt = Date.now();
   }, (err) => {
-    modelState = 'failed';
+    modelState = 'failed'; failures++;
     failText = 'Speech model didn’t load';   // the log has the reason
     throw err;
   }).finally(() => {
@@ -189,8 +189,10 @@ export function restartModel() {
   return true;
 }
 
+// Not now puts the card away until the model fails again.
+$('modelLater').addEventListener('click', () => { setAside = failures; $('modelFail').hidden = true; });
 export function setQueueStatus(msg) {
   $('queueStatus').textContent = msg;
-  $('modelFail').hidden = modelState !== 'failed';
+  $('modelFail').hidden = modelState !== 'failed' || setAside === failures;
   $('modelNote').textContent = failText;
 }

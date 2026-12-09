@@ -210,11 +210,22 @@
     padding: calc(10.5px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) 6px;
   }
   #library { padding-top: 98px; }
-  /* Room is always kept for it, so the books don't move when it appears. */
-  #modelFail { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 28px; margin-top: 6px; padding: 0 4px 0 10px; border: 1px solid var(--warn); border-radius: 9px; font-size: 0.82rem; }
-  #modelFail[hidden] { display: none; }
-  #modelNote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #modelAgain { flex: none; border: none; padding: 2px 8px; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
+  /* The speech model didn't load: a card that rises from the bottom over whatever is there, so
+     nothing on the page moves to make room for it */
+  .failcard {
+    position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; max-width: 520px; margin: 0 auto;
+    display: grid; gap: 8px; padding: 16px 16px 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 -2px 0 color-mix(in srgb, var(--warn) 70%, transparent) inset, 0 18px 48px rgba(0, 0, 0, 0.28);
+    animation: failup 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .failcard[hidden] { display: none; }
+  .failhead { display: flex; align-items: center; gap: 10px; font-size: 1.02rem; }
+  .failhead svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--warn); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .failcard p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
+  .failacts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .failacts button { padding: 9px 16px; border-radius: 12px; }
+  @keyframes failup { from { transform: translateY(calc(100% + 24px)); opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .failcard { animation: none; } }
   /* how much of this app's storage is used: a small pie and two numbers, under the title */
   #storage { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
   #storageVer { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; }
@@ -743,7 +754,6 @@
     #libSearchSlot { order: 1; flex: 0 1 420px; min-width: 150px; }
     #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
     .libsub #storage { order: 2; margin: 0 0 0 auto; }
-    #modelFail { order: 3; margin: 0; }
     #settingsBtn { order: 4; }
     #library { padding-top: 58px; }
     #books { margin-top: 6px; }
@@ -1411,9 +1421,13 @@
   /* print pages (follow.js): the number in the gutter on the line where the page starts, a hairline at the word */
   html.desk .followtext { margin-left: -44px; padding-left: 44px; }   /* the gutter, inside the scroller so it scrolls with the text */
   .followtext p { position: relative; }
-  .followtext .pgbreak::before { content: attr(data-page); position: absolute; left: -44px; width: 34px; text-align: right; font: 600 0.68rem/2.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .followtext .pgbreak.atstart::after { display: none; }
-  .followtext .pgbreak::after { content: ""; display: inline-block; width: 1px; height: 0.95em; margin: 0 3px 0 2px; vertical-align: -0.12em; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+  /* the number: small, in the gutter, centred on the line it starts on (placed from its paragraph's
+     top, measured in follow.js). No mark in the text itself: the words are left alone. */
+  .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
+    content: attr(data-page); position: absolute; left: -44px; width: 32px; top: var(--pgy, auto); height: 12px;   /* --pgy: the middle of its line, from the paragraph's top (follow.js) */ display: flex; align-items: center; justify-content: flex-end;
+    font: 500 0.62rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); opacity: 0.75;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.02em; pointer-events: none;
+  }
   .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
   .followtext .figopen { display: block; width: 100%; padding: 0; border: none; border-radius: 10px; background: none; cursor: zoom-in; text-align: left; }
   .followtext .textfig img { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 6px 18px rgba(0, 0, 0, 0.08); }
@@ -1841,7 +1855,6 @@
       <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
       <span id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden><button id="libBooks" type="button" aria-pressed="true">Books</button><button id="libQuotes" type="button" aria-pressed="false">Quotes</button></span>
     </div>
-    <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
   </div>
   <div id="crashNote" class="note" hidden>
     <p id="crashText"></p>
@@ -2483,6 +2496,12 @@
 <div id="busy" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="busyText"></span></div>
 <div id="toast" role="status" popover="manual"></div>
 
+<!-- the speech model didn't load (speech.js): a card from the bottom, over the page, until Try again or Not now -->
+<div id="modelFail" class="failcard" role="alertdialog" aria-labelledby="modelNote" aria-describedby="modelWhy" hidden>
+  <div class="failhead"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg><b id="modelNote"></b></div>
+  <p id="modelWhy" class="muted">Quotes can’t be found until it loads. Your bookmarks are kept and get their quotes once it does.</p>
+  <div class="failacts"><button id="modelLater" type="button">Not now</button><button id="modelAgain" type="button" class="primary">Try again</button></div>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
