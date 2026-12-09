@@ -14,7 +14,7 @@ import { stored } from './storage.js';
 import { entryAt, findInBook } from './text/book.js';
 import { $, bookPaused, bookTime, el, fmt, icon, tabState, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
-import { figureName, figurePage, openFigure } from './viewer.js';
+import { figureName, figurePage, figureTable, openFigure } from './viewer.js';
 
 // To chime or pause at a picture, the app has to know which part of the text
 // is being read. It keeps "anchors", moments where audio time and text
@@ -192,7 +192,7 @@ export function renderFigList() {
     }
     // a small picture (a table: a grid drawn in its place), the name, and the printed page when known
     const li = el('li'), view = el('button', 'figrow'), text = el('span', 'figtext'), thumb = el('span', 'figthumb' + (f.kind === 'table' ? ' table' : ''));
-    if (f.kind === 'table') thumb.append(icon('M4 5h16v14H4zM4 10h16M4 15h16M10 5v14'));
+    if (f.kind === 'table') thumb.append(tableMini(f));
     else {
       const mine = cur;
       stored(mine.book.id, 'img-' + f.img).then((file) => {
@@ -216,14 +216,17 @@ export function renderFigList() {
   });
   return nextOne || listening;
 }
-// The same figures as small pictures. Tables have no picture, so they show their name.
+// A table drawn small, for where a picture would go: the table itself, scaled down in CSS (.tablemini).
+function tableMini(f) { const box = el('span', 'tablemini'); box.setAttribute('aria-hidden', 'true'); box.inert = true; box.append(figureTable(f)); return box; }
+// The same figures as small pictures. A table has no picture, so it is drawn small.
 let figUrls = [];
 export function renderFigGrid() {
   const grid = $('figGrid'), figs = cur.meta.figures, mine = cur;
   if (grid.childElementCount === figs.length) return;
   grid.textContent = '';
   figs.forEach((f, i) => {
-    const cell = el('button', 'excell'), frame = el('span', 'exthumb', f.kind === 'table' ? 'Table' : '');
+    const cell = el('button', 'excell'), frame = el('span', 'exthumb');
+    if (f.kind === 'table') frame.append(tableMini(f));
     cell.setAttribute('aria-label', figureName(f, i));
     cell.append(frame, el('span', 'muted', String(i + 1)));
     cell.addEventListener('click', () => openFigure(i));

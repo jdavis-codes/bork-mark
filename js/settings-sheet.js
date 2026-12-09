@@ -57,7 +57,7 @@ $('leftInspect').addEventListener('click', async () => {
   if (!$('leftDlg').open) $('leftDlg').showModal();
 });
 $('leftClose').addEventListener('click', () => closeSheet($('leftDlg')));
-$('leftClear').addEventListener('click', async () => { $('leftClear').disabled = true; const n = await clearLeftovers(); $('leftClear').disabled = false; toast('Untracked files cleared'); renderLeft(); });
+$('leftClear').addEventListener('click', async () => { $('leftClear').disabled = true; await clearLeftovers(); $('leftClear').disabled = false; toast('Untracked files cleared'); renderLeft(); });
 export function renderSettings() {
   renderLeft();
   renderTrash();

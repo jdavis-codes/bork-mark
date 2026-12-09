@@ -92,16 +92,28 @@ function closePdf() {
   pdf = null;
   if (thumbs) thumbs.disconnect();
   thumbs = null;
+  if (rowThumbs) rowThumbs.disconnect();
+  rowThumbs = null;
   for (const u of urls) URL.revokeObjectURL(u);
   urls = [];
   $('extrasGrid').textContent = ''; $('extrasList').textContent = '';
   clearFigures();
 }
 
+let rowThumbs = null;   // watches the list's rows, to draw each one's page as it comes near
 function renderContents() {
   const box = $('extrasList'), now = chapterNow(), list = groups(cur.extras.entries);
   box.textContent = '';
   let current = null;
+  if (rowThumbs) rowThumbs.disconnect();
+  rowThumbs = new IntersectionObserver((seen) => {
+    for (const s of seen) {
+      if (!s.isIntersecting) continue;
+      const small = s.target, mine = cur;
+      rowThumbs.unobserve(small);
+      pageThumb(Number(small.dataset.page)).then((url) => { if (!url || cur !== mine || !small.isConnected) return; const img = el('img'); img.alt = ''; img.src = url; small.append(img); });
+    }
+  }, { root: $('figsDlg'), rootMargin: '200px' });
   const full = (g) => (g.name || '') + (g.head && g.head.title ? ': ' + g.head.title : '');
   // Chapters inside a part are set in, under the part's name when the extras have no heading for it.
   const places = outline(list.map(full), cur.meta.toc, true);
@@ -114,9 +126,11 @@ function renderContents() {
     head.addEventListener('click', () => showPage(g.page));
     section.append(head);
     for (const e of g.rows) {
-      const row = el('button', 'exrow'), text = el('span', 'figtext');
+      // a small picture of its page (drawn when the row comes into view), its name, and the page
+      const row = el('button', 'exrow'), text = el('span', 'figtext'), small = el('span', 'figthumb page');
+      small.dataset.page = e.page; rowThumbs.observe(small);
       text.append(el('span', 'figcap', e.label), el('span', 'muted', e.title));
-      row.append(text, el('span', 'expage', 'p. ' + e.page));
+      row.append(small, text, el('span', 'expage', 'p. ' + e.page));
       row.addEventListener('click', () => showPage(e.page, e.label));
       section.append(row);
     }
