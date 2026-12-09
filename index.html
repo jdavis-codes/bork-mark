@@ -1422,14 +1422,14 @@
   .followtext p.figecho { display: none; }
   /* Print pages (follow.js), in the gutter left of the text (the text's panel's own 32px, never over
      the contents): where a page starts, a hairline at the boundary above that line (between two lines,
-     or in the gap between paragraphs), from the gutter a little way in under the text, and the page's
+     or in the gap between paragraphs), from the column's wall a little way in under the text, and the page's
      number just above it in the middle of the gutter, as a book's page number sits over its rule.
      Nothing in the text itself. --pgy, from the paragraph's top, is measured in follow.js. */
   html.desk .followtext { margin-left: -32px; padding-left: 32px; }   /* the gutter, inside the scroller so it scrolls with the text */
   .followtext p { position: relative; }
   .followtext .pgbreak::after {
-    content: ""; position: absolute; left: -26px; width: 44px; top: var(--pgy, 0px); height: 1px; pointer-events: none;
-    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, transparent) 60%, transparent);   /* fading out under the text */
+    content: ""; position: absolute; left: -32px; width: 50px; top: var(--pgy, 0px); height: 1px; pointer-events: none;   /* from the column's wall */
+    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, transparent) 64%, transparent);   /* fading out under the text */
   }
   .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
     content: attr(data-page); position: absolute; left: -16px; top: calc(var(--pgy, 0px) - 15px); height: 12px; transform: translateX(-50%);
