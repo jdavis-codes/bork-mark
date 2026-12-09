@@ -160,7 +160,7 @@ function theirMarks(file, source) {
   // Where they are in the book, when the folder shows that (renderProgress).
   if (Number(meta.at) >= 0 && meta.at !== '' && meta.at != null) Object.assign(person, { at: Number(meta.at), atWhen: Number(meta.atWhen) || 0 });
   // One's own jump list (jumps.js), which rides with the place.
-  if (Array.isArray(meta.jumps) && Number(meta.jumpsWhen) > 0) Object.assign(person, { jumps: meta.jumps.filter((j) => j && j.from >= 0 && j.to >= 0 && j.when > 0).slice(-30).map((j) => ({ from: Number(j.from), to: Number(j.to), when: Number(j.when) })), jumpsWhen: Number(meta.jumpsWhen) });
+  if (Array.isArray(meta.jumps) && Number(meta.jumpsWhen) > 0) Object.assign(person, { jumps: meta.jumps.filter((j) => j && j.from >= 0 && j.to >= 0 && j.when > 0).slice(-60).map((j) => ({ from: Number(j.from), to: Number(j.to), when: Number(j.when) })), jumpsWhen: Number(meta.jumpsWhen) });
   return { person, raw: whole ? marks : null, marks: marks.filter((k) => k.before || k.after || k.transcript || k.note).map((k) => ({
     id: file.id + ':' + k.t, who, t: k.t, created: Number(k.created) || 0,
     status: k.status === 'done' && (k.before || k.after) ? 'done' : 'heard',

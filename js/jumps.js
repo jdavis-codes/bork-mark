@@ -1,4 +1,4 @@
-// The jump list: each time the place moves a long way at once (a chapter chosen, a drag along the
+// The jump list: each time the place is moved (a skip, a chapter chosen, a drag along the
 // timeline, a bookmark, a search result, a figure), where it left from is kept, and Back
 // (#jumpBack, beside the skip buttons) returns there, one jump at a time.
 
@@ -7,19 +7,17 @@ import { save } from './state.js';
 import { $, bookTime, fmt, setText, toast } from './ui/dom.js';
 import { showMenu } from './ui/menu.js';
 
-const far = () => window.jumpFar || 60;   // seconds: a shorter move is a skip, not a jump (the tests' book is short, and set jumpFar)
-const KEEP = 30;           // jumps kept for a book
+const NEAR = 1;            // seconds: less than this is no move at all
+const KEEP = 60;           // jumps kept for a book
 const SHOWN = 30 * 60000;  // Back is offered for this long after the last jump
-const CHAIN = 8000;        // hops this soon after one another are one jump (tapping down the contents)
 
 // book.jumps: [{ from, to, when }], oldest first; book.jumpsWhen is when the list last changed,
 // which decides between this device's list and the one in a shared folder (shared.js).
 // Called by `seek` with where the place was and where it is going.
 export function noteJump(from, to) {
-  if (!cur || Math.abs(to - from) < far()) return;
-  const b = cur.book, list = b.jumps || (b.jumps = []), last = list[list.length - 1], now = Date.now();
-  if (last && now - last.when < CHAIN && Math.abs(last.to - from) < 5) { last.to = Math.round(to); last.when = now; }
-  else list.push({ from: Math.round(from), to: Math.round(to), when: now });
+  if (!cur || Math.abs(to - from) < NEAR) return;
+  const b = cur.book, list = b.jumps || (b.jumps = []), now = Date.now();
+  list.push({ from: Math.round(from), to: Math.round(to), when: now });   // every move its own entry, skips too: nothing is grouped
   if (list.length > KEEP) list.splice(0, list.length - KEEP);
   b.jumpsWhen = now;
   save();
