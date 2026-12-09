@@ -136,3 +136,18 @@ async function namingPass(auto) {
   if (cur === mine) chaptersChanged();
   runQueue();
 }
+
+// A chapter's title as its number and its name: "1 Introduction", "1. Not Fade Away" and "Chapter 5:
+// The Pool" give their number to the number column; an audio track named after the book ("Title -
+// Track 001") is "Track 1". A title with no number of its own has none shown.
+export function chapterName(title, b) {
+  let t = title.trim();
+  if (b.title && t.toLowerCase().startsWith(b.title.toLowerCase())) {
+    const rest = t.slice(b.title.length).replace(/^[\s:\-–—,|]+/, '');
+    if (rest) t = rest.replace(/^(track|part|chapter)\s+0*(\d+)$/i, (x, w, n) => w[0].toUpperCase() + w.slice(1).toLowerCase() + ' ' + n);
+  }
+  const m = /^(?:(?:chapter|ch\.?|part)\s+)?(\d{1,3})(?:[.:)\]–—-]\s*|\s+)(?=\S)/i.exec(t)
+    || /^(?:chapter|part)\s+([ivxlc]+)\b[.:)–—-]?\s*(?=\S)/i.exec(t)
+    || /^([IVXLC]+)[.:)–—-]\s*(?=\S)/.exec(t);
+  return m ? { num: m[1], name: t.slice(m[0].length) } : { num: '', name: t };
+}

@@ -10,6 +10,7 @@ import { quoteRange, shareText } from '../quotes.js';
 import { editInText, editTop, headSpots, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
 import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
+import { chapterName } from '../chapter-names.js';
 import { extrasFor, pageThumb, showExtrasPage } from '../extras.js';
 import { save, settings } from '../state.js';
 import { $, audio, bookTime, calm, el, fmt, icon, setAttr, setText, toast } from '../ui/dom.js';
@@ -80,22 +81,7 @@ function drawContents() {
     const li = el('li', places[i] && places[i].depth ? 'sub' : ''); li.append(btn); ol.append(li);
   });
   fitMarks();
-}
-// A chapter's title as its number and its name: "1 Introduction", "1. Not Fade Away" and "Chapter 5:
-// The Pool" give their number to the number column; an audio track named after the book ("Title -
-// Track 001") is "Track 1". A title with no number of its own has none shown.
-function chapterName(title, b) {
-  let t = title.trim();
-  if (b.title && t.toLowerCase().startsWith(b.title.toLowerCase())) {
-    const rest = t.slice(b.title.length).replace(/^[\s:\-–—,|]+/, '');
-    if (rest) t = rest.replace(/^(track|part|chapter)\s+0*(\d+)$/i, (x, w, n) => w[0].toUpperCase() + w.slice(1).toLowerCase() + ' ' + n);
-  }
-  const m = /^(?:(?:chapter|ch\.?|part)\s+)?(\d{1,3})(?:[.:)\]–—-]\s*|\s+)(?=\S)/i.exec(t)
-    || /^(?:chapter|part)\s+([ivxlc]+)\b[.:)–—-]?\s*(?=\S)/i.exec(t)
-    || /^([IVXLC]+)[.:)–—-]\s*(?=\S)/.exec(t);
-  return m ? { num: m[1], name: t.slice(m[0].length) } : { num: '', name: t };
-}
-// A bookmark for each of a chapter's bookmarks, as many as fit between its name and the edge, the
+}// A bookmark for each of a chapter's bookmarks, as many as fit between its name and the edge, the
 // rest as +N. Again whenever the column changes width.
 const PIN_W = 12;
 const MORE_W = 24;   // the +N after them (.deskcontents .marks small)   // a bookmark and the gap after it

@@ -18,7 +18,9 @@
 // what the sharer's copy has worked out by listening, so that nobody else's has to: the chapters'
 // names, and where in the text the audio has been heard to be (see infoOf).
 
-import { chaptersChanged, keepAudioChapters } from './chapter-names.js';
+import { chapterName, chaptersChanged, keepAudioChapters } from './chapter-names.js';
+import { removeCover, removePageScan, removeText, showCover, usePageScan, useText } from './book-files.js';
+import { removeExtras, useExtras } from './extras.js';
 import { newBorky } from './borky.js';
 import * as drive from './drive.js';
 import { bookmarksData, bookmarksMarkdown, markFrom, readBookmarks, sameBook } from './exchange.js';
@@ -27,7 +29,8 @@ import { avatar, renderMarks } from './marks.js';
 import { chapterAt, cur } from './player.js';
 import { runQueue } from './queue.js';
 import { rematch } from './quotes.js';
-import { META, onSave, save, settings, state } from './state.js';
+import { META, onSave, resolveMeta, save, settings, state } from './state.js';
+import { metaChanged } from './info.js';
 import { download, store, stored } from './storage.js';
 import { trashMark } from './trash.js';
 import { busy } from './ui/busy.js';
@@ -138,7 +141,7 @@ export async function fetchBook(look, bookId, say) {
   if (info) extra.fromText = Object.fromEntries(META.map((k) => [k, String(info[k] || '')]));   // the details as the sharer had them
   if (files.doc) extra.drive.text = true;   // the sharer's very text, so places in it mean the same here
   // Once the book is made: the chapter names and the rest of what the sharer's copy worked out.
-  const finish = (book) => { applyInfo(book, info); book.drive.infoSeen = look.seen; };
+  const finish = (book) => { applyInfo(book, info); book.drive.infoSeen = look.seen; book.drive.pieces = { ...((info && info.changed) || {}) }; };   // the pieces as fetched
   return { files, audioName: parts.audio.name, audioKept: true, textName: (info && info.textName) || undefined, extra, finish };
 }
 
@@ -187,7 +190,9 @@ export async function refreshShared(mine, force, quiet) {
       if (cur !== mine) return;
       b.drive.infoSeen = manifest.modified;
       if (applyInfo(b, info)) { detail('chapter names taken from the shared folder'); chaptersChanged(); } else save(true);
+      if (b.drive.detailsNew) { delete b.drive.detailsNew; save(true); detail('book details taken from the shared folder'); if (cur === mine) metaChanged(); }
       renderShare();
+      if (info) await takePieces(mine, info, f);
     }
     const own = [], me = myEmail();
     for (const file of readerFiles(f.files).filter((x) => x.id !== b.drive.mine)) {
@@ -446,8 +451,9 @@ const infoStale = (b) => !!b.drive.owner && (infoSum(b) !== b.drive.infoSum || b
 const FAR = 300;
 const progressOn = (b) => !!b.drive && b.drive.progress !== false;
 const placeStale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && progressOn(b) && !!b.drive.data && Math.abs((b.position || 0) - (b.drive.at == null ? -FAR : b.drive.at)) >= FAR;
-const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b));
-const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) + '|' + (b.drive.layout || 1) : '');
+const piecesStale = (b) => !!b.drive.owner && !!(b.drive.pending && b.drive.pending.length);   // the sharer's copy: a piece replaced here, not yet in the folder (sendPieces)
+const stale = (b) => !!b.drive && !b.drive.gone && !b.drive.closed && drive.canWrite && (marksStale(b) || infoStale(b) || piecesStale(b));
+const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) + '|' + (b.drive.layout || 1) + '|' + (b.drive.pending || []).join() : '');
 // After Drive says something is missing: is it the folder itself?
 async function stillThere(b) {
   try { await drive.folder(b.drive.folder); } catch (err) { if (err.status === 404 && cur && cur.book === b) folderGone(b); }
@@ -456,6 +462,7 @@ async function stillThere(b) {
 async function send(b) {
   if (b.drive.owner && b.drive.layout !== 2) await tidy(b);
   if (marksStale(b) || !b.drive.data || placeStale(b)) await publishMarks(b);
+  if (piecesStale(b)) await sendPieces(b);   // writes bork.json too
   if (b.drive.owner && infoSum(b) !== b.drive.infoSum) await publishInfo(b);
   if (b.drive.owner) await checkAccess(b);
 }
@@ -578,6 +585,12 @@ function infoSum(b) {
 // as they are. Resolves to whether any name changed.
 function applyInfo(b, info) {
   if (!info) return false;
+  // The book's details as the sharer has them (title, author…): what this reader typed stays (b.edited wins in resolveMeta).
+  if (b.drive && !b.drive.owner && META.some((k) => info[k] && info[k] !== (b.fromText || {})[k])) {
+    b.fromText = { ...(b.fromText || {}), ...Object.fromEntries(META.filter((k) => info[k]).map((k) => [k, String(info[k])])) };
+    resolveMeta(b);
+    b.drive.detailsNew = true;   // refreshShared shows them
+  }
   if (b.drive && info.sharer && info.sharer.name) b.drive.sharer = { name: String(info.sharer.name).slice(0, 80), email: String(info.sharer.email || '').slice(0, 120) };
   if (b.drive && !b.drive.owner) { if (info.progress === false) b.drive.progress = false; else delete b.drive.progress; }   // the sharer's choice
   let changed = false;
@@ -603,10 +616,110 @@ async function publishInfo(b) {
   const sum = infoSum(b), listing = await drive.folder(b.drive.folder), file = listing.files.find((x) => x.name === MANIFEST);
   let old = {};
   if (file) try { old = JSON.parse(await (await drive.fetchFile(file)).text()); } catch (e) { /* written afresh */ }
-  await drive.upload({ id: file && file.id, name: MANIFEST, parent: file ? '' : await placeFor(b, MANIFEST, listing), blob: new Blob([JSON.stringify(infoOf(b, old.files), null, 1)], { type: 'application/json' }) });
+  await drive.upload({ id: file && file.id, name: MANIFEST, parent: file ? '' : await placeFor(b, MANIFEST, listing), blob: new Blob([JSON.stringify({ ...infoOf(b, old.files), changed: old.changed }, null, 1)], { type: 'application/json' }) });
   b.drive.infoSum = sum;
   save(true);
   detail('chapter names sent to the shared folder');
+}
+
+// ---------- a piece of the book replaced after it was shared ----------
+// The sharer replaces (or adds, or removes) the text, the page scan, the extras or the cover in
+// About this book (book-files.js and extras.js say so with 'piecechanged'): the sharer's copy notes
+// it (drive.pending) and sends it with whatever else is waiting, once signed in: the new file into
+// the folder in place of the old, and bork.json naming it, with when each piece last changed
+// (`changed`). A reader's copy, whenever bork.json has changed, takes in each piece that has
+// changed since it last took that piece (drive.pieces), as if it had been chosen in About this book.
+const KINDS = { text: 'book text', pages: 'page scan', extras: 'extras', cover: 'cover' };
+document.addEventListener('piecechanged', (e) => {
+  const { book: b, kind } = e.detail;
+  if (!b.drive || !b.drive.owner || !KINDS[kind]) return;
+  b.drive.pending = [...new Set([...(b.drive.pending || []), kind])];
+  save(true);
+  later();
+});
+async function sendPieces(b) {
+  const listing = await drive.folder(b.drive.folder), manifest = listing.files.find((x) => x.name === MANIFEST);
+  let old = {};
+  if (manifest) try { old = JSON.parse(await (await drive.fetchFile(manifest)).text()); } catch (e) { /* written afresh */ }
+  const files = { ...(old.files || {}) }, changed = { ...(old.changed || {}) };
+  const byName = (name) => (name ? listing.files.find((x) => x.name === name) : null);
+  const drop = async (name) => { const f = byName(name); if (f) await drive.trash(f.id); };
+  // the file kept here under `key` into the folder as `name`, over the one of that name if there is one
+  const put = async (key, name, type, done) => {   // done: the busy notice, which shows how far a big one has gone
+    const blob = await stored(b.id, key);
+    if (!blob) return '';
+    const there = byName(name);
+    await drive.upload({ id: there && there.id, name, blob, parent: there ? '' : await placeFor(b, name, listing), type }, (p) => { if (blob.size > 4 << 20) done.say(done.label + ' ' + Math.round(p * 100) + '%'); });
+    return name;
+  };
+  for (const kind of [...b.drive.pending]) {
+    const label = 'Sending the ' + KINDS[kind], done = busy(label);
+    done.label = label;
+    try {
+      if (kind === 'pages' || kind === 'extras') {
+        const has = kind === 'pages' ? b.hasPagePdf : b.hasExtras, own = kind === 'pages' ? b.pageSrcName : b.extrasName;
+        const name = !has ? '' : kind === 'pages' ? (own && PDF.test(own) ? own : 'pages.pdf') : 'extras-' + (own && PDF.test(own) ? own : 'extras.pdf');
+        if (files[kind] && files[kind] !== name) await drop(files[kind]);   // the old one, under another name
+        files[kind] = name ? await put(kind === 'pages' ? 'pagepdf' : 'extraspdf', name, 'application/pdf', done) : '';
+      } else if (kind === 'cover') {
+        if (b.hasCover) files.cover = await put('cover', 'cover.jpg', 'image/jpeg', done);
+        else { await drop(files.cover || 'cover.jpg'); files.cover = ''; }
+      } else if (kind === 'text') {
+        const images = [];
+        if (b.hasText) {
+          files.text = await put('text', 'book-text.txt', 'text/plain', done);
+          files.textMeta = await put('meta', 'book-text.json', 'application/json', done);
+          for (let i = 0, pic; (pic = await stored(b.id, 'img-' + i)); i++) {
+            const ext = await pictureExt(pic);
+            images.push(await put('img-' + i, 'figure-' + i + ext, PICTURES[ext], done));
+          }
+        } else { await drop(files.text); await drop(files.textMeta); files.text = ''; files.textMeta = ''; }
+        for (const name of files.images || []) if (name && !images.includes(name)) await drop(name);   // pictures of the old text
+        files.images = images;
+      }
+      changed[kind] = Date.now();
+      b.drive.pending = b.drive.pending.filter((k) => k !== kind);
+      save(true);
+      log('sent to the shared folder: the ' + KINDS[kind] + (files[kind] === '' ? ' (removed)' : ''));
+    } finally { done(); }
+  }
+  await drive.upload({ id: manifest && manifest.id, name: MANIFEST, parent: manifest ? '' : await placeFor(b, MANIFEST, listing), blob: new Blob([JSON.stringify({ ...infoOf(b, files), changed }, null, 1)], { type: 'application/json' }) });
+  b.drive.infoSum = infoSum(b);
+  save(true);
+}
+// A reader's copy: each piece the sharer has changed since this copy last took it. `f` is the folder as just listed.
+async function takePieces(mine, info, f) {
+  const b = mine.book, seen = b.drive.pieces || (b.drive.pieces = {}), changed = info.changed || {};
+  const due = Object.keys(KINDS).filter((k) => Number(changed[k]) > (Number(seen[k]) || 0));
+  if (!due.length) return;
+  const parts = sortFolder(f.files, info.files), who = (b.drive.sharer && b.drive.sharer.name) || 'The sharer';
+  for (const kind of due) {
+    const done = busy('Updating the ' + KINDS[kind]);
+    try {
+      const fetch = async (part) => new File([await drive.fetchFile(part)], part.name);
+      if (kind === 'pages') { if (parts.pages) await usePageScan(mine, await fetch(parts.pages)); else if (b.hasPagePdf) await removePageScan(mine); }
+      else if (kind === 'extras') { if (parts.extras) await useExtras(mine, await fetch(parts.extras)); else if (b.hasExtras) await removeExtras(mine); }
+      else if (kind === 'cover') { if (parts.cover) await showCover(mine, await drive.fetchFile(parts.cover)); else if (b.hasCover) await removeCover(mine); }
+      else if (kind === 'text') {
+        if (parts.text && parts.textMeta) {
+          const kept = JSON.parse(await (await drive.fetchFile(parts.textMeta)).text()), images = [];
+          for (const p of parts.images) images.push(p ? await drive.fetchFile(p) : new Blob([]));
+          const doc = { text: await (await drive.fetchFile(parts.text)).text(), toc: kept.toc || [], pages: kept.pages || [], figures: kept.figures || [], images, ...Object.fromEntries(META.map((k) => [k, info[k] || ''])) };
+          await useText(mine, doc, info.textName || 'book-text.txt');
+          b.drive.text = true;   // the sharer's very text again
+        } else if (b.hasText) await removeText(mine);
+      }
+      seen[kind] = Number(changed[kind]);
+      save(true);
+      log('taken from the shared folder: the ' + KINDS[kind]);
+      if (cur === mine) toast(who + ' updated the ' + KINDS[kind]);
+    } catch (err) {
+      log('the ' + KINDS[kind] + ' not taken from the shared folder: ' + said(err));   // tried again when bork.json next changes, or the book is next opened
+      b.drive.infoSeen = '';
+      save(true);
+    } finally { done(); }
+    if (cur !== mine) return;
+  }
 }
 
 // ---------- sharing a book of one's own ----------
@@ -674,7 +787,11 @@ const ago = (when) => {
   const m = Math.round((Date.now() - when) / 60000);
   return !when || m < 0 ? '' : m < 2 ? 'just now' : m < 90 ? m + ' min ago' : m < 36 * 60 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
 };
-const chapterSays = (b, i) => (b.chapters.length > 1 ? (i + 1) + ' · ' : '') + ((b.chapters[i] && b.chapters[i].title) || b.title);
+// (the chapter's own number when its title has one, as the contents show it: “4 · Calculation”, not “4 · 4. Calculation”; else its place in the list)
+const chapterSays = (b, i) => {
+  const { num, name } = chapterName((b.chapters[i] && b.chapters[i].title) || b.title, b);
+  return (num ? num + ' · ' : b.chapters.length > 1 ? (i + 1) + ' · ' : '') + name;
+};
 function renderProgress(b, gone) {
   const on = !!b.drive && !gone && progressOn(b) && b.duration > 0;
   // Its heading, for everyone who sees the map; the box beside it is the sharer's alone.
@@ -964,7 +1081,7 @@ export async function reconnect(look) {
     const same = look.info && Number(look.info.duration) ? sameBook(look.info, b) : !!file && b.audioName === audio.name && file.size === audio.size;
     if (!same) continue;
     b.drive = { folder: look.id, name: look.name };
-    applyInfo(b, look.info); b.drive.infoSeen = look.seen;
+    applyInfo(b, look.info); b.drive.infoSeen = look.seen; b.drive.pieces = { ...((look.info && look.info.changed) || {}) };
     save(true);
     log('connected ' + b.title + ' to its shared folder again');
     if (cur && cur.book === b) { cur.sharedAt = 0; loadShared(cur); renderShare(); }   // open already: opening it won't do this
