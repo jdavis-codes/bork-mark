@@ -1027,7 +1027,7 @@
   }
   /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
      label's colours. What happened is said underneath. */
-  .feedbackrow { align-items: stretch; flex-wrap: nowrap; }   /* GitHub stays at the end of this row, whatever the label */
+  .feedbackrow { align-items: stretch; }   /* wraps: "Sent" (#feedbackDone) takes a line of its own underneath */
   .feedbackrow #feedbackSend { border: 1px solid transparent; }
   #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
   #feedbackLabel:not(.ghlabel) { color: var(--muted); }
