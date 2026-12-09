@@ -6,13 +6,24 @@ import { CHANNEL } from './version.js';
 // The development copy lives at the same web address as the released one, so
 // it keeps its books and settings under different names.
 export const NS = CHANNEL === 'dev' ? 'dev.' : '';
-const KEY = 'borkmark.' + NS + 'v1';
+export const KEY = 'borkmark.' + NS + 'v1';
 
 // ---------- saved state ----------
+// `found` says what was there at launch: 'ok', 'none' (nothing kept under the name) or 'unreadable'
+// (something, that could not be read: it is put aside under KEY + '.broken', not written over).
+// heal.js acts on it: iOS has handed the record back empty with every book's files still there.
 export let state = { books: [] };
+export let found = 'none';
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && Array.isArray(saved.books)) state = saved;
+  const raw = localStorage.getItem(KEY);
+  if (raw != null) {
+    found = 'unreadable';
+    try {
+      const saved = JSON.parse(raw);
+      if (saved && Array.isArray(saved.books)) { state = saved; found = 'ok'; }
+    } catch (e) { /* put aside below */ }
+    if (found !== 'ok') localStorage.setItem(KEY + '.broken', raw);
+  }
 } catch (e) { /* storage unavailable: run without persistence */ }
 
 // A book's details can come from four places. In order of trust: typed by
