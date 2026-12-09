@@ -66,6 +66,11 @@ function entries() {
   return out.sort(by);
 }
 const wallOrder = () => (ORDERS[settings.wallOrder] ? settings.wallOrder : 'new');
+// The heading's height, for the filters pinned under it (.wallrow in index.html).
+new ResizeObserver(([e]) => {
+  const h = Math.round(e.target.getBoundingClientRect().height) + 'px';
+  if (document.documentElement.style.getPropertyValue('--libhead') !== h) document.documentElement.style.setProperty('--libhead', h);
+}).observe(document.querySelector('.libhead'));
 const sortBtn = $('wallSort');   // kept: it is taken out with the filters and put back (renderFilters)
 sortBtn.addEventListener('click', () => {
   const order = wallOrder();
