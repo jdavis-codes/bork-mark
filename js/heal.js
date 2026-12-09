@@ -57,6 +57,29 @@ async function rebuild(id) {
   return book;
 }
 
+// Folders of books on the device that are in neither the library nor Recently deleted: files with
+// no book (left by an older version, or by adding a book that was cut short). Settings, Diagnostics
+// counts them and can clear them; the suites check that nothing the app does leaves any.
+export async function leftovers() {
+  const known = new Set([...state.books.map((b) => b.id), ...(state.trash || []).filter((x) => x.kind === 'book').map((x) => x.book.id)]), out = [];
+  for (const id of await bookFolders()) {
+    if (known.has(id)) continue;
+    let bytes = 0;
+    try {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(NS + id);
+      for await (const h of dir.values()) if (h.kind === 'file') bytes += (await h.getFile()).size;
+    } catch (e) { /* counted as empty */ }
+    out.push({ id, bytes });
+  }
+  return out;
+}
+export async function clearLeftovers() {
+  const list = await leftovers();
+  for (const x of list) await store('remove', x.id).catch(() => {});
+  log('leftover files cleared: ' + list.length + ' folders, ' + (list.reduce((n, x) => n + x.bytes, 0) / 1048576).toFixed(1) + ' MB');
+  return list.length;
+}
+
 export async function heal() {
   let copy = null, text = '';
   try { const f = await stored(COPY[0], COPY[1]); if (f) { text = await f.text(); copy = JSON.parse(text); } } catch (e) { copy = null; }
