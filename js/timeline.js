@@ -1,10 +1,12 @@
 // The player's timeline, on a phone and on a wide screen alike: the chapter's line, split around a
 // drawn handle (the slider's own is there to be dragged, unseen), with a bookmark on the line for each
 // bookmark in the chapter (one's own and the others', in their colours) and a picture for each picture
-// or table; pointing at a bookmark (a tap on a phone) shows its quote. And the mini player's bar,
+// or table; pointing at one (a tap on a phone) shows its quote or picture. And the mini player's bar,
 // with the bookmarks in the stretch it spans hanging from it.
 
-import { estimateTime } from './figures.js';
+import { estimateTime, jumpToFigure } from './figures.js';
+import { stored } from './storage.js';
+import { figureName } from './viewer.js';
 import { readerColor, selectQuote } from './follow.js';
 import { chapterAt, cur, play, seek } from './player.js';
 import { miniSpan } from './screens.js';
@@ -55,62 +57,85 @@ function drawTicks(c) {
     track.append(b);
     return b;
   };
-  if (cur.text && cur.meta && cur.meta.figures) cur.meta.figures.forEach((f) => {
+  // with a mouse, pointing at one shows what it is and a click goes there; on a phone a tap shows it,
+  // and a second tap (or the preview's Jump here) goes there
+  const previewed = (b, key, fill, go) => {
+    b.addEventListener('click', () => { if (!hover.matches && tipFor !== key) showTip(b, key, fill, go); else go(); });
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && hover.matches) showTip(b, key, fill, go); });
+    b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && hover.matches) hideTip(); });
+  };
+  if (cur.text && cur.meta && cur.meta.figures) cur.meta.figures.forEach((f, i) => {
     const t = estimateTime(f.at);
-    if (t >= c.start && t < c.end) at('fig', icon(PICTURE), t, (f.kind === 'table' ? 'Table' : 'Picture') + ', about ' + fmt(t), () => seek(t));
+    if (t < c.start || t >= c.end) return;
+    const what = f.kind === 'table' ? 'Table' : 'Picture', mine = cur;
+    const b = at('fig', icon(PICTURE), t, what + ', about ' + fmt(t), () => {});
+    previewed(b, f, () => {
+      const head = el('div', 'tiphead');
+      head.append(el('b', '', figureName(f, i)), el('span', 'muted', ' · ' + what + ', about ' + fmt(t)));
+      tip.append(head);
+      if (f.cap && f.cap !== figureName(f, i)) tip.append(el('p', 'tipnote', f.cap));
+      if (f.kind === 'table') return;
+      const frame = el('div', 'tippic');
+      tip.append(frame);
+      stored(mine.book.id, 'img-' + f.img).then((file) => {
+        if (!file || tipFor !== f) return;
+        const img = el('img');
+        tipUrl = URL.createObjectURL(file); img.alt = ''; img.src = tipUrl;
+        frame.append(img);
+      });
+    }, () => { hideTip(); jumpToFigure(i); });   // placed by listening, as from the Figures sheet
   });
   for (const { m, s } of marks()) {
     if (m.t < c.start || m.t >= c.end) continue;
     const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
     const who = s ? m.who || s.name || 'Someone' : '';
-    const go = () => {
+    const b = at('bm', p, m.t, (s ? who + '’s bookmark' : 'Your bookmark') + ' at ' + fmt(m.t), () => {});
+    previewed(b, m, () => {
+      const head = el('div', 'tiphead');
+      const name = el('b', '', s ? who : 'You');
+      name.style.color = readerColor(s);
+      head.append(name, el('span', 'muted', ' · ' + fmt(m.t)));
+      const text = m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '';
+      tip.append(head, el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.'));
+      if (m.note) tip.append(el('p', 'tipnote', m.note));
+    }, () => {
       hideTip();
       seek(m.t - 1);
       if (document.documentElement.classList.contains('follow') && !document.documentElement.classList.contains('qlist')) selectQuote(m.id, false, true);
-    };
-    // with a mouse, pointing shows the quote and a click goes there; on a phone a tap shows it and a
-    // second tap (or its Play) goes there
-    const b = at('bm', p, m.t, (s ? who + '’s bookmark' : 'Your bookmark') + ' at ' + fmt(m.t), () => {
-      if (!hover.matches && tipFor !== m) { showTip(b, m, s, go); return; }
-      go();
     });
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && hover.matches) showTip(b, m, s, go); });
-    b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && hover.matches) hideTip(); });
     b.style.color = readerColor(s);
   }
 }
 
-// A bookmark's quote and note, over the timeline: beside the bookmark with a mouse, across the
-// screen on a phone.
+// What a bookmark or picture on the timeline is (its quote and note, or the picture), over the
+// timeline: beside it with a mouse, across the screen on a phone, with Jump here.
 const hover = window.matchMedia('(hover: hover) and (pointer: fine)');
 const tip = document.body.appendChild(el('div', 'ticktip'));
 tip.id = 'tickTip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
-let tipFor = null;
-function hideTip() { tip.hidden = true; tipFor = null; }
-function showTip(b, m, s, go) {
-  tipFor = m;
-  const head = el('div', 'tiphead');
-  const who = el('b', '', s ? m.who || s.name || 'Someone' : 'You');
-  who.style.color = readerColor(s);
-  head.append(who, el('span', 'muted', ' · ' + fmt(m.t)));
-  const text = m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '';
-  const q = el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.');
-  tip.replaceChildren(head, q);
-  if (m.note) tip.append(el('p', 'tipnote', m.note));
+let tipFor = null, tipUrl = '';
+function hideTip() {
+  tip.hidden = true; tipFor = null;
+  if (tipUrl) { URL.revokeObjectURL(tipUrl); tipUrl = ''; }
+}
+function showTip(b, key, fill, go) {
+  hideTip();
+  tipFor = key;
+  tip.replaceChildren();
+  fill();
   if (!hover.matches) {
-    const playBtn = el('button', 'tipgo', 'Go there');
-    playBtn.type = 'button';
-    playBtn.addEventListener('click', () => { go(); play(); });
-    tip.append(playBtn);
+    const jump = el('button', 'tipgo', 'Jump here');
+    jump.type = 'button';
+    jump.addEventListener('click', () => { go(); play(); });
+    tip.append(jump);
   }
   tip.hidden = false;
   const r = b.getBoundingClientRect(), w = tip.offsetWidth;
   tip.style.bottom = (window.innerHeight - r.top + 8) + 'px';
   tip.style.left = hover.matches ? Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px' : '';
-  log('timeline: preview of a bookmark');
+  log('timeline: preview');
 }
 // a tap anywhere else, a scroll or a new chapter puts it away
-document.addEventListener('pointerdown', (e) => { if (!tip.hidden && !tip.contains(e.target) && !e.target.closest('.tick.bm')) hideTip(); }, true);
+document.addEventListener('pointerdown', (e) => { if (!tip.hidden && !tip.contains(e.target) && !e.target.closest('.tick')) hideTip(); }, true);
 window.addEventListener('resize', hideTip);
 
 // The mini player's bar (the chapter or the whole book, as the lock screen's): its bookmarks hang
