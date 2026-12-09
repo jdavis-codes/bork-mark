@@ -1,6 +1,6 @@
 // Showing a picture, table or scanned page.
 
-import { jumpToFigure } from './figures.js';
+import { figureWhere, jumpToFigure } from './figures.js';
 import { cur } from './player.js';
 import { pageLabel } from './quotes.js';
 import { pageOf, renderPdfPage } from './sources/pdf.js';
@@ -21,7 +21,8 @@ export function showViewer(title, node, figure, tools = []) {
   bar.classList.remove('pager');
   bar.append(...tools);
   if (figure != null) {
-    const go = el('button', 'small', 'Go to this in the audio');
+    const w = figureWhere(figure), go = el('button', 'small', '▶ ' + w.at + ' (' + w.from + ')');   // where it is, and how far from here
+    go.setAttribute('aria-label', 'Go to this in the audio, at ' + w.at + ' (' + w.from + ')'); go.title = 'Go to this in the audio';
     go.addEventListener('click', () => jumpToFigure(figure));
     bar.append(go);
     if (cur.pageSrc && cur.book.hasPagePdf) {

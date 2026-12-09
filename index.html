@@ -910,7 +910,21 @@
     width: 15px; height: 15px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--muted);
     background: conic-gradient(var(--muted) calc(var(--p, 0) * 1%), transparent 0);
   }
-  .transport { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; }
+  .transport { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; position: relative; }
+  /* Back along the jump list: out to the left of the skip buttons, an arrow over the time it goes to. */
+  .transport #jumpBack { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; animation: fadein 0.25s; }
+  .transport #jumpBack[hidden] { display: none; }
+  .transport #jumpBack svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .transport #jumpBack:active { color: var(--fg); }
+  @media (hover: hover) and (pointer: fine) { .transport #jumpBack:hover { background: var(--soft); color: var(--fg); } }
+  html.desk .transport #jumpBack { left: auto; right: 100%; margin-right: 14px; top: calc(50% + 5px); padding: 4px 8px; }
+  html.desk .transport #jumpBack svg { width: 18px; height: 18px; }
+  /* Go to a figure in the audio: the time it is at, and how far that is from here. */
+  .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .figgo b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+  .figgo b svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+  .figgo .muted { font-size: 0.72rem; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .figgo:hover { background: var(--soft); } }
   .transport button { border: none; padding: 8px; border-radius: 50%; line-height: 0; }
   .transport svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .transport text { font: 600 7.5px -apple-system, sans-serif; fill: currentColor; stroke: none; }
@@ -1981,6 +1995,8 @@
   <div class="times"><span id="elapsed">0:00</span><span id="overall"><span id="pie"></span><span id="overallText"></span></span><span id="remaining"></span></div>
 
   <div class="transport">
+    <!-- back to where the last jump left from (jumps.js): there for a while after one -->
+    <button id="jumpBack" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span id="jumpBackTime"></span></button>
     <button id="backward" aria-label="Back 30 seconds">
       <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><text id="backwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>

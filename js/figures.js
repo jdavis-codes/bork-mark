@@ -3,6 +3,7 @@
 
 import { transcribeAround } from './audio/listen.js';
 import { naming } from './chapter-names.js';
+import { jumpWords } from './jumps.js';
 import { crumb, log } from './log.js';
 import { chapterAt, cur, pause, seek } from './player.js';
 import { queueBusy, runQueue } from './queue.js';
@@ -119,6 +120,12 @@ export function estimateTime(at) {
   const list = anchorList();
   return list.length ? Math.max(0, timeAt(at, list)) : cur.book.duration * at / cur.text.text.length;
 }
+// Where a figure is in the audio, in words (jumpWords): the time it was reached or placed at, or
+// else a guess from the places known, marked ~ (going there listens for the exact place).
+export function figureWhere(i) {
+  const known = reached.has(i), w = jumpWords(known ? reached.get(i) : estimateTime(cur.meta.figures[i].at));
+  return { at: (known ? '' : '~') + w.at, from: w.from };
+}
 export async function jumpToFigure(i) {
   const mine = cur, f = mine && mine.meta.figures[i];
   if (!f) return;
@@ -206,9 +213,11 @@ export function renderFigList() {
     text.append(el('span', 'figcap', figureName(f, i)), el('span', 'muted', (f.kind === 'table' ? 'Table' : 'Picture') + (page ? ' · p. ' + page : '')));
     view.append(thumb, text);
     view.addEventListener('click', () => openFigure(i));
-    const go = el('button', 'round');
-    go.setAttribute('aria-label', 'Go to this in the audio');
-    go.append(icon('M7 5v14l11-7z'));
+    // where it is in the audio and how far from here, so going there is no surprise
+    const go = el('button', 'figgo'), w = figureWhere(i), at = el('b', '', w.at);
+    go.setAttribute('aria-label', 'Go to this in the audio, at ' + w.at + ' (' + w.from + ')');
+    at.prepend(icon('M7 5v14l11-7z'));
+    go.append(at, el('span', 'muted', w.from));
     go.addEventListener('click', () => jumpToFigure(i));
     li.append(view, go);
     if (est != null && nextOne == null && f.at > est) { nextOne = li; li.classList.add('upnext'); }
