@@ -639,6 +639,8 @@
   html.wallflip::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }   /* eased in and out, unhurried */
   html.wallflip::view-transition-image-pair(*) { overflow: clip; border-radius: 14px; }
   html.wallflip::view-transition-image-pair(wallhead), html.wallflip::view-transition-image-pair(wallrow), html.wallflip::view-transition-image-pair(wallfoot) { border-radius: 0; }
+  /* the snapshots are layered in the page's order, where the heading comes before the cards: these go on top */
+  html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot) { z-index: 2; }
   html.wallflip::view-transition-image-pair(root) { border-radius: 0; }
   html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.4s; animation-timing-function: ease-in-out; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
@@ -648,7 +650,7 @@
   html.wallvt #wallSearch, html.wallvt #wallSearchBtn { view-transition-name: wallsearch; }   /* only one shows at a time */
   html.wallvt #wallAllSeen { view-transition-name: wallseen; }
   html.wallvt .wallsep { view-transition-name: wallsep; }
-  html.wallvt .wallpill { view-transition-class: wallpill; }
+  html.wallvt .wallpill { view-transition-name: var(--vt); view-transition-class: wallpill; }
   ::view-transition-group(*) { animation-duration: 0.26s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1); }
   ::view-transition-group(wallsearch), ::view-transition-group(*.wallpill) { overflow: hidden; border-radius: 999px; }
   ::view-transition-old(wallsearch), ::view-transition-new(wallsearch), ::view-transition-old(*.wallpill), ::view-transition-new(*.wallpill) {
