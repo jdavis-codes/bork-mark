@@ -449,7 +449,7 @@
   .deskcontents button { width: 100%; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 6px; align-items: start; text-align: left; border: none; border-radius: 8px; padding: 7px 12px 7px 8px; font-size: 0.88rem; line-height: 1.28; color: var(--fg); background: none; }
   .deskcontents button:hover { background: var(--soft); }
   .deskcontents button[aria-current="true"] { background: var(--soft); font-weight: 650; }
-  .deskcontents .num { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; line-height: calc(0.88rem * 1.28); }   /* on the name's first line */
+  .deskcontents .num { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; line-height: calc(0.88rem * 1.28); }   /* on the name's first line */
   /* a long name runs on to a second line (and a third, then …), its lines close together so a wrapped row still reads as one */
   .deskcontents .name { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-wrap: pretty; }
   .deskcontents .sub .name { padding-left: 10px; }
@@ -501,12 +501,14 @@
   /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
   /* on the line, cut out of it by an outline in the bar's colour: a bookmark for each bookmark, a
      picture for each picture or table; a click goes there */
-  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px))); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
+  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px)) + var(--dx, 0px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
   .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
   .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
   .deskticks .tick .pin svg { overflow: visible; }
   .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
   .deskticks .tick.fig { background: var(--cut, var(--card)); padding: 1px; border-radius: 4px; }
+  /* one standing for several: how many, at its shoulder */
+  .deskticks .tick .count { position: absolute; left: calc(100% - 4px); bottom: calc(100% - 5px); min-width: 12px; height: 12px; padding: 0 3px; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: 0.58rem; font-weight: 700; line-height: 12px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1.5px var(--cut, var(--card)); }
   .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
   /* Beside the text (settings.quotesView margin): the text's panel takes in the quotes' column, and
@@ -894,6 +896,7 @@
   .ticktip { position: fixed; z-index: 30; left: 12px; right: 12px; max-height: 50dvh; overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); font-size: 0.95rem; line-height: 1.4; }
   .ticktip[hidden] { display: none; }
   @media (hover: hover) and (pointer: fine) { .ticktip { right: auto; width: 340px; max-height: none; padding: 10px 12px; font-size: 0.86rem; pointer-events: none; } }
+  @media (min-width: 700px) and (hover: none) { .ticktip { left: 50%; right: auto; width: 440px; transform: translateX(-50%); } }   /* a tablet: not the whole width */
   .ticktip .tiphead { font-size: 0.8rem; margin-bottom: 4px; }
   .ticktip .tipquote { margin: 0; font-family: Georgia, "Iowan Old Style", serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
   @media (hover: hover) and (pointer: fine) { .ticktip .tipquote { -webkit-line-clamp: 4; } .ticktip .tipnote { -webkit-line-clamp: 2; } }
@@ -901,6 +904,16 @@
   .ticktip .tippic img { display: block; max-width: 100%; max-height: min(40dvh, 320px); object-fit: contain; }
   @media (hover: hover) and (pointer: fine) { .ticktip .tippic img { max-height: 200px; } }
   .ticktip .tipnote { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  /* several to choose from: a row each */
+  .ticktip.choose { pointer-events: auto; padding: 6px; max-height: 60dvh; overflow: auto; }
+  .ticktip .tipopt { display: block; width: 100%; padding: 8px 10px; border: none; border-radius: 9px; background: none; text-align: left; font: inherit; color: inherit; }
+  .ticktip .tipopt + .tipopt { margin-top: 3px; box-shadow: 0 -2px 0 -1px var(--line); }
+  .ticktip .tipopt:active { background: var(--soft); }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tipopt:hover { background: var(--soft); } }
+  .ticktip .tipopt .tipquote { -webkit-line-clamp: 2; }
+  .ticktip .tipopt .tipnote { -webkit-line-clamp: 1; }
+  .ticktip .tippic.small { min-height: 0; width: 96px; }
+  .ticktip .tippic.small img { max-height: 72px; }
   .ticktip .tipgo { display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
   html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
   html:not(.desk) .deskticks .tick.fig svg { width: 15px; height: 15px; }
