@@ -96,3 +96,10 @@ $('audio').addEventListener('timeupdate', render);
 for (const id of ['player', 'library']) new MutationObserver(render).observe($(id), { attributes: true, attributeFilter: ['hidden'] });
 wide.addEventListener('change', render);
 render();
+
+// Settings, opened here, stops at the top of this bar (index.html, --libbar): measured, since the bar
+// is not as tall as the player's, whose height (--deskbar) the panels use there.
+new ResizeObserver(() => {
+  const h = Math.round($('libFoot').getBoundingClientRect().height);
+  if (h && document.documentElement.style.getPropertyValue('--libbar') !== h + 'px') document.documentElement.style.setProperty('--libbar', h + 'px');
+}).observe($('libFoot'));

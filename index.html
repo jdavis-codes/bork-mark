@@ -374,8 +374,8 @@
   html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before, html.desklib #settingsDlg.panel::before, html.desklib #settingsDlg.panel .sheethd::before { display: none; }   /* no grab handle */
   html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead, html.desklib #settingsDlg.panel .sheethd { top: calc(-16px - env(safe-area-inset-top)); }
   /* in the library it lies over the quotes' left edge, so it casts a shadow on them; down to the bar, or the foot */
-  html.desklib #settingsDlg.panel { bottom: 0; z-index: 7; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.08); }
-  html.desklib body.has-mini #settingsDlg.panel { bottom: var(--deskbar, 84px); }
+  html.desklib #settingsDlg.panel { bottom: 0; z-index: 7; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.08); clip-path: inset(0 -40px 0 0); }   /* the shadow to the right only, not down over the bar */
+  html.desklib body.has-mini #settingsDlg.panel { bottom: var(--libbar, 84px); }
   @keyframes panel-in { from { opacity: 0; } }
   @keyframes panel-out { to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } html.desk #player { transition: none; } }
