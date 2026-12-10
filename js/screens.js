@@ -220,3 +220,10 @@ $('miniPlay').addEventListener('click', () => {
   log('screen: ' + (bookPaused() ? 'play' : 'pause') + ' (mini player)');
   if (bookPaused()) play(); else pause();
 });
+
+// On a phone the mini player sits just above the keyboard, over what is being written: it is put
+// away while a text field in the page has the keyboard (a note or the search in the library), and
+// comes back when the field is left. Not on a wide screen, where it is the bar and nothing is covered.
+const writes = (n) => n instanceof HTMLElement && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(n.getAttribute('type') || '')) || n.isContentEditable);
+document.addEventListener('focusin', (e) => { if (writes(e.target) && !e.target.closest('dialog')) document.documentElement.classList.add('typing'); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!writes(document.activeElement)) document.documentElement.classList.remove('typing'); }, 0));
