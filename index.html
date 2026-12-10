@@ -644,7 +644,11 @@
   html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot),
   html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-new(wallhead), html.wallflip::view-transition-old(wallrow),
   html.wallflip::view-transition-new(wallrow), html.wallflip::view-transition-old(wallfoot), html.wallflip::view-transition-new(wallfoot) { animation: none; }
-  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-old(wallrow), html.wallflip::view-transition-old(wallfoot) { display: none; }   /* only the new: no double image */
+  /* The old picture of each is never hidden: while the cards are laid out again (a moment, on a phone) it is all
+     there is, and hiding it took the heading, the filters and the mini player off the screen. The new is drawn
+     over it, both solid and not blended, so there is no double image. */
+  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-new(wallhead), html.wallflip::view-transition-old(wallrow),
+  html.wallflip::view-transition-new(wallrow), html.wallflip::view-transition-old(wallfoot), html.wallflip::view-transition-new(wallfoot) { opacity: 1; mix-blend-mode: normal; }
   html.wallflip::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }   /* eased in and out, unhurried */
   html.wallflip::view-transition-image-pair(*) { overflow: clip; border-radius: 14px; }
   html.wallflip::view-transition-image-pair(wallhead), html.wallflip::view-transition-image-pair(wallrow), html.wallflip::view-transition-image-pair(wallfoot) { border-radius: 0; }
