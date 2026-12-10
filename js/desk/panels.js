@@ -85,6 +85,13 @@ export function closePanel(d, now) {
   d.classList.add('closing');
   setTimeout(finish, 140);   // the panel fades, then the column closes up
 }
+// A panel closed some other way (its dialog's own close(), from code that doesn't know it is a
+// panel) must not leave the contents column hidden behind a panel that is no longer there.
+for (const id of PANELS) $(id).addEventListener('close', () => {
+  $(id).classList.remove('closing', 'panel');
+  if (![...PANELS].some((x) => $(x).classList.contains('panel'))) document.documentElement.classList.remove('paneled');
+  mirror();
+});
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   const open = [...PANELS].map((id) => $(id)).find((d) => d.open && d.classList.contains('panel'));

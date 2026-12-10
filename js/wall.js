@@ -232,7 +232,7 @@ function quoteOf(m) {
 // (CSS columns rebalance on every change and cannot span two; a grid of small rows, each card
 // spanning its height, worked but sizing its thousands of rows took a fifth of a second a time; grid's
 // own masonry is not in iOS yet.)
-const MIN = 270, GAP = 12;
+const MIN = 324, GAP = 12;
 const held = new Map();   // an opened quote's place: id → { col, y }
 let placing = false, listWidth = 0;
 function layout() {
