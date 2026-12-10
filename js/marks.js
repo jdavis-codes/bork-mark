@@ -264,6 +264,18 @@ $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value)
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
 $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
+// Opens the sheet at one bookmark (from the timeline's preview, timeline.js), where it can be trimmed
+// and noted: any search cleared, enough drawn to reach it, scrolled to and lit for a moment.
+export function showMark(id) {
+  if (filter) $('marksSearchCancel').click();
+  if (!$('marksDlg').open) $('marksDlg').showModal();
+  markLimit = Infinity;
+  renderMarks();
+  const card = cardFor(id);
+  if (!card) return;
+  card.scrollIntoView({ block: 'center' });
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+}
 // The order button in the heading opens a menu: the orders, the one in use ticked, and in a shared
 // book a row of the readers under them, each a chip to show or hide that reader's bookmarks (one's
 // own among them). The row scrolls sideways when there are many. Who is hidden is kept with the book.

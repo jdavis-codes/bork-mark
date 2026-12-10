@@ -897,9 +897,9 @@
   html:not(.desk) #deskTicks .tick.fig { padding: 6px; background: none; }
   html:not(.desk) #deskTicks .tick.fig svg { background: var(--cut); border-radius: 4px; }
   /* a bookmark's quote over the timeline (timeline.js): beside it with a mouse, across the screen on a phone */
-  .ticktip { position: fixed; z-index: 30; left: 12px; right: 12px; max-height: 50dvh; overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); font-size: 0.95rem; line-height: 1.4; }
+  .ticktip { position: fixed; z-index: 30; left: 12px; right: 12px; max-height: min(50dvh, var(--room, 100dvh)); overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); font-size: 0.95rem; line-height: 1.4; }
   .ticktip[hidden] { display: none; }
-  @media (hover: hover) and (pointer: fine) { .ticktip { right: auto; width: 340px; max-height: none; padding: 10px 12px; font-size: 0.86rem; pointer-events: none; } }
+  @media (hover: hover) and (pointer: fine) { .ticktip { right: auto; width: 340px; max-height: var(--room, none); padding: 10px 12px; font-size: 0.86rem; pointer-events: none; } }
   @media (min-width: 700px) and (hover: none) { .ticktip { left: 50%; right: auto; width: 440px; transform: translateX(-50%); } }   /* a tablet: not the whole width */
   .ticktip .tiphead { font-size: 0.8rem; margin-bottom: 4px; }
   .ticktip .tipquote { margin: 0; font-family: Georgia, "Iowan Old Style", serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
@@ -909,7 +909,7 @@
   @media (hover: hover) and (pointer: fine) { .ticktip .tippic img { max-height: 200px; } }
   .ticktip .tipnote { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   /* several to choose from: a row each */
-  .ticktip.choose { pointer-events: auto; padding: 6px; max-height: 60dvh; overflow: auto; }
+  .ticktip.choose { pointer-events: auto; padding: 6px; max-height: min(60dvh, var(--room, 100dvh)); overflow: auto; }
   .ticktip .tipopt { display: block; width: 100%; padding: 8px 10px; border: none; border-radius: 9px; background: none; text-align: left; font: inherit; color: inherit; }
   .ticktip .tipopt + .tipopt { margin-top: 3px; box-shadow: 0 -2px 0 -1px var(--line); }
   .ticktip .tipopt:active { background: var(--soft); }
@@ -920,6 +920,11 @@
   .ticktip .tippic.small img { max-height: 72px; }
   /* kept at the foot of the preview while a tall picture scrolls under it */
   .ticktip .tipgo { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  /* a bookmark's way to its card, where it is trimmed and noted (a phone only) */
+  .ticktip .tipopen { margin-top: 6px; padding: 4px 0; border: none; background: none; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+  /* several: how many, pinned at the top; the foot fades where the list goes on under it */
+  .ticktip .tipcount { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 0; padding: 10px 16px 6px; background: var(--card); color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+  .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 28px; margin: -28px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
   /* in a list of several, each row's own way there */
   .ticktip .tipopt { position: relative; }
   .ticktip .tiprowgo { float: right; display: inline-flex; align-items: center; gap: 3px; margin: -2px -4px 4px 10px; padding: 5px 10px 5px 8px; border: none; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }

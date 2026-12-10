@@ -11,6 +11,7 @@ import { readerColor, selectQuote } from './follow.js';
 import { chapterAt, cur, play, seek } from './player.js';
 import { miniSpan } from './screens.js';
 import { pinIcon } from './trim.js';
+import { showMark } from './marks.js';
 import { $, audio, bookTime, el, fmt, icon } from './ui/dom.js';
 import { log } from './log.js';
 
@@ -88,6 +89,13 @@ function drawTicks(c) {
       const text = m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '';
       box.append(head, el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.'));
       if (m.note) box.append(el('p', 'tipnote', m.note));
+      // on a phone, the way to trim it or write a note: its card in the Bookmarks sheet (the desk has it in the margin)
+      if (!hover.matches) {
+        const open = el('button', 'tipopen', 'Open in Bookmarks');
+        open.type = 'button';
+        open.addEventListener('click', (e) => { e.stopPropagation(); hideTip(); showMark(m.id); });
+        box.append(open);
+      }
     }, go: () => {
       hideTip();
       seek(m.t - 1);
@@ -166,6 +174,9 @@ function showTip(b, key, list, pin) {
     }
   } else {
     tip.classList.add('choose');
+    // what is in it, first: how many of each
+    const nb = list.filter((x) => x.kind === 'bm').length, nf = list.length - nb;
+    tip.append(el('div', 'tipcount', [nb && nb + (nb === 1 ? ' bookmark' : ' bookmarks'), nf && nf + (nf === 1 ? ' picture or table' : ' pictures and tables')].filter(Boolean).join(' and ')));
     // each one with its own way there: the time, at its top right; with a mouse the whole row goes too
     for (const it of list) {
       const row = el('div', 'tipopt'), go = el('button', 'tiprowgo');
@@ -181,6 +192,7 @@ function showTip(b, key, list, pin) {
   tip.hidden = false;
   const r = b.getBoundingClientRect(), w = tip.offsetWidth;
   tip.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+  tip.style.setProperty('--room', Math.max(160, r.top - 8 - 16) + 'px');   // no further up than the top of the screen, less a margin (index.html)
   tip.style.left = hover.matches ? Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px' : '';
   log('timeline: preview' + (list.length > 1 ? ' of ' + list.length : ''));
 }
