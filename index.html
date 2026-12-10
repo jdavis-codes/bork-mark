@@ -1539,6 +1539,8 @@
   dialog.bottom.closing, #settingsDlg.closing { animation: sheet-down 0.2s ease-in forwards; }
   dialog[open]::backdrop { animation: fade-in 0.25s; }
   dialog.closing::backdrop { animation: fade-out 0.2s forwards; }
+  /* while a text field in the page has the keyboard, on a phone (screens.js) */
+  html.typing:not(.desklib):not(.desk) #mini, html.typing:not(.desklib):not(.desk) #libFoot { visibility: hidden; pointer-events: none; }   /* the foot too: it has the page's colour, and would cover a strip of it */
   .tabs button, .transport button, #markBtn, .round { transition: transform 0.12s, opacity 0.12s; }
   .tabs button:active, .transport button:active, .round:active { transform: scale(0.9); }
   #markBtn:active { transform: scale(0.98); }
