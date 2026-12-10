@@ -507,8 +507,8 @@
   .deskticks .tick .pin svg { overflow: visible; }
   .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
   .deskticks .tick.fig { background: var(--cut, var(--card)); padding: 1px; border-radius: 4px; }
-  /* one standing for several: how many, at its shoulder */
-  .deskticks .tick .count { position: absolute; left: calc(100% - 4px); bottom: calc(100% - 5px); min-width: 12px; height: 12px; padding: 0 3px; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: 0.58rem; font-weight: 700; line-height: 12px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1.5px var(--cut, var(--card)); }
+  /* one standing for several: how many, straight above it, in its own colour */
+  .deskticks .tick .count { position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); color: inherit; font-size: 0.62rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
   .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
   /* Beside the text (settings.quotesView margin): the text's panel takes in the quotes' column, and
