@@ -1,6 +1,7 @@
 // The jump list: each time the place is moved (a skip, a chapter chosen, a drag along the
 // timeline, a bookmark, a search result, a figure), where it left from is kept, and Back
-// (#jumpBack, beside the skip buttons) returns there, one jump at a time.
+// (#jumpBack, beside the skip buttons) returns there, one jump at a time; Forward (#jumpFwd, on the
+// other side) undoes a Back, until a new move is made.
 
 import { chapterAt, cur, seek } from './player.js';
 import { save } from './state.js';
@@ -18,6 +19,7 @@ export function noteJump(from, to) {
   if (!cur || Math.abs(to - from) < NEAR) return;
   const b = cur.book, list = b.jumps || (b.jumps = []), now = Date.now();
   list.push({ from: Math.round(from), to: Math.round(to), when: now });   // every move its own entry, skips too: nothing is grouped
+  b.ahead = [];   // a new move: nothing to go forward to
   if (list.length > KEEP) list.splice(0, list.length - KEEP);
   b.jumpsWhen = now;
   save();
@@ -28,14 +30,28 @@ const latest = () => { const l = cur && cur.book.jumps; return l && l.length ? l
 export function jumpBack() {
   const j = latest();
   if (!j) return;
-  cur.book.jumps.pop(); cur.book.jumpsWhen = Date.now();
+  const b = cur.book, here = bookTime();
+  b.jumps.pop(); b.jumpsWhen = Date.now();
+  (b.ahead || (b.ahead = [])).push({ at: Math.round(here), from: j.from, when: Date.now() });   // Forward comes back here
   seek(j.from, true);
   save();
   renderJump();
   toast('Back to ' + fmt(j.from));
 }
-// The button: shown for a while after a jump, saying where it goes back to.
+// Forward: to where the last Back left from, and the jump is put back on the list.
+export function jumpForward() {
+  const b = cur && cur.book, f = b && b.ahead && b.ahead[b.ahead.length - 1];
+  if (!f) return;
+  b.ahead.pop();
+  b.jumps.push({ from: Math.round(bookTime()), to: f.at, when: Date.now() }); b.jumpsWhen = Date.now();
+  seek(f.at, true);
+  save();
+  renderJump();
+  toast('Forward to ' + fmt(f.at));
+}
+// The buttons: Back shown for a while after a jump, Forward for a while after a Back, each saying where it goes.
 export function renderJump() {
+  renderForward();
   const btn = $('jumpBack'), j = latest(), on = !!j && Date.now() - j.when < SHOWN;
   if (btn.hidden === on) btn.hidden = !on;
   if (!on) return;
@@ -43,6 +59,15 @@ export function renderJump() {
   const label = 'Back to ' + fmt(j.from) + ', where you were before the last jump';
   if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
 }
+function renderForward() {
+  const btn = $('jumpFwd'), a = cur && cur.book.ahead, f = a && a[a.length - 1], on = !!f && Date.now() - f.when < SHOWN;
+  if (btn.hidden === on) btn.hidden = !on;
+  if (!on) return;
+  setText($('jumpFwdTime'), fmt(f.at));
+  const label = 'Forward to ' + fmt(f.at) + ', where you were before going back';
+  if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
+}
+$('jumpFwd').addEventListener('click', () => jumpForward());
 setInterval(() => { if (cur) renderJump(); }, 60000);
 // A tap goes back. Held, or with the other mouse button: the list, to go to any place left from.
 const ago = (when) => { const m = Math.round((Date.now() - when) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };

@@ -920,6 +920,32 @@
   .ticktip .tippic.small img { max-height: 72px; }
   /* kept at the foot of the preview while a tall picture scrolls under it */
   .ticktip .tipgo { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  /* where one has been (history.js): the snake on a quiet grid of folded time */
+  .histbody { position: relative; margin: 0 -16px; padding-bottom: 24px; }
+  html.desk #histDlg .histbody { margin: 0 -20px; }
+  .histsvg { display: block; }
+  .histaxis { width: calc(100% + 32px); margin: 6px -16px -10px; }
+  html.desk #histDlg .histaxis { width: calc(100% + 40px); margin: 6px -20px -10px; }
+  .histsvg .stretch { fill: color-mix(in srgb, var(--soft) 55%, transparent); }
+  .histsvg .chline { stroke: var(--line); stroke-width: 1; stroke-dasharray: 1 5; }
+  .histsvg .chnum { font-size: 9px; font-weight: 600; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .histsvg .when { font-size: 10px; font-weight: 700; fill: var(--fg); font-variant-numeric: tabular-nums; }
+  .histsvg .whenday { font-size: 8.5px; fill: var(--muted); }
+  .histsvg .tick { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
+  .histsvg .ticklabel { font-size: 8.5px; fill: var(--muted); opacity: 0.75; font-variant-numeric: tabular-nums; }
+  .histsvg .listen { stroke: var(--accent); stroke-width: 8; stroke-linecap: round; fill: none; opacity: 0.9; }
+  .histsvg .move { stroke: var(--accent); stroke-width: 1.6; fill: none; opacity: 0.85; }
+  .histsvg .land { fill: var(--accent); }
+  .histsvg .pause { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 1.5 3; fill: none; opacity: 0.6; }
+  .histsvg .now { fill: var(--accent); stroke: var(--card); stroke-width: 3; }
+  .histsvg .pin { fill: var(--fg); stroke: var(--card); stroke-width: 1.5; paint-order: stroke; }
+  .histkey { margin: 2px 0 0; font-size: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .histkey .k { display: inline-block; width: 16px; height: 6px; border-radius: 3px; background: var(--accent); }
+  .histkey .k.move { height: 2px; }
+  .histkey .k.pin { width: 7px; height: 10px; border-radius: 1px; background: var(--fg); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+  .histgo { position: absolute; z-index: 2; display: grid; gap: 1px; padding: 7px 12px; border: none; border-radius: 12px; background: var(--fg); color: var(--bg); text-align: left; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); font-size: 0.78rem; white-space: nowrap; }
+  .histgo b { font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  .histgo span { opacity: 0.75; }
   /* a bookmark's way to its card, where it is trimmed and noted (a phone only) */
   .ticktip .tipopen { margin-top: 6px; padding: 4px 0; border: none; background: none; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
   /* several: how many, pinned at the top; the foot fades where the list goes on under it */
@@ -941,13 +967,15 @@
   }
   .transport { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; position: relative; }
   /* Back along the jump list: out to the left of the skip buttons, an arrow over the time it goes to. */
-  .transport #jumpBack { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; animation: fadein 0.25s; }
-  .transport #jumpBack[hidden] { display: none; }
-  .transport #jumpBack svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-  .transport #jumpBack:active { color: var(--fg); }
-  @media (hover: hover) and (pointer: fine) { .transport #jumpBack:hover { background: var(--soft); color: var(--fg); } }
+  .transport :is(#jumpBack, #jumpFwd) { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; animation: fadein 0.25s; }
+  .transport :is(#jumpBack, #jumpFwd)[hidden] { display: none; }
+  .transport :is(#jumpBack, #jumpFwd) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .transport :is(#jumpBack, #jumpFwd):active { color: var(--fg); }
+  @media (hover: hover) and (pointer: fine) { .transport :is(#jumpBack, #jumpFwd):hover { background: var(--soft); color: var(--fg); } }
   html.desk .transport #jumpBack { left: auto; right: 100%; margin-right: 14px; top: calc(50% + 5px); padding: 4px 8px; }
-  html.desk .transport #jumpBack svg { width: 18px; height: 18px; }
+  .transport #jumpFwd { left: auto; right: 4px; }
+  html.desk .transport #jumpFwd { right: auto; left: 100%; margin-left: 14px; top: calc(50% + 5px); padding: 4px 8px; }
+  html.desk .transport :is(#jumpBack, #jumpFwd) svg { width: 18px; height: 18px; }
   /* Go to a figure in the audio: the time it is at, and how far that is from here. */
   .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .figgo b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
@@ -2026,6 +2054,9 @@
   <div class="row spread">
     <button id="backBtn" class="iconbtn" aria-label="Back to the library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <span class="headright">
+    <button id="histBtn" class="iconbtn" aria-label="Where you've been in this book" title="Where you've been">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4.5V9H8"/><path d="M12 7.5V12l3 2"/></svg>
+    </button>
     <button id="shareBtn" class="iconbtn" aria-label="Share this book" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 4.900a3.400 3.400 0 0 1 0 6.200M18 14a6.200 6.200 0 0 1 3.200 5.500"/></svg>
     </button>
@@ -2054,6 +2085,8 @@
     <button id="forward" aria-label="Forward 30 seconds">
       <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text id="forwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>
+    <!-- forward again after a Back (jumps.js) -->
+    <button id="jumpFwd" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg><span id="jumpFwdTime"></span></button>
   </div>
 
   <button id="markBtn" class="primary">Bookmark</button>
@@ -2581,6 +2614,14 @@
   <div id="viewBody"></div>
 </dialog>
 
+<!-- where one has been in the book, as a snake: down, the clock; across, the book (history.js) -->
+<dialog id="histDlg" class="bottom tall pinhead">
+  <div class="sheethd"><div class="row spread"><h2 tabindex="-1">Where you've been</h2><button id="histClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="muted histkey"><span class="k listen"></span>listening <span class="k move"></span>a move <span class="k pin"></span>a bookmark · newest at the top</p>
+  <svg id="histAxis" class="histsvg histaxis" height="18" aria-hidden="true"></svg></div>
+  <p id="histEmpty" class="muted" hidden>Nothing yet. What you listen to, and where you skip or jump, shows up here.</p>
+  <div id="histBody" class="histbody"><button id="histGo" type="button" class="histgo" hidden></button></div>
+</dialog>
 <dialog id="searchDlg" class="bottom tall pinhead">
   <div class="sheethd">
   <div class="row spread"><h2 tabindex="-1">Search book</h2><button id="searchClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
