@@ -45,94 +45,138 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 $('scrub').addEventListener('pointerleave', () => { if (!dragging) track.classList.remove('ondot'); });
 
 // What is in the chapter being read, on its line: a click on one goes to it (with a mouse; on a
-// phone the line is the slider's, and they are only shown).
+// phone the line is the slider's, and they are only shown). Bookmarks that would overlap are drawn
+// as one with their number, and pictures likewise; a bookmark and a picture that would overlap
+// stand side by side, and either shows both. One that stands for several lists them, to choose from.
+const NEAR = 15;   // px: closer than this, two of them overlap
+const PAIR = 17;   // px between a picture and a bookmark set side by side
 function drawTicks(c) {
-  const len = Math.max(1, c.end - c.start);
+  const len = Math.max(1, c.end - c.start), wide = Math.max(1, track.clientWidth - 14);
   track.replaceChildren(el('i', 'dot'));
-  const at = (cls, inner, t, label, run) => {
-    const b = el('button', 'tick ' + cls);
-    b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(inner);
-    b.style.setProperty('--x', ((t - c.start) / len).toFixed(4));
-    b.addEventListener('click', run);
-    track.append(b);
-    return b;
-  };
-  // with a mouse, pointing at one shows what it is and a click goes there; on a phone a tap shows it,
-  // and a second tap (or the preview's Jump here) goes there
-  const previewed = (b, key, fill, go) => {
-    b.addEventListener('click', () => { if (!hover.matches && tipFor !== key) showTip(b, key, fill, go); else go(); });
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && hover.matches) showTip(b, key, fill, go); });
-    b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && hover.matches) hideTip(); });
-  };
+  // everything there, as { kind, t, label, color, key, fill(box), go }
+  const all = [];
   if (cur.text && cur.meta && cur.meta.figures) cur.meta.figures.forEach((f, i) => {
     const t = estimateTime(f.at);
     if (t < c.start || t >= c.end) return;
     const what = f.kind === 'table' ? 'Table' : 'Picture', mine = cur;
-    const b = at('fig', icon(PICTURE), t, what + ', about ' + fmt(t), () => {});
-    previewed(b, f, () => {
+    all.push({ kind: 'fig', t, key: f, label: what + ', about ' + fmt(t), fill: (box, small) => {
       const head = el('div', 'tiphead');
       head.append(el('b', '', figureName(f, i)), el('span', 'muted', ' · ' + what + ', about ' + fmt(t)));
-      tip.append(head);
-      if (f.cap && f.cap !== figureName(f, i)) tip.append(el('p', 'tipnote', f.cap));
+      box.append(head);
+      if (f.cap && f.cap !== figureName(f, i)) box.append(el('p', 'tipnote', f.cap));
       if (f.kind === 'table') return;
-      const frame = el('div', 'tippic');
-      tip.append(frame);
+      const frame = el('div', 'tippic' + (small ? ' small' : ''));
+      box.append(frame);
       stored(mine.book.id, 'img-' + f.img).then((file) => {
-        if (!file || tipFor !== f) return;
-        const img = el('img');
-        tipUrl = URL.createObjectURL(file); img.alt = ''; img.src = tipUrl;
+        if (!file || !frame.isConnected) return;
+        const img = el('img'), url = URL.createObjectURL(file);
+        tipUrls.push(url); img.alt = ''; img.src = url;
         frame.append(img);
       });
-    }, () => { hideTip(); jumpToFigure(i); });   // placed by listening, as from the Figures sheet
+    }, go: () => { hideTip(); jumpToFigure(i); } });   // placed by listening, as from the Figures sheet
   });
   for (const { m, s } of marks()) {
     if (m.t < c.start || m.t >= c.end) continue;
-    const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
     const who = s ? m.who || s.name || 'Someone' : '';
-    const b = at('bm', p, m.t, (s ? who + '’s bookmark' : 'Your bookmark') + ' at ' + fmt(m.t), () => {});
-    previewed(b, m, () => {
+    all.push({ kind: 'bm', t: m.t, key: m, color: readerColor(s), label: (s ? who + '’s bookmark' : 'Your bookmark') + ' at ' + fmt(m.t), fill: (box) => {
       const head = el('div', 'tiphead');
       const name = el('b', '', s ? who : 'You');
       name.style.color = readerColor(s);
       head.append(name, el('span', 'muted', ' · ' + fmt(m.t)));
       const text = m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '';
-      tip.append(head, el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.'));
-      if (m.note) tip.append(el('p', 'tipnote', m.note));
-    }, () => {
+      box.append(head, el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.'));
+      if (m.note) box.append(el('p', 'tipnote', m.note));
+    }, go: () => {
       hideTip();
       seek(m.t - 1);
       if (document.documentElement.classList.contains('follow') && !document.documentElement.classList.contains('qlist')) selectQuote(m.id, false, true);
-    });
-    b.style.color = readerColor(s);
+    } });
+  }
+  // those of one kind that would overlap become one, at their middle
+  const px = (t) => (t - c.start) / len * wide;
+  const groups = [];
+  for (const kind of ['fig', 'bm']) {
+    let g = null;
+    for (const it of all.filter((x) => x.kind === kind).sort((x, y) => x.t - y.t)) {
+      if (g && px(it.t) - px(g.items[g.items.length - 1].t) < NEAR) g.items.push(it);
+      else groups.push(g = { kind, items: [it], dx: 0, with: null });
+    }
+  }
+  for (const g of groups) g.x = g.items.reduce((n, it) => n + px(it.t), 0) / g.items.length;
+  // a picture and a bookmark that would overlap: side by side about their middle, the earlier first
+  const figs = groups.filter((g) => g.kind === 'fig'), bms = groups.filter((g) => g.kind === 'bm');
+  for (const f of figs) {
+    const b = bms.filter((x) => !x.with && Math.abs(x.x - f.x) < NEAR).sort((x, y) => Math.abs(x.x - f.x) - Math.abs(y.x - f.x))[0];
+    if (!b) continue;
+    const mid = (f.x + b.x) / 2, first = f.items[0].t <= b.items[0].t ? f : b, second = first === f ? b : f;
+    first.dx = mid - PAIR / 2 - first.x; second.dx = mid + PAIR / 2 - second.x;
+    f.with = b; b.with = f;
+  }
+  for (const g of groups) {
+    const list = g.with ? [...g.items, ...g.with.items].sort((x, y) => x.t - y.t) : g.items, one = list.length === 1 ? list[0] : null;
+    const b = el('button', 'tick ' + g.kind), label = one ? one.label : g.items.length === 1 ? g.items[0].label : g.items.length + (g.kind === 'bm' ? ' bookmarks' : ' pictures and tables') + ' near ' + fmt(g.items[0].t);
+    b.type = 'button'; b.setAttribute('aria-label', label); b.title = label;
+    if (g.kind === 'bm') { const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); b.append(p); b.style.color = g.items[0].color; } else b.append(icon(PICTURE));
+    if (g.items.length > 1) b.append(el('small', 'count', String(g.items.length)));
+    b.style.setProperty('--x', (g.x / wide).toFixed(4));
+    if (g.dx) b.style.setProperty('--dx', g.dx.toFixed(1) + 'px');
+    // with a mouse, pointing at one shows what it is and a click goes there; on a phone a tap shows it,
+    // and a second tap (or the preview's Jump here) goes there. Several: the list, each one a choice.
+    const key = one ? one.key : list.map((x) => x.key);
+    b.addEventListener('click', () => { if (!one) showTip(b, key, list, true); else if (!hover.matches && tipFor !== key) showTip(b, key, list); else one.go(); });
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && hover.matches && !pinned) showTip(b, key, list); });
+    b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && hover.matches && !pinned) leaveTip(); });
+    track.append(b);
   }
 }
+new ResizeObserver(() => { drawn = ''; }).observe(track);   // what overlaps depends on how wide the line is
 
 // What a bookmark or picture on the timeline is (its quote and note, or the picture), over the
 // timeline: beside it with a mouse, across the screen on a phone, with Jump here.
 const hover = window.matchMedia('(hover: hover) and (pointer: fine)');
 const tip = document.body.appendChild(el('div', 'ticktip'));
 tip.id = 'tickTip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
-let tipFor = null, tipUrl = '';
+let tipFor = null, tipUrls = [], pinned = false, leaving = null;   // pinned: opened by a click on one that stands for several, and stays until something is chosen
 function hideTip() {
-  tip.hidden = true; tipFor = null;
-  if (tipUrl) { URL.revokeObjectURL(tipUrl); tipUrl = ''; }
+  clearTimeout(leaving);
+  tip.hidden = true; tipFor = null; pinned = false;
+  tip.classList.remove('choose');
+  for (const u of tipUrls) URL.revokeObjectURL(u);
+  tipUrls = [];
 }
-function showTip(b, key, fill, go) {
+// With a mouse the pointer may cross from a mark to its list: it is put away a moment after leaving both.
+function leaveTip() { clearTimeout(leaving); leaving = setTimeout(() => { if (!pinned) hideTip(); }, 220); }
+tip.addEventListener('pointerenter', () => clearTimeout(leaving));
+tip.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinned) leaveTip(); });
+// list: what the mark stands for. One: its quote or picture (and Jump here on a phone). Several:
+// each a row to choose. pin: keep it up until one is chosen or something else is clicked.
+function showTip(b, key, list, pin) {
   hideTip();
-  tipFor = key;
+  tipFor = key; pinned = !!pin;
   tip.replaceChildren();
-  fill();
-  if (!hover.matches) {
-    const jump = el('button', 'tipgo', 'Jump here');
-    jump.type = 'button';
-    jump.addEventListener('click', () => { go(); play(); });
-    tip.append(jump);
+  if (list.length === 1) {
+    list[0].fill(tip);
+    if (!hover.matches) {
+      const jump = el('button', 'tipgo', 'Jump here');
+      jump.type = 'button';
+      jump.addEventListener('click', () => { list[0].go(); play(); });
+      tip.append(jump);
+    }
+  } else {
+    tip.classList.add('choose');
+    for (const it of list) {
+      const row = el('button', 'tipopt');
+      row.type = 'button';
+      it.fill(row, true);
+      row.addEventListener('click', () => { it.go(); if (!hover.matches) play(); });
+      tip.append(row);
+    }
   }
   tip.hidden = false;
   const r = b.getBoundingClientRect(), w = tip.offsetWidth;
   tip.style.bottom = (window.innerHeight - r.top + 8) + 'px';
   tip.style.left = hover.matches ? Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px' : '';
-  log('timeline: preview');
+  log('timeline: preview' + (list.length > 1 ? ' of ' + list.length : ''));
 }
 // a tap anywhere else, a scroll or a new chapter puts it away
 document.addEventListener('pointerdown', (e) => { if (!tip.hidden && !tip.contains(e.target) && !e.target.closest('.tick')) hideTip(); }, true);
