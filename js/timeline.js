@@ -180,8 +180,10 @@ function showTip(b, key, list, pin) {
     // each one with its own way there: the time, at its top right; with a mouse the whole row goes too
     for (const it of list) {
       const row = el('div', 'tipopt'), go = el('button', 'tiprowgo');
-      go.type = 'button'; go.setAttribute('aria-label', 'Jump to ' + it.label);
-      go.append(icon('M7 5v14l11-7z'), document.createTextNode((it.kind === 'fig' ? '~' : '') + fmt(it.t)));   // a picture's time is a guess until it is listened for
+      // how far from here, back or on (a picture's is a guess until it is listened for: ~); its own time is in its heading
+      const d = it.t - bookTime(), far = (it.kind === 'fig' ? '~' : '') + (d < 0 ? '−' : '+') + fmt(Math.abs(d));
+      go.type = 'button'; go.setAttribute('aria-label', 'Jump to ' + it.label + ', ' + far.replace('−', 'minus ') + ' from here');
+      go.append(icon('M7 5v14l11-7z'), document.createTextNode(far));
       go.addEventListener('click', (e) => { e.stopPropagation(); it.go(); if (!hover.matches) play(); });
       row.append(go);
       it.fill(row, true);
