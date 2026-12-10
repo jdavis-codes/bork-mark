@@ -6,7 +6,7 @@
 
 import { estimateTime, jumpToFigure } from './figures.js';
 import { stored } from './storage.js';
-import { figureName } from './viewer.js';
+import { figureName, openFigure } from './viewer.js';
 import { readerColor, selectQuote } from './follow.js';
 import { chapterAt, cur, play, seek } from './player.js';
 import { miniSpan } from './screens.js';
@@ -61,11 +61,13 @@ function drawTicks(c) {
     const what = f.kind === 'table' ? 'Table' : 'Picture', mine = cur;
     all.push({ kind: 'fig', t, key: f, label: what + ', about ' + fmt(t), fill: (box, small) => {
       const head = el('div', 'tiphead');
-      head.append(el('b', '', figureName(f, i)), el('span', 'muted', ' · ' + what + ', about ' + fmt(t)));
-      box.append(head);
-      if (f.cap && f.cap !== figureName(f, i)) box.append(el('p', 'tipnote', f.cap));
+      head.append(el('b', '', figureName(f, i)), el('span', 'muted', ' · ' + what + (small ? '' : ', about ' + fmt(t))));   // in a list, its button has the time
+      box.append(head);   // (a caption that only says what it is, "Images", has already given way to the name)
       if (f.kind === 'table') return;
-      const frame = el('div', 'tippic' + (small ? ' small' : ''));
+      // the picture, which opens it whole in the viewer
+      const frame = el('button', 'tippic' + (small ? ' small' : ''));
+      frame.type = 'button'; frame.setAttribute('aria-label', 'Open ' + figureName(f, i));
+      frame.addEventListener('click', (e) => { e.stopPropagation(); hideTip(); openFigure(i); });
       box.append(frame);
       stored(mine.book.id, 'img-' + f.img).then((file) => {
         if (!file || !frame.isConnected) return;
@@ -164,11 +166,15 @@ function showTip(b, key, list, pin) {
     }
   } else {
     tip.classList.add('choose');
+    // each one with its own way there: the time, at its top right; with a mouse the whole row goes too
     for (const it of list) {
-      const row = el('button', 'tipopt');
-      row.type = 'button';
+      const row = el('div', 'tipopt'), go = el('button', 'tiprowgo');
+      go.type = 'button'; go.setAttribute('aria-label', 'Jump to ' + it.label);
+      go.append(icon('M7 5v14l11-7z'), document.createTextNode((it.kind === 'fig' ? '~' : '') + fmt(it.t)));   // a picture's time is a guess until it is listened for
+      go.addEventListener('click', (e) => { e.stopPropagation(); it.go(); if (!hover.matches) play(); });
+      row.append(go);
       it.fill(row, true);
-      row.addEventListener('click', () => { it.go(); if (!hover.matches) play(); });
+      if (hover.matches) row.addEventListener('click', () => it.go());
       tip.append(row);
     }
   }

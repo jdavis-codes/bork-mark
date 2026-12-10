@@ -904,7 +904,7 @@
   .ticktip .tiphead { font-size: 0.8rem; margin-bottom: 4px; }
   .ticktip .tipquote { margin: 0; font-family: Georgia, "Iowan Old Style", serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
   @media (hover: hover) and (pointer: fine) { .ticktip .tipquote { -webkit-line-clamp: 4; } .ticktip .tipnote { -webkit-line-clamp: 2; } }
-  .ticktip .tippic { margin-top: 8px; border-radius: 8px; overflow: hidden; background: var(--soft); min-height: 60px; display: grid; place-items: center; }
+  .ticktip .tippic { margin-top: 8px; border-radius: 8px; overflow: hidden; background: var(--soft); min-height: 60px; display: grid; place-items: center; width: 100%; padding: 0; border: none; cursor: zoom-in; }
   .ticktip .tippic img { display: block; max-width: 100%; max-height: min(40dvh, 320px); object-fit: contain; }
   @media (hover: hover) and (pointer: fine) { .ticktip .tippic img { max-height: 200px; } }
   .ticktip .tipnote { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
@@ -918,7 +918,13 @@
   .ticktip .tipopt .tipnote { -webkit-line-clamp: 1; }
   .ticktip .tippic.small { min-height: 0; width: 96px; }
   .ticktip .tippic.small img { max-height: 72px; }
-  .ticktip .tipgo { display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  /* kept at the foot of the preview while a tall picture scrolls under it */
+  .ticktip .tipgo { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  /* in a list of several, each row's own way there */
+  .ticktip .tipopt { position: relative; }
+  .ticktip .tiprowgo { float: right; display: inline-flex; align-items: center; gap: 3px; margin: -2px -4px 4px 10px; padding: 5px 10px 5px 8px; border: none; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ticktip .tiprowgo svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tiprowgo { padding: 3px 8px 3px 6px; font-size: 0.78rem; } .ticktip .tipopt { cursor: pointer; } }
   html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
   html:not(.desk) .deskticks .tick.fig svg { width: 15px; height: 15px; }
   .times { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
