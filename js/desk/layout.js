@@ -96,7 +96,8 @@ function fitMarks() {
     r.selectNodeContents(name);
     const room = btn.getBoundingClientRect().right - 12 - r.getBoundingClientRect().right - 14;   // the button's padding, and a gutter after the name
     // the room for +N is kept on every row, so every row's bookmarks end at the same place
-    const fit = Math.max(1, Math.floor((room - MORE_W) / PIN_W));
+    // (at least three: a name that wraps fills its line, and gives way to them)
+    const fit = Math.max(3, Math.floor((room - MORE_W) / PIN_W));
     for (let k = 0; k < Math.min(n, fit); k++) marks.append(pin());
     marks.append(el('small', '', n > fit ? '+' + (n - fit) : ''));
   }
