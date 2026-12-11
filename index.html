@@ -630,9 +630,12 @@
   #wall.editing #wallList > .wallcard.trimming { position: relative; left: auto !important; top: auto !important; width: auto; }
   .wallround { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--fg); }
   .wallround svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #wallAllSeen { color: var(--accent); }
+  /* Mark these as seen: a floating button at the bottom right, above the mini player (wall.js moves it
+     out of the filters, so nothing pinned holds it) */
+  #wallAllSeen { position: fixed; z-index: 3; right: 16px; bottom: calc(var(--libfoot, 0px) + 16px); display: inline-flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 20px 0 16px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 1rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); animation: fadein 0.2s; }
   #wallAllSeen[hidden] { display: none; }
-  #wallAllSeen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #wallAllSeen svg { width: 24px; height: 24px; stroke-width: 2.2; }
+  html.typing #wallAllSeen { display: none; }
   #wallSearch { display: none; background: var(--card); }   /* white, as the round button it opens from */
   #wallSearch:focus-visible { outline: none; }   /* open, with its caret, it plainly has the focus */
   .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
@@ -779,12 +782,10 @@
     #books .book .more { display: none; }
     #wall { grid-row: 4; border-top: 1px solid var(--line); }
     /* From 900 px the field is in the heading (wall.js); narrower, it is the phone's round button
-       at the start of the filters. Mark these as seen says so at the end of the filters. */
+       at the start of the filters. */
     @media (min-width: 900px) { #wallSearchBtn { display: none !important; } }
     .wallrow { margin-top: 12px; }
     @media (min-width: 900px) {
-      #wallAllSeen { width: auto; border-radius: 999px; padding: 0 14px 0 10px; gap: 6px; display: inline-flex; font-size: 0.85rem; font-weight: 600; }
-      #wallAllSeen span { position: static; width: auto; height: auto; clip-path: none; }
     }
     #libSearchSlot #wallSearch { display: block; }
 
