@@ -104,18 +104,28 @@ export async function openFigure(i) {
   viewUrl = URL.createObjectURL(file);
   img.src = viewUrl;
 }
-// Shows one page of the scan (counting from 0).
+// Shows one page of the scan (counting from 0), with the pages either side a button away: a figure in
+// parts (a, b, c) can stand on the page before its caption, which is the one found for it.
+let pdfShowing = null;
 export async function showPdfPage(index) {
   const mine = cur, file = await stored(mine.book.id, 'pagepdf');
   if (!file) { toast('Page scan not on this device', 'warn'); return; }
+  const total = (mine.pageSrc && mine.pageSrc.index.starts.length) || index + 1;
+  index = Math.max(0, Math.min(total - 1, index));
+  pdfShowing = index;
   const label = pageLabel(mine.book, mine.pageSrc, index);
-  showViewer((label ? 'Page ' + label : 'Scanned page') + ' · ' + mine.book.pageSrcName, el('p', 'muted', 'Drawing the page…'));
+  const prev = el('button', 'small', '‹ Previous'), next = el('button', 'small', 'Next ›'), where = el('span', 'muted', label ? 'Page ' + label : 'Page ' + (index + 1) + ' of ' + total);
+  prev.disabled = index === 0; next.disabled = index === total - 1;
+  prev.addEventListener('click', () => showPdfPage(index - 1));
+  next.addEventListener('click', () => showPdfPage(index + 1));
+  showViewer((label ? 'Page ' + label : 'Scanned page') + ' · ' + mine.book.pageSrcName, el('p', 'muted', 'Drawing the page…'), null, [prev, where, next]);
+  $('viewTools').classList.add('pager');
   try {
     const canvas = await renderPdfPage(file, index + 1);
     canvas.className = 'figimg';
-    if (cur === mine && $('viewDlg').open) $('viewBody').replaceChildren(canvas);
+    if (cur === mine && pdfShowing === index && $('viewDlg').open) $('viewBody').replaceChildren(canvas);
   } catch (err) {
-    if ($('viewDlg').open) $('viewBody').replaceChildren(el('p', 'warn', 'Could not draw that page: ' + ((err && err.message) || err)));
+    if (pdfShowing === index && $('viewDlg').open) $('viewBody').replaceChildren(el('p', 'warn', 'Could not draw that page: ' + ((err && err.message) || err)));
   }
 }
 $('viewClose').addEventListener('click', () => closeSheet($('viewDlg')));
