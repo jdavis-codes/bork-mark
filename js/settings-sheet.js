@@ -10,6 +10,7 @@ import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings, state } from './state.js';
 import { clearLeftovers, leftovers, leftoverTitle } from './heal.js';
 import { renderSwatches } from './theme.js';
+import { CHANNEL, VERSION } from './version.js';
 import { renderTrash } from './trash.js';
 import { $, el, fillRange, fmt, toast } from './ui/dom.js';
 import { closeSheet, openSheet } from './ui/sheets.js';
@@ -177,3 +178,6 @@ async function copyLog(ms, said) {
 }
 $('logCopy').addEventListener('click', () => copyLog(0, 'Log copied'));
 $('logCopyRecent').addEventListener('click', () => copyLog(5 * 60 * 1000, 'Last 5 minutes copied'));
+
+// The version, as a chip beside the heading (as under the library's storage line).
+document.getElementById('settingsVer').textContent = 'beta · ' + (CHANNEL === 'local' ? 'local' : 'v' + VERSION);

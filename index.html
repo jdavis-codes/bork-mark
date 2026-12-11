@@ -234,6 +234,8 @@
   @media (prefers-reduced-motion: reduce) { .failcard { animation: none; } }
   /* how much of this app's storage is used: a small pie and two numbers, under the title */
   #storage { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  /* the version, beside the Settings heading too (settings-sheet.js) */
+  #settingsVer { margin: 0 auto 0 10px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #storageVer { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; }
   #storagePie { flex: none; width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(var(--accent) var(--used, 0%), var(--line) 0); }
   /* Add a book: a large plus in the middle of whatever room is left under the books. With a
@@ -2261,7 +2263,7 @@
 </dialog>
 
 <dialog id="settingsDlg">
-  <div class="sheethead"><h2 tabindex="-1" autofocus>Settings</h2><button id="settingsClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheethead"><h2 tabindex="-1" autofocus>Settings</h2><span id="settingsVer" class="verchip"></span><button id="settingsClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet">
     <section>
       <h3>Headphone and watch buttons</h3>
