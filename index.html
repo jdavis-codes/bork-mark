@@ -995,6 +995,9 @@
   #histDlg .sheethd h2 { margin: 0; font-size: 1.05rem; }
   #histScroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   #histBody { position: relative; width: var(--dw); margin-left: auto; }
+  /* the history fades out under the heading and at the foot as it scrolls */
+  #histScroll { -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 40px), transparent); }
+  #histSvg { margin-bottom: 24px; }   /* the last row clear of the fade once scrolled to the end */
   /* the desk: a panel on the left, Go to its right; the see-through part lets clicks and scrolling through to the page */
   html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + 84px); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
   html.desk #histDlg.panel::before { left: 0; right: auto; border-left: none; border-right: 1px solid var(--line); }
