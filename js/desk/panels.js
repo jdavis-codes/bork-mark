@@ -16,7 +16,6 @@ const STRIP = [
   { of: 'searchBtn', panel: 'searchDlg' },
   { of: 'figsBtn', panel: 'figsDlg' },
   { of: 'infoBtn', panel: 'infoDlg' },
-  { of: 'histBtn', panel: 'histDlg' },
   { of: 'shareBtn', panel: 'shareDlg' },
   { end: true },
   { of: 'settingsBtn2', panel: 'settingsDlg' },
