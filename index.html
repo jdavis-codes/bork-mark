@@ -406,7 +406,7 @@
     padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others; the left 32px is the page numbers' gutter (.followtext) */
   }
   /* where the text and the quotes go under their headings, they fade out rather than stop at a line */
-  html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
+  html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
   html.desk .followtext { margin-top: 0; padding-top: 18px; }   /* so nothing is under the fade before it is scrolled */
   html.desk .deskquotes { padding-top: 14px; }
   html.desk .followtext p { max-width: 62ch; }
@@ -620,7 +620,7 @@
      heading's height, kept by wall.js), on the page's colour so the cards pass under them; not while a
      card is trimmed in place, whose own shortcuts pin there */
   .wallrow { position: sticky; top: var(--libhead, 0px); z-index: 2; margin-inline: -4px; padding: 6px 4px; background: var(--bg); box-shadow: 0 -10px 0 var(--bg); }   /* its colour reaching up under the heading, so no line of a card shows between the two */
-  .wallrow::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; pointer-events: none; background: linear-gradient(var(--bg), transparent); }
+  .wallrow::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none; background: linear-gradient(var(--bg), transparent); }
   #wall.editing .wallrow { position: static; box-shadow: none; }
   #wall.editing .wallrow::after { display: none; }
   /* Trimming a quote in its card (a phone; wall.js sets .editing): that card alone, in the list's
@@ -948,7 +948,7 @@
   .ticktip .tipcount { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 0; padding: 10px 16px 6px; background: var(--card); color: var(--muted); font-size: 0.85rem; font-weight: 600; display: flex; gap: 14px; }
   .ticktip .tipcount .n { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
   .ticktip .tipcount svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-  .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 28px; margin: -28px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
+  .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 30px; margin: -30px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
   /* in a list of several, each row's own way there */
   .ticktip .tipopt { position: relative; }
   /* a row's buttons, at its top right, the text running beside and under them: the jump solid, as Jump
@@ -1002,7 +1002,7 @@
   #histScroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   #histBody { position: relative; width: var(--dw); margin-left: auto; }
   /* the history fades out under the heading and at the foot as it scrolls */
-  #histScroll { -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 40px), transparent); }
+  #histScroll { -webkit-mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); }
   #histSvg { margin-bottom: 24px; }   /* the last row clear of the fade once scrolled to the end */
   /* the desk: a panel on the left, Go to its right; the see-through part lets clicks and scrolling through to the page */
   html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + 84px); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
@@ -1069,7 +1069,7 @@
   #marksDlg::before, #figsDlg::before { display: none; }
   .markshead::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
   .markshead::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 20px; pointer-events: none;
     background: linear-gradient(var(--card), color-mix(in srgb, var(--card) 0%, transparent));
   }
   .markshead h2 { flex: 1; min-width: 0; white-space: nowrap; }
@@ -1443,7 +1443,7 @@
   .sheethd, .markshead { box-shadow: 0 -6px 0 var(--card); }
   .sheethd::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
   .sheethd::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; pointer-events: none;
     background: linear-gradient(var(--card), color-mix(in srgb, var(--card) 0%, transparent));
   }
   .sheethead::before {
