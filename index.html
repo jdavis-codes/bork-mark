@@ -586,7 +586,8 @@
      bookmarks, newest first, in as many columns as fit. Wider than the book list on a big screen. */
   /* On a phone the switch sits at the end of the storage line, under Settings */
   .libsub { display: flex; align-items: center; gap: 10px; margin-top: 4px; min-height: 30px; }
-  .libsub #storage { margin: 0; min-width: 0; white-space: nowrap; }
+  .libsub #storage { margin: 0; min-width: 0; white-space: nowrap; align-self: center; }
+  .libhead h1 > span { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .libsub #storageText { flex: none; }
   .libsub #storageVer { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* Books | Quotes as two words with a line under the one showing, which slides across to the other */
@@ -602,6 +603,8 @@
     /* the version first, then the pie with the storage beside it (the chip's width goes to the text's column, not the pie's) */
     .libsub #storage { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 7px; row-gap: 7px; }
     .libsub #storageVer { grid-row: 1; grid-column: 1 / -1; justify-self: start; margin-left: 0; max-width: 100%; }
+    .libsub #storageVer[hidden] { display: none; }   /* put away by a tap on the name (library.js): the storage line alone, centred beside the switch */
+    .libsub #storage:has(#storageVer[hidden]) > * { grid-row: 1; }   /* no empty row above it */
     .libsub #storagePie { grid-row: 2; }
     .libsub #storageText { grid-row: 2; }
   }
