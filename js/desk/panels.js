@@ -102,11 +102,18 @@ document.addEventListener('keydown', (e) => {
 // library's strip has too.
 setInterval(() => { for (const id of PANELS) if ($(id).classList.contains('panel') && !atDesk() && !(id === 'settingsDlg' && atLibDesk())) closePanel($(id), true); }, 500);
 
-// An ⓘ's explanation (.tip, a popover) on a wide screen: beside its button, not in the middle of
-// the window, and nothing dimmed (index.html). A phone keeps it centred over the sheet.
+// An ⓘ's explanation (.tip, a popover): on a wide screen beside its button, not in the middle of the
+// window, and nothing dimmed (index.html); on a phone just above it.
 function placeTip(tip) {
   const btn = document.querySelector('[popovertarget="' + tip.id + '"]');
-  if (!btn || !matchMedia('(min-width: 1000px)').matches) { tip.style.cssText = ''; return; }
+  if (!btn) { tip.style.cssText = ''; return; }
+  if (!matchMedia('(min-width: 1000px)').matches) {
+    // a phone: the screen's width less a margin, just above its ⓘ (below it where there is no room above)
+    tip.style.cssText = 'position: fixed; inset: auto; margin: 0; left: 16px; width: calc(100vw - 32px); max-width: 520px;';
+    const r = btn.getBoundingClientRect(), h = tip.offsetHeight;
+    tip.style.top = (r.top - 10 - h >= 12 ? r.top - 10 - h : Math.min(r.bottom + 10, innerHeight - 12 - h)) + 'px';
+    return;
+  }
   tip.style.cssText = 'position: fixed; inset: auto; margin: 0; width: 300px;';
   const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
   const left = r.right + 10 + w <= innerWidth - 12 ? r.right + 10 : Math.max(12, r.left - 10 - w);
