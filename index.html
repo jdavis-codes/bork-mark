@@ -1093,10 +1093,15 @@
   .row > .iconbtn.close { flex: none; margin: -8px -8px -8px 0; }
   /* a bookmark that was just edited glows briefly */
   /* fills the bookmark's own strip, from the divider above it to the one below */
-  .mark.flash { animation: justEdited 1.6s ease-out; }
+  .mark.flash { animation: justEditedWide 1.6s ease-out; }
   @keyframes justEdited {
     0%, 25% { background: color-mix(in srgb, var(--fg) 9%, var(--rest)); }
     100% { background: var(--rest); }
+  }
+  /* …out to the sheet's edges, over its 16px padding on either side (a shadow either side, the same shade) */
+  @keyframes justEditedWide {
+    0%, 25% { background: color-mix(in srgb, var(--fg) 9%, var(--rest)); box-shadow: -16px 0 0 color-mix(in srgb, var(--fg) 9%, var(--rest)), 16px 0 0 color-mix(in srgb, var(--fg) 9%, var(--rest)); }
+    100% { background: var(--rest); box-shadow: -16px 0 0 var(--rest), 16px 0 0 var(--rest); }
   }
   @media (prefers-reduced-motion: reduce) { .mark.flash { animation-duration: 0.01s; } }
   .seg { display: inline-grid; grid-auto-flow: column; flex: none; background: var(--soft); border-radius: 10px; padding: 3px; }
