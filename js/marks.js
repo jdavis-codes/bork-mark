@@ -347,6 +347,14 @@ export function easeCard(id, change, settle) {
     card.classList.add('flash');
     setTimeout(() => card.classList.remove('flash'), 1700);
   }
+  else if (from != null && to < from - 2) {
+    // Closed after reading down it: its top had gone up under the heading. Scrolled back to it, so the
+    // list doesn't jump on to cards that came after it.
+    const sheet = $('marksDlg'), head = sheet.querySelector('.markshead'), chapter = card.parentNode.querySelector('.grouphead');
+    const under = sheet.getBoundingClientRect().top + (head ? head.getBoundingClientRect().height : 0) + (chapter ? chapter.getBoundingClientRect().height : 0);
+    const r = card.getBoundingClientRect();
+    if (r.top < under) sheet.scrollBy({ top: r.top - under - 10, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
   if (from == null || calm.matches || Math.abs(to - from) < 2) return;
   card.style.height = from + 'px'; card.style.overflow = 'hidden';
   card.getBoundingClientRect();                       // start the transition from here
