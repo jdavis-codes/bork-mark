@@ -35,6 +35,8 @@ export function tabState(btn, hint) {
   btn.classList.toggle('off', !!hint);
   if (hint) { btn.dataset.hint = hint; btn.setAttribute('aria-disabled', 'true'); } else { delete btn.dataset.hint; btn.removeAttribute('aria-disabled'); }
 }
+// A field that brings up the on-screen keyboard.
+export const writes = (n) => n instanceof HTMLElement && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(n.getAttribute('type') || '')) || n.isContentEditable);
 export const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;

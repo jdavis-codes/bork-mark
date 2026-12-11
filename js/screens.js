@@ -6,7 +6,7 @@ import { log } from './log.js';
 import { addMark } from './marks.js';
 import { chapterAt, cur, pause, play } from './player.js';
 import { settings } from './state.js';
-import { $, bookPaused, bookTime, calm, fmt, setFill, setText } from './ui/dom.js';
+import { $, bookPaused, bookTime, calm, fmt, setFill, setText, writes } from './ui/dom.js';
 import { refitScrolls, setScroll } from './ui/marquee.js';
 import { swipeDown } from './ui/sheets.js';
 
@@ -224,6 +224,5 @@ $('miniPlay').addEventListener('click', () => {
 // On a phone the mini player sits just above the keyboard, over what is being written: it is put
 // away while a text field in the page has the keyboard (a note or the search in the library), and
 // comes back when the field is left. Not on a wide screen, where it is the bar and nothing is covered.
-const writes = (n) => n instanceof HTMLElement && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(n.getAttribute('type') || '')) || n.isContentEditable);
 document.addEventListener('focusin', (e) => { if (writes(e.target) && !e.target.closest('dialog')) document.documentElement.classList.add('typing'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!writes(document.activeElement)) document.documentElement.classList.remove('typing'); }, 0));
