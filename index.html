@@ -824,7 +824,9 @@
   #addBtn svg { width: 50px; height: 50px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   #libFoot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--bg); }
   /* whichever is lowest fills the strip under the home indicator with its own color */
-  #libFoot::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
+  /* a soft shadow cast up over the page where it ends, not a fade to the page's colour (which looked like a white haze) */
+  html:not(.desklib) #libFoot { box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1); }
+  @media (prefers-color-scheme: dark) { html:not(.desklib) #libFoot { box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.55); } }
   body:not(.has-bar) { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 
   /* long text slides back and forth instead of being cut off */
