@@ -151,7 +151,14 @@ const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minut
 
 let sel = null;   // the picked row: { when, to }
 function draw(svg, b) {
-  const now = Date.now(), pos = bookTime(), W = Math.round(svg.getBoundingClientRect().width) || 300, GUT = 60, x0 = GUT + 52, x1 = W - 14;   // the gutter holds the clock time, then the icon
+  const now = Date.now(), pos = bookTime(), W = Math.round(svg.getBoundingClientRect().width) || 300, GUT = 60;
+  // The gutter (each event's clock time, then its icon) is on the side the drawer opens from, next to
+  // the player and Go: the left on a phone, the right on the desk. The book still runs left to right.
+  const mirror = $('histDlg').classList.contains('panel');
+  const x0 = mirror ? 14 : GUT + 52, x1 = mirror ? W - GUT - 52 : W - 14;   // the book's start and end
+  const lo = mirror ? 4 : GUT + 50, hi = mirror ? W - GUT - 48 : W - 4;     // where a place's label may go
+  const gx = (k) => (mirror ? W - k : k);                                    // a distance into the gutter
+  const clockAt = { x: gx(14), 'text-anchor': mirror ? 'end' : 'start' };
   const dur = b.duration || 1, X = (t) => x0 + clamp(t / dur, 0, 1) * (x1 - x0);
   const chap = (t) => String(chapterAt(b, t).title || '');
   const ev = trail(history(b)), box = place(ev, now);
@@ -163,11 +170,11 @@ function draw(svg, b) {
     `<linearGradient id="histFade" gradientUnits="userSpaceOnUse" x1="0" y1="${box.height - 64}" x2="0" y2="${box.height - 14}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:0.5"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>`;
   svg.append(defs, svgEl('line', { class: 'edge', x1, x2: x1, y1: 8, y2: box.height - 8 }));
   const head = { x: X(pos), y: box.top };
-  if (!ev.length) svg.append(svgEl('text', { class: 'none', x: GUT, y: box.top + 44 }, 'Your listening and jumps will show here.'));
+  if (!ev.length) svg.append(svgEl('text', { class: 'none', x: lo, y: box.top + 44 }, 'Your listening and jumps will show here.'));
 
   // The line runs from each event's place to the next: solid while listening (a session's wedge),
   // dashed while not (a wait straight up, a jump across its row).
-  for (const e of ev) svg.append(svgEl('line', { class: 'grid', x1: GUT + (e.kind === 'jump' && e.on ? 44 : 28), x2: W, y1: e.y, y2: e.y }));   // a faint rule from each clock time and its icon
+  for (const e of ev) svg.append(svgEl('line', { class: 'grid', x1: gx(GUT + (e.kind === 'jump' && e.on ? 44 : 28)), x2: gx(W), y1: e.y, y2: e.y }));   // a faint rule from each clock time and its icon
   const sessions = [], chains = [], tips = new Map(), starts = new Map(), key = (p) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
   let chain = null;
   const dash = (p, q) => { if (len(p, q) < 0.5) return; if (chain && key(chain[chain.length - 1]) === key(p)) chain.push(q); else chains.push(chain = [p, q]); };
@@ -228,7 +235,7 @@ function draw(svg, b) {
   // Each event: its clock time and icon on the left, the place beside the line, and a row to tap.
   const dayOf = (t) => new Date(t).toDateString();
   let lastDay = dayOf(now);
-  svg.append(svgEl('text', { class: 'clock', x: 14, y: box.top + 4 }, 'now'));
+  svg.append(svgEl('text', { class: 'clock', ...clockAt, y: box.top + 4 }, 'now'));
   for (let i = ev.length - 1; i >= 0; i--) {
     const e = ev[i], x = X(e.to), above = ev[i + 1] ? ev[i + 1].y : box.top, below = i ? ev[i - 1].y : e.y + 60;
     const half = Math.min(27, (e.y - above) / 2, (below - e.y) / 2);
@@ -237,17 +244,18 @@ function draw(svg, b) {
       : `Jumped ${d < 0 ? 'back' : 'forward'} ${fmt(Math.abs(d))}${e.n > 1 ? ' in ' + e.n + ' skips' : ''}${e.on ? ' and played' : ''}`;
     const words = `${what} at ${clock(e.when)}. ${fmt(e.to)}${chap(e.to) ? ', ' + chap(e.to) : ''}.`;
     const g = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-label': words, 'data-when': e.when, 'data-y': e.y });
-    g.append(svgEl('title', {}, words), svgEl('rect', { class: 'band', x: 0, y: e.y - half, width: W, height: half * 2, rx: 8 }));
-    g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, GUT + 17, e.y));
-    if (jump && e.on) g.append(icon('play', GUT + 33, e.y));
+    g.append(svgEl('title', {}, words), svgEl('rect', { class: 'band', x: 6, y: e.y - half, width: W - 12, height: half * 2, rx: 8 }));
+    const pair = jump && e.on, first = mirror && pair ? W - GUT - 33 : gx(GUT + 17);   // read left to right on either side
+    g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, first, e.y));
+    if (pair) g.append(icon('play', first + 16, e.y));
     if (!(i && Math.abs(e.to - ev[i - 1].to) < 30)) {   // still where the event below left it: the place is already named there
       const name = short(chap(e.to), 20), tw = Math.max(fmt(e.to).length * 7.6, name.length * 6.2);
       // Clear of everything at the event: the line from below, the jump's dashes on this row, and the wedge above it.
       const fx = X(e.from), dashL = jump && fx < x - 1, dashR = jump && fx > x + 1;
       const rStart = Math.max(x, e.on ? e.corner.x : x, dashR ? fx : x) + LABEL, lEnd = x - LABEL;
-      const fitsL = !dashL && lEnd - tw >= GUT + 50, fitsR = rStart + tw <= W - 4;
+      const fitsL = !dashL && lEnd - tw >= lo, fitsR = rStart + tw <= hi;
       const right = e.on || dashR ? !fitsL : fitsR || !fitsL;
-      const lx = right ? Math.min(rStart, W - 4 - tw) : lEnd, anchor = right ? 'start' : 'end';
+      const lx = right ? Math.min(rStart, hi - tw) : lEnd, anchor = right ? 'start' : 'end';
       g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, fmt(e.to)), svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor }, name));
     }
     if (sel && sel.when === e.when) g.classList.add('sel');
@@ -255,12 +263,12 @@ function draw(svg, b) {
     g.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); pick(e); } });
     svg.append(g);
     const day = dayOf(e.when);
-    if (day !== lastDay) svg.append(svgEl('text', { class: 'day', x: 14, y: e.y - 9 }, new Date(e.when).toLocaleDateString([], { weekday: 'short' })));
-    svg.append(svgEl('text', { class: 'clock', x: 14, y: e.y + 3.5 }, clock(e.when)));
+    if (day !== lastDay) svg.append(svgEl('text', { class: 'day', ...clockAt, y: e.y - 9 }, new Date(e.when).toLocaleDateString([], { weekday: 'short' })));
+    svg.append(svgEl('text', { class: 'clock', ...clockAt, y: e.y + 3.5 }, clock(e.when)));
     lastDay = day;
   }
   // Now.
-  const hx = head.x, right = hx + 16 + 60 <= W - 4, anchor = right ? 'start' : 'end', lx = hx + (right ? 11 : -11);
+  const hx = head.x, right = hx + 16 + 60 <= hi, anchor = right ? 'start' : 'end', lx = hx + (right ? 11 : -11);
   svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 9, style: `animation-delay: -${Date.now() % 4000}ms` }),   // the same phase however often it is drawn again
      svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
     svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)),

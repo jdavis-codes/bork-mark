@@ -1003,6 +1003,9 @@
   #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 1; }
   @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.7; } }
   #histSvg .ev.sel .at { font-weight: 700; }
+  /* on a picked row the labels' outline takes the row's colour, so it doesn't show */
+  #histSvg .ev.sel :is(.at, .ch), #histSvg .ev:focus-visible :is(.at, .ch) { stroke: var(--soft); }
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover:not(.sel) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 70%, var(--card)); } }
   #histGo { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 11px 6px; border: none; border-radius: 16px; line-height: 1.1; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); transform: translate(calc(-100% - 8px), -50%); animation: histgo 0.18s ease-out; }
   #histGo[hidden] { display: none; }
   #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -2117,7 +2120,7 @@
       <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text id="forwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>
     <!-- where you've been (history.js), out to the right as Back is to the left; on the desk, in the strip -->
-    <button id="histBtn" type="button" aria-label="Playback history" title="Playback history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7c0 4.500-7 3.500-7 7.500S14 18 14 21"/><circle cx="14" cy="4.500" r="2" fill="currentColor" stroke="none"/></svg><span>History</span></button>
+    <button id="histBtn" type="button" aria-label="Playback history" title="Playback history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12a8.500 8.500 0 1 0 2.500-6M3.500 4.500V9H8"/><path d="M12 7.500V12l3 2"/></svg><span>History</span></button>
   </div>
 
   <button id="markBtn" class="primary">Bookmark</button>
