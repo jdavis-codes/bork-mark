@@ -89,14 +89,8 @@ function drawTicks(c) {
       const text = m.status === 'done' ? (m.before || '') + (m.after || '') : m.transcript || '';
       box.append(head, el('p', 'tipquote', text ? '“' + text.trim() + '”' : m.status === 'pending' || m.status === 'working' ? 'Finding the quote…' : 'Not in the book text.'));
       if (m.note) box.append(el('p', 'tipnote', m.note));
-      // on a phone, the way to trim it or write a note: its card in the Bookmarks sheet (the desk has it in the margin)
-      if (!hover.matches) {
-        const open = el('button', 'tipopen', 'Open in Bookmarks');
-        open.type = 'button';
-        open.addEventListener('click', (e) => { e.stopPropagation(); hideTip(); showMark(m.id); });
-        box.append(open);
-      }
-    }, go: () => {
+    // on a phone, the way to trim it or write a note: its card in the Bookmarks sheet (the desk has it in the margin)
+    }, open: hover.matches ? null : () => { hideTip(); showMark(m.id); }, go: () => {
       hideTip();
       seek(m.t - 1);
       if (document.documentElement.classList.contains('follow') && !document.documentElement.classList.contains('qlist')) selectQuote(m.id, false, true);
@@ -166,17 +160,29 @@ function showTip(b, key, list, pin) {
   tip.replaceChildren();
   if (list.length === 1) {
     list[0].fill(tip);
-    if (!hover.matches) {
-      const jump = el('button', 'tipgo', 'Jump here');
+    if (!hover.matches) {   // a phone: its buttons in a row at the foot, Open in Bookmarks beside Jump here
+      const acts = el('div', 'tipacts'), jump = el('button', 'tipgo', 'Jump here');
+      if (list[0].open) {
+        const open = el('button', 'tipgo tipopen', 'Open in Bookmarks');
+        open.type = 'button';
+        open.addEventListener('click', (e) => { e.stopPropagation(); list[0].open(); });
+        acts.append(open);
+      }
       jump.type = 'button';
       jump.addEventListener('click', () => { list[0].go(); play(); });
-      tip.append(jump);
+      acts.append(jump);
+      tip.append(acts);
     }
   } else {
     tip.classList.add('choose');
     // what is in it, first: how many of each
     const nb = list.filter((x) => x.kind === 'bm').length, nf = list.length - nb;
-    tip.append(el('div', 'tipcount', [nb && nb + (nb === 1 ? ' bookmark' : ' bookmarks'), nf && nf + (nf === 1 ? ' picture or table' : ' pictures and tables')].filter(Boolean).join(' and ')));
+    const count = el('div', 'tipcount');
+    count.setAttribute('aria-label', [nb && nb + (nb === 1 ? ' bookmark' : ' bookmarks'), nf && nf + (nf === 1 ? ' picture or table' : ' pictures and tables')].filter(Boolean).join(' and '));
+    const n = (svg, k) => { const x = el('span', 'n'); x.setAttribute('aria-hidden', 'true'); x.append(svg, String(k)); count.append(x); };
+    if (nb) { const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label'); n(p, nb); }
+    if (nf) n(icon(PICTURE), nf);
+    tip.append(count);
     // each one with its own way there: the time, at its top right; with a mouse the whole row goes too
     for (const it of list) {
       const row = el('div', 'tipopt'), go = el('button', 'tiprowgo');
@@ -186,6 +192,14 @@ function showTip(b, key, list, pin) {
       go.append(icon('M7 5v14l11-7z'), document.createTextNode(far));
       go.addEventListener('click', (e) => { e.stopPropagation(); it.go(); if (!hover.matches) play(); });
       row.append(go);
+      if (it.open) {   // a bookmark on a phone: Open in Bookmarks, a pill like its jump, beside it
+        const open = el('button', 'tiprowgo tiprowopen');
+        open.type = 'button'; open.setAttribute('aria-label', 'Open ' + it.label + ' in Bookmarks');
+        const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
+        open.append(p, document.createTextNode('Open'));
+        open.addEventListener('click', (e) => { e.stopPropagation(); it.open(); });
+        row.append(open);
+      }
       it.fill(row, true);
       if (hover.matches) row.addEventListener('click', () => it.go());
       tip.append(row);

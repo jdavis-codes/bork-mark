@@ -921,9 +921,15 @@
   /* kept at the foot of the preview while a tall picture scrolls under it */
   .ticktip .tipgo { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
   /* a bookmark's way to its card, where it is trimmed and noted (a phone only) */
-  .ticktip .tipopen { margin-top: 6px; padding: 4px 0; border: none; background: none; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+  /* a phone's single preview: Open in Bookmarks and Jump here side by side, one size, pinned at the foot */
+  .ticktip .tipacts { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: 10px; background: var(--card); box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  .ticktip .tipacts .tipgo { position: static; flex: 1; margin: 0; box-shadow: none; }
+  .ticktip .tipgo.tipopen { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: inherit; }
+  .ticktip .tiprowopen svg { width: 11px; height: 13px; }
   /* several: how many, pinned at the top; the foot fades where the list goes on under it */
-  .ticktip .tipcount { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 0; padding: 10px 16px 6px; background: var(--card); color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+  .ticktip .tipcount { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 0; padding: 10px 16px 6px; background: var(--card); color: var(--muted); font-size: 0.85rem; font-weight: 600; display: flex; gap: 14px; }
+  .ticktip .tipcount .n { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .ticktip .tipcount svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
   .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 28px; margin: -28px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
   /* in a list of several, each row's own way there */
   .ticktip .tipopt { position: relative; }
