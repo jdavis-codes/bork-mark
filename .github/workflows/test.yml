@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the upgrade suite checks out the released version (origin/main) beside this one
       - uses: actions/setup-node@v4
         with:
           node-version: 22

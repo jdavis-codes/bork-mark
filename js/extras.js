@@ -11,8 +11,8 @@ import { browsePdf } from './sources/pdf.js';
 import { save } from './state.js';
 import { store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
-import { $, audio, el, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { $, bookTime, el, toast } from './ui/dom.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 import { showViewer } from './viewer.js';
 
 // Reads an extras PDF and keeps it, with the list of what was found in it.
@@ -46,11 +46,12 @@ export async function loadExtras(mine) {
   if (!f || cur !== mine) return;
   try { mine.extras = JSON.parse(await f.text()); } catch (e) { return; }
   renderFigTab();
+  document.dispatchEvent(new CustomEvent('followquotes'));   // the text's margin, where the extras go too (desk/layout.js)
 }
 
 // The name of the audio chapter being listened to, when the audio has chapters.
 function chapterNow() {
-  const c = chapterAt(cur.book, audio.currentTime || cur.book.position || 0);
+  const c = chapterAt(cur.book, bookTime() || cur.book.position || 0);
   return c.count > 1 ? c.title : '';
 }
 // Entries in the order of the PDF, gathered under the chapter, part or other
@@ -79,7 +80,7 @@ function openPdfOnce() {
     opening = stored(mine.book.id, 'extraspdf').then(async (f) => {
       if (!f) throw new Error('the extras PDF is not stored on this device');
       const doc = await browsePdf(f);
-      if (cur !== mine || !$('figsDlg').open) { doc.close(); throw new Error('closed'); }
+      if (cur !== mine || !(($('figsDlg').open) || $('viewDlg').open || marginWants)) { doc.close(); throw new Error('closed'); }
       pdf = doc;
       return doc;
     }).finally(() => { opening = null; });
@@ -91,16 +92,28 @@ function closePdf() {
   pdf = null;
   if (thumbs) thumbs.disconnect();
   thumbs = null;
+  if (rowThumbs) rowThumbs.disconnect();
+  rowThumbs = null;
   for (const u of urls) URL.revokeObjectURL(u);
   urls = [];
   $('extrasGrid').textContent = ''; $('extrasList').textContent = '';
   clearFigures();
 }
 
+let rowThumbs = null;   // watches the list's rows, to draw each one's page as it comes near
 function renderContents() {
   const box = $('extrasList'), now = chapterNow(), list = groups(cur.extras.entries);
   box.textContent = '';
   let current = null;
+  if (rowThumbs) rowThumbs.disconnect();
+  rowThumbs = new IntersectionObserver((seen) => {
+    for (const s of seen) {
+      if (!s.isIntersecting) continue;
+      const small = s.target, mine = cur;
+      rowThumbs.unobserve(small);
+      pageThumb(Number(small.dataset.page)).then((url) => { if (!url || cur !== mine || !small.isConnected) return; const img = el('img'); img.alt = ''; img.src = url; small.append(img); });
+    }
+  }, { root: $('figsDlg'), rootMargin: '200px' });
   const full = (g) => (g.name || '') + (g.head && g.head.title ? ': ' + g.head.title : '');
   // Chapters inside a part are set in, under the part's name when the extras have no heading for it.
   const places = outline(list.map(full), cur.meta.toc, true);
@@ -113,9 +126,11 @@ function renderContents() {
     head.addEventListener('click', () => showPage(g.page));
     section.append(head);
     for (const e of g.rows) {
-      const row = el('button', 'exrow'), text = el('span', 'figtext');
+      // a small picture of its page (drawn when the row comes into view), its name, and the page
+      const row = el('button', 'exrow'), text = el('span', 'figtext'), small = el('span', 'figthumb page');
+      small.dataset.page = e.page; rowThumbs.observe(small);
       text.append(el('span', 'figcap', e.label), el('span', 'muted', e.title));
-      row.append(text, el('span', 'expage', 'p. ' + e.page));
+      row.append(small, text, el('span', 'expage', 'p. ' + e.page));
       row.addEventListener('click', () => showPage(e.page, e.label));
       section.append(row);
     }
@@ -229,7 +244,7 @@ $('figsBtn').addEventListener('click', () => {
   bookSpot = cur.meta.figures.length ? renderFigList() : null;
   extrasSpot = cur.extras ? renderContents() : null;
   setView(source);
-  $('figsDlg').showModal();
+  openSheet($('figsDlg'));
   $('figsDlg').scrollTop = 0;
   goToSpot();
   if (cur.extras) openPdfOnce().catch(() => {});
@@ -239,8 +254,61 @@ $('exExtras').addEventListener('click', () => { setView('extras'); goToSpot(); }
 $('exGrid').addEventListener('click', () => { setView(source, !(source === 'book' ? grid.book : grid.extras)); goToSpot(); });
 $('figsClose').addEventListener('click', () => closeSheet($('figsDlg')));
 $('figsDlg').addEventListener('close', closePdf);
+// Opened from the text's margin (a page, or the small pictures there), with the sheet closed: the
+// PDF is let go when the page is closed too.
+$('viewDlg').addEventListener('close', () => { if (!$('figsDlg').open && !marginWants && pdf) { pdf.close(); pdf = null; } });
+
+// ---- in the margin of the text beside the player (desk/layout.js) ----
+// What the extras have for a chapter of the book's contents (its name, as the contents give it): the
+// page its part of the extras starts on and what was found there, or null.
+export function extrasFor(label) {
+  if (!cur || !cur.extras || !label) return null;
+  const full = (g) => (g.name || '') + (g.head && g.head.title ? ': ' + g.head.title : '');
+  const g = groups(cur.extras.entries).find((x) => x.name && (sameChapter(label, full(x)) || sameChapter(label, x.name)));
+  return g ? { page: g.page, rows: g.rows, name: full(g) } : null;
+}
+export const showExtrasPage = (n, label) => showPage(n, label);
+// A small picture of a page, kept for the book (they are few: one a chapter).
+let marginWants = false, marginBook = null;
+const smalls = new Map();
+// (one at a time: each opens and lets go of the PDF in turn)
+let drawing = Promise.resolve();
+export function pageThumb(n) {
+  const run = drawing.then(() => drawThumb(n));
+  drawing = run.catch(() => {});
+  return run;
+}
+async function drawThumb(n) {
+  if (!cur || !cur.extras) return null;
+  if (marginBook !== cur.book.id) { for (const u of smalls.values()) URL.revokeObjectURL(u); smalls.clear(); marginBook = cur.book.id; }
+  if (smalls.has(n)) return smalls.get(n);
+  marginWants = true;
+  try {
+    const doc = await openPdfOnce(), canvas = await doc.draw(n, 240);
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.72));
+    canvas.width = canvas.height = 0;
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    smalls.set(n, url);
+    return url;
+  } catch (e) { return null; } finally {
+    marginWants = false;
+    if (!$('figsDlg').open && !$('viewDlg').open && pdf) { pdf.close(); pdf = null; }
+  }
+}
 $('viewDlg').addEventListener('close', () => { showing = 0; $('viewTools').classList.remove('pager'); });
 
+// Extras in place of the book's (from About this book, or the sharer's from a shared folder).
+export async function useExtras(mine, f, say = () => {}) {
+  say('Reading ' + f.name + '…');
+  const info = await storeExtras(mine.book, f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
+  save(true);
+  if (cur !== mine) return info;
+  mine.extras = info;
+  renderFigTab(); renderInfo();
+  document.dispatchEvent(new CustomEvent('followquotes'));   // into the text's margin too
+  return info;
+}
 // Adding or replacing the extras from About this book.
 $('extrasFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -248,12 +316,9 @@ $('extrasFile').addEventListener('change', async (e) => {
   if (!f || !cur) return;
   const mine = cur, say = (msg) => { if (cur === mine) $('textStatus').textContent = msg; }, done = busy('Adding extras');
   try {
-    say('Reading ' + f.name + '…');
-    const info = await storeExtras(mine.book, f, (p) => say('Reading ' + f.name + '… ' + Math.round(p * 100) + '%'));
-    save(true);
+    const info = await useExtras(mine, f, say);
+    document.dispatchEvent(new CustomEvent('piecechanged', { detail: { book: mine.book, kind: 'extras' } }));   // a shared book's sharer sends it (shared.js)
     if (cur !== mine) return;
-    mine.extras = info;
-    renderFigTab(); renderInfo();
     toast('Extras added: ' + (info.entries.length ? info.entries.length + ' items' : info.count + ' pages'));
   } catch (err) {
     log('extras failed: ' + ((err && err.message) || err));

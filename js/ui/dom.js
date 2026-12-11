@@ -3,6 +3,13 @@
 
 export const $ = (id) => document.getElementById(id);
 export const audio = $('audio');
+// The book's place and whether it is paused. They are the player's own, except during a pause that
+// keeps the player going on a silent clip (`hold` in js/player.js), when the place is the one held.
+let held = null;
+export function setHeld(t) { held = t; }
+export const holding = () => held != null;
+export const bookTime = () => (held != null ? held : audio.currentTime);
+export const bookPaused = () => held != null || audio.paused;
 
 // ---------- small helpers ----------
 export const fmt = (s) => {
@@ -28,6 +35,8 @@ export function tabState(btn, hint) {
   btn.classList.toggle('off', !!hint);
   if (hint) { btn.dataset.hint = hint; btn.setAttribute('aria-disabled', 'true'); } else { delete btn.dataset.hint; btn.removeAttribute('aria-disabled'); }
 }
+// A field that brings up the on-screen keyboard.
+export const writes = (n) => n instanceof HTMLElement && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(n.getAttribute('type') || '')) || n.isContentEditable);
 export const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;

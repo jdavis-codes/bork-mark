@@ -6,8 +6,8 @@ import { requote, shareText } from './quotes.js';
 import { sound } from './sounds.js';
 import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
-import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
-import { $, audio, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { endTrim, paintTrim, pinIcon, sheetHost, startTrim, trim, trimEditor } from './trim.js';
+import { $, bookTime, calm, el, fmt, icon, toast } from './ui/dom.js';
 import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
 import { openFigure, showPdfPage } from './viewer.js';
@@ -23,8 +23,8 @@ export function addMark() {
   const now = Date.now();
   if (now - lastMarkAt < MERGE_WINDOW) return;
   lastMarkAt = now;
-  const t = audio.currentTime || cur.book.position || 0;
-  cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending' });
+  const t = bookTime() || cur.book.position || 0;
+  cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending', fresh: true });   // fresh: new until looked over (wall.js)
   log('bookmark at ' + fmt(t));
   sound('mark');
   save(true);
@@ -77,14 +77,14 @@ const iconButton = (glyph, label, cls) => {
 };
 const SENTENCE_END = /[.!?…]+["”’)\]]*\s+/g;
 // The text before the bookmark point, split where its last sentence begins.
-function splitBefore(before) {
+export function splitBefore(before) {
   let cut = before.lastIndexOf('\n') + 1;
   SENTENCE_END.lastIndex = cut;
   for (let m; (m = SENTENCE_END.exec(before));) cut = m.index + m[0].length;
   return [before.slice(0, cut), before.slice(cut)];
 }
 // The text after the point, split where that sentence ends.
-function splitAfter(after) {
+export function splitAfter(after) {
   const m = /[.!?…]+["”’)\]]*(?=\s|$)|\n/.exec(after);
   const cut = m ? m.index + (m[0] === '\n' ? 0 : m[0].length) : after.length;
   return [after.slice(0, cut), after.slice(cut)];
@@ -141,7 +141,7 @@ function markWords(nodes) {
 const quoteLength = (m) => ((m.before || '') + (m.after || '') || m.transcript || '').length;
 const byLength = (dir) => (x, y) => (!quoteLength(x) - !quoteLength(y)) || dir * (quoteLength(x) - quoteLength(y));
 const ATTENTION = { error: 0, nomatch: 1, transcribed: 2, pending: 3, working: 3, done: 4 };
-const ORDERS = {
+export const ORDERS = {
   book: (x, y) => x.t - y.t,
   new: (x, y) => y.created - x.created,
   old: (x, y) => x.created - y.created,
@@ -177,30 +177,29 @@ export function renderMarks() {
     list.append(el('p', 'muted', 'No bookmarks contain “' + filter.trim() + '”.'));
   } else if (order !== 'book') {
     const group = el('div', 'group');
-    [...shown].sort(ORDERS[order]).forEach((m) => group.append(markCard(b, m, true)));
+    [...shown].sort(ORDERS[order]).slice(0, markLimit).forEach((m) => group.append(markCard(b, m, true)));
     list.append(group);
   } else {
     // In book order, under a heading for each chapter that has bookmarks.
-    let group = null, last = null, count = null, inGroup = 0;
+    let group = null, last = null, drawn = 0;
+    const counts = new Map();
+    for (const m of shown) { const i = chapterAt(b, m.t).i; counts.set(i, (counts.get(i) || 0) + 1); }
     // Chapters inside a part are set in, under the part's name when the part has no bookmarks itself.
     const order = [...new Set([...shown].sort((x, y) => x.t - y.t).map((m) => chapterAt(b, m.t).i))];
     const places = new Map(chapterOutline(b, order).map((o, k) => [order[k], o]));
     for (const m of [...shown].sort((x, y) => x.t - y.t)) {
+      if (drawn++ >= markLimit) break;
       const c = chapterAt(b, m.t);
       if (c.i !== last) {
-        if (count) count.textContent = String(inGroup);
         const place = places.get(c.i) || { depth: 0 };
         if (place.missing) { const part = el('div', 'group partonly'), name = el('div', 'grouphead'); name.append(el('span', '', place.parent), el('span')); part.append(name); list.append(part); }
-        group = el('div', place.depth ? 'group sub' : 'group'); last = c.i; inGroup = 0;
+        group = el('div', place.depth ? 'group sub' : 'group'); last = c.i;
         const head = el('div', 'grouphead');
-        count = el('span');
-        head.append(el('span', '', c.count > 1 ? c.title : b.title), count);
+        head.append(el('span', '', c.count > 1 ? c.title : b.title), el('span', '', String(counts.get(c.i))));
         group.append(head); list.append(group);
       }
-      inGroup++;
       group.append(markCard(b, m, false));
     }
-    if (count) count.textContent = String(inGroup);
   }
   if (filter.trim()) {
     showRelated(b, list, new Set(shown.map((m) => m.id)));
@@ -208,6 +207,18 @@ export function renderMarks() {
   }
   if (trim) paintTrim();
 }
+
+// A page of bookmarks at first, and another as the end of the sheet comes near: a book with a
+// thousand took seconds to open. Back to one page when the sheet closes, or the order or the words
+// searched for change.
+const MARK_PAGE = 60;
+let markLimit = MARK_PAGE;
+$('marksDlg').addEventListener('scroll', () => {
+  const d = $('marksDlg');
+  if (markLimit >= cur.book.marks.length + readers().reduce((n, s) => n + s.marks.length, 0)) return;
+  if (d.scrollTop + d.clientHeight > d.scrollHeight - d.clientHeight * 1.5) { markLimit += MARK_PAGE; renderMarks(); }
+}, { passive: true });
+$('marksDlg').addEventListener('close', () => { markLimit = MARK_PAGE; });
 
 // ---- related by meaning ----
 // Below the bookmarks that contain the words, the ones about the same thing
@@ -244,7 +255,7 @@ function showRelated(b, list, skip) {
 }
 // The magnifier in the heading swaps the title for a search field; Cancel (or
 // closing the sheet) clears it and shows every bookmark again.
-function setFilter(value) { filter = value; renderMarks(); findRelated(); }
+function setFilter(value) { filter = value; markLimit = MARK_PAGE; renderMarks(); findRelated(); }
 $('marksSearchBtn').addEventListener('click', () => {
   $('marksDlg').classList.add('searching');
   $('marksSearchInput').value = filter; $('marksSearchInput').focus();
@@ -253,15 +264,27 @@ $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value)
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
 $('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
+// Opens the sheet at one bookmark (from the timeline's preview, timeline.js), where it can be trimmed
+// and noted: any search cleared, enough drawn to reach it, scrolled to and lit for a moment.
+export function showMark(id) {
+  if (filter) $('marksSearchCancel').click();
+  if (!$('marksDlg').open) $('marksDlg').showModal();
+  markLimit = Infinity;
+  renderMarks();
+  const card = cardFor(id);
+  if (!card) return;
+  card.scrollIntoView({ block: 'center' });
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+}
 // The order button in the heading opens a menu: the orders, the one in use ticked, and in a shared
 // book a row of the readers under them, each a chip to show or hide that reader's bookmarks (one's
 // own among them). The row scrolls sideways when there are many. Who is hidden is kept with the book.
-const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
+export const ORDER_NAMES = [['book', 'Book order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['long', 'Longest quote'], ['short', 'Shortest quote'], ['attention', 'Needs attention']];
 const readers = () => (cur.shared || []).filter((s) => s.marks.length);
 const hiddenWho = (b) => new Set((b.drive && b.drive.hide) || []);
 // A reader's picture: their Google one when their bookmarks came with it, else their initial in a circle.
 const CROSS = 'M6 6l12 12M18 6L6 18';
-function avatar(person, label) {
+export function avatar(person, label) {
   const blank = () => { const a = el('span', 'avatar'); a.dataset.initial = (label || '?').slice(0, 1).toUpperCase(); a.setAttribute('aria-hidden', 'true'); return a; };
   if (!person || !person.photo) return blank();
   const img = el('img', 'avatar');
@@ -296,7 +319,7 @@ function peopleRow() {
 }
 $('markSort').addEventListener('click', () => {
   const order = ORDERS[settings.markOrder] ? settings.markOrder : 'book';
-  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; save(true); renderMarks(); } })),
+  showMenu($('markSort').getBoundingClientRect(), ORDER_NAMES.map(([key, label]) => ({ label, on: key === order, run: () => { settings.markOrder = key; markLimit = MARK_PAGE; save(true); renderMarks(); } })),
     { inside: $('marksDlg'), foot: peopleRow() });
 });
 
@@ -324,6 +347,14 @@ export function easeCard(id, change, settle) {
     card.classList.add('flash');
     setTimeout(() => card.classList.remove('flash'), 1700);
   }
+  else if (from != null && to < from - 2) {
+    // Closed after reading down it: its top had gone up under the heading. Scrolled back to it, so the
+    // list doesn't jump on to cards that came after it.
+    const sheet = $('marksDlg'), head = sheet.querySelector('.markshead'), chapter = card.parentNode.querySelector('.grouphead');
+    const under = sheet.getBoundingClientRect().top + (head ? head.getBoundingClientRect().height : 0) + (chapter ? chapter.getBoundingClientRect().height : 0);
+    const r = card.getBoundingClientRect();
+    if (r.top < under) sheet.scrollBy({ top: r.top - under - 10, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
   if (from == null || calm.matches || Math.abs(to - from) < 2) return;
   card.style.height = from + 'px'; card.style.overflow = 'hidden';
   card.getBoundingClientRect();                       // start the transition from here
@@ -350,7 +381,7 @@ function playPill(m) {
   const pill = el('button', 'playpill');
   pill.type = 'button'; pill.setAttribute('aria-label', 'Play from just before ' + fmt(m.t));
   pill.append(icon(GLYPH.play), document.createTextNode(fmt(m.t)));
-  pill.addEventListener('click', () => { seek(m.t - 30); play(); closeSheet($('marksDlg')); });
+  pill.addEventListener('click', () => { delete m.fresh; seek(m.t - 30); play(); closeSheet($('marksDlg')); });   // played: no longer new (wall.js)
   return pill;
 }
 // Where a bookmark's words came from, as a small chip: a book when they were matched in the
@@ -439,8 +470,14 @@ function markCard(b, m, showChapter) {
   card.dataset.id = m.id;
   const top = el('div', 'marktop');
   const day = new Date(m.created).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  top.append(el('span', 'where', STATUS[m.status] || (showChapter && c.count > 1 ? c.title : day)));
-  top.append(playPill(m));
+  const where = el('span', 'where', STATUS[m.status] || (showChapter && c.count > 1 ? c.title : day));
+  if (m.fresh) {   // new, not yet looked over (wall.js): a tap on the badge says it has been
+    const badge = el('button', 'newbadge', 'New');
+    badge.type = 'button'; badge.setAttribute('aria-label', 'New. Mark as seen');
+    badge.addEventListener('click', () => { delete m.fresh; save(true); renderMarks(); });
+    where.prepend(badge);
+  }
+  top.append(where, playPill(m));
   card.append(top);
 
   const remove = iconButton('trash', 'Delete bookmark');
@@ -481,7 +518,7 @@ function markCard(b, m, showChapter) {
     card.append(foot);
     return card;
   }
-  if (trim && trim.m === m) { card.classList.add('trimming'); card.append(trimEditor()); return card; }
+  if (trim && trim.m === m && trim.host === sheetHost) { card.classList.add('trimming'); card.append(trimEditor()); return card; }
 
   // The quote, with a tick at the bookmark point and that sentence lightly
   // marked. Closed, it opens on the lead-in to that sentence; tap for all of it.

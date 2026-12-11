@@ -3,7 +3,7 @@
 #   main     -> https://<owner>.github.io/<repo>/       plus a git tag and a release
 #   develop  -> https://<owner>.github.io/<repo>/dev/
 #
-# Pages serves one site per repository, so every run publishes both copies:
+# Pages serves one site per repository, so every run publishes every copy:
 # the latest release at the top and the head of develop under dev/.
 #
 # The version number starts from the VERSION file (for example 0.1). Each
@@ -80,7 +80,7 @@ jobs:
           mkdir -p "$site"
           # build <commit> <version> <channel> <folder>
           build() {
-            src="$RUNNER_TEMP/src-$3"
+            src="$RUNNER_TEMP/src-${4##*/}"   # named after its folder
             git worktree add --detach "$src" "$1"
             # The build number is the commit's time, so publishing the same
             # commit again does not look like a new version to installed copies.

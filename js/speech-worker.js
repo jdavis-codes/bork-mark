@@ -100,10 +100,23 @@ async function embed(texts) {
 // piece to 30 s, which is why it is slower on short ones), and the library
 // gives it no way to take more. Longer audio is heard in equal pieces of 30 s
 // or less, and their words joined; a word at a join may be misheard.
-const MOST = 30 * 16000;
+//
+// Moonshine also hears nothing at all in some clips that open with silence: every chapter of one
+// audiobook begins with 2 s of it, and 6 of its 11 chapter starts came back empty, where the
+// same clips without the silence were heard in full (2026-12-08). So each piece starts just
+// before its first sound.
+const MOST = 30 * 16000, QUIET = 0.02, STEP = 320, LEAD = 3200;   // a 20 ms step; 0.2 s kept ahead of the sound
+function fromFirstSound(a) {
+  for (let i = 0; i + STEP <= a.length; i += STEP) {
+    let peak = 0;
+    for (let k = i; k < i + STEP; k++) { const v = a[k] < 0 ? -a[k] : a[k]; if (v > peak) peak = v; }
+    if (peak > QUIET) return i > LEAD ? a.subarray(i - LEAD) : a;
+  }
+  return a;   // silence throughout: nothing to hear either way
+}
 async function moonshine(audio) {
   const n = Math.ceil(audio.length / MOST), size = Math.ceil(audio.length / n), heard = [];
-  for (let i = 0; i < n; i++) heard.push((await asr(audio.subarray(i * size, (i + 1) * size))).text.trim());
+  for (let i = 0; i < n; i++) heard.push((await asr(fromFirstSound(audio.subarray(i * size, (i + 1) * size)))).text.trim());
   return { text: heard.join(' ') };
 }
 

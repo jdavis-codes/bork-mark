@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BorkMark</title>
+<!-- the library on a wide screen is laid out from the first frame (desk/libbar.js keeps it right after) -->
+<script>if (matchMedia('(min-width: 1000px) and (min-height: 560px)').matches) document.documentElement.classList.add('desklib');</script>
 <!-- What Messages, Slack and the like show for a link to the app (the picture is drawn by icons/make-og.js). -->
 <meta name="description" content="An audiobook player that turns bookmarks into quotes.">
 <meta property="og:type" content="website">
@@ -98,7 +100,7 @@
   .spread { justify-content: space-between; }
 
   /* library */
-  #books { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+  #books { list-style: none; margin: 17px 0 0; padding: 0; display: grid; gap: 10px; }
   .book {
     display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%;
     text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
@@ -108,7 +110,7 @@
   }
   .book .thumb { width: 64px; }
   /* No cover: Borky stands in, on the book's own colour, so the layout is the same as with one */
-  .book .thumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
+  .book .thumb:not([src]), #wall .thumb:not([src]), #editThumb:not([src]), #cover:not([src]), #miniCover:not([src]), #gotCover:not([src]) {
     background: oklch(var(--nocover-l) var(--nocover-c) var(--hue, 90)) var(--nocover) center / 62% no-repeat;   /* --hue: the book's own, set by hueOf */
     /* a see-through picture in place of none: Safari outlines an image that has none */
     content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
@@ -123,6 +125,7 @@
   html.arranging, html.arranging * { cursor: grabbing; }
   #menuShade { position: fixed; inset: 0; z-index: 6; background: rgba(0, 0, 0, 0.18); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fadein 0.18s; pointer-events: none; }
   #menuShade.live { pointer-events: auto; }
+  #menuShade.clear { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   #menu {
     position: fixed; z-index: 8; min-width: 200px; padding: 6px; border-radius: 14px; background: var(--card);
     border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28); animation: menuin 0.2s cubic-bezier(0.2, 0.85, 0.25, 1);
@@ -130,6 +133,8 @@
   #menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: none; border-radius: 9px; background: none; font: inherit; text-align: left; }
   #menu button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #menu button .tick { margin-left: auto; color: var(--accent); }   /* the choice in use */
+  /* with a mouse a menu is as wide as its words, not a thumb's width */
+  @media (hover: hover) and (pointer: fine) { #menu { min-width: 0; } #menu button { padding: 8px 16px 8px 10px; white-space: nowrap; } #menu button .tick { margin-left: 18px; } #menu button:hover { background: var(--soft); } }
   #menu button[aria-checked="true"] { font-weight: 600; }
   /* under the Bookmarks menu's orders: the readers, as chips to show or hide each one's bookmarks; it scrolls sideways */
   #menu:has(.menupeople) { width: min(280px, calc(100vw - 32px)); }
@@ -151,7 +156,7 @@
 
   /* About this book: the book's pieces as a row of tiles; a dashed one is missing (+), a solid one is there (tick) */
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 8px; margin-top: 16px; }
-  .tile { display: grid; justify-items: center; gap: 6px; padding: 0; border: none; background: none; font: inherit; color: inherit; cursor: pointer; }
+  .tile { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding: 0; border: none; background: none; font: inherit; color: inherit; cursor: pointer; }
   .tile:active .tileicon { opacity: 0.6; }
   .tileicon { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-width: 60px; border-radius: 14px; background: var(--soft); border: 1.5px solid transparent; color: var(--fg); }
   .tile:not(.has) .tileicon { background: none; border: 1.5px dashed var(--line); color: var(--muted); }
@@ -160,7 +165,7 @@
   .tileicon .badge { position: absolute; right: -5px; top: -5px; width: 18px; height: 18px; border-radius: 50%; stroke-width: 2.4; background: var(--muted); color: var(--card); box-shadow: 0 0 0 2px var(--card); }
   .tile.has .badge { background: var(--accent); color: var(--accent-fg); }
   .tile.has .badge .plus, .tile:not(.has) .badge .tick, .tile.flat .badge { display: none; }
-  .tilename { font-size: 0.78rem; line-height: 1.15; text-align: center; color: var(--muted); }
+  .tilename { font-size: 0.78rem; line-height: 1.15; text-align: center; color: var(--muted); margin: 0 -8px; }   /* a long name may reach a little past its tile */
   .tile.has .tilename { color: var(--fg); }
   #removeBtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 14px 0 0; padding: 10px; border: none; background: none; font: inherit; }
   #removeBtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -174,6 +179,7 @@
   .trashhead { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
   .trashhead h4 { margin: 0; font-size: 0.9rem; }
   .trashhead h4 .muted { font-weight: 400; }
+  .leftacts { gap: 14px; flex: none; }
   .trashlist li { grid-template-columns: 20px minmax(0, 1fr) auto auto; }
   .trashlist .forgood { padding: 6px; border: none; background: none; color: var(--muted); }
   .trashlist .forgood svg { stroke: currentColor; }
@@ -202,18 +208,34 @@
   input, textarea, [contenteditable], #title, #author { -webkit-user-select: text; user-select: text; }
   #title, #author { -webkit-touch-callout: default; }
   .libhead {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 1; background: var(--bg);
+    position: fixed; top: 0; left: 0; right: 0; z-index: 3; background: var(--bg);   /* over the quotes' pinned row and a trimmed quote's handles */
     /* 3.5px less than the player's, so the middle of the top row is at the same height on both */
     padding: calc(10.5px + env(safe-area-inset-top)) max(16px, calc((100vw - 560px) / 2)) 6px;
   }
-  #library { padding-top: 96.5px; }
-  /* Room is always kept for it, so the books don't move when it appears. */
-  #modelFail { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 28px; margin-top: 6px; padding: 0 4px 0 10px; border: 1px solid var(--warn); border-radius: 9px; font-size: 0.82rem; }
-  #modelFail[hidden] { display: none; }
-  #modelNote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #modelAgain { flex: none; border: none; padding: 2px 8px; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
+  /* The library starts right under its heading, which is fixed: the page's own top padding is taken
+     back, and the heading's measured height (--libhead, wall.js) given instead, so what comes first
+     (the shelf, or the quotes' search and filters, which pin there) sits where it will stay. */
+  #library { margin-top: calc(-14px - env(safe-area-inset-top)); padding-top: var(--libhead, calc(101px + env(safe-area-inset-top))); }
+  /* The speech model didn't load: a card that rises from the bottom over whatever is there, so
+     nothing on the page moves to make room for it */
+  .failcard {
+    position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; max-width: 520px; margin: 0 auto;
+    display: grid; gap: 8px; padding: 16px 16px 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 -2px 0 color-mix(in srgb, var(--warn) 70%, transparent) inset, 0 18px 48px rgba(0, 0, 0, 0.28);
+    animation: failup 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .failcard[hidden] { display: none; }
+  .failhead { display: flex; align-items: center; gap: 10px; font-size: 1.02rem; }
+  .failhead svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--warn); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .failcard p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
+  .failacts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .failacts button { padding: 9px 16px; border-radius: 12px; }
+  @keyframes failup { from { transform: translateY(calc(100% + 24px)); opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .failcard { animation: none; } }
   /* how much of this app's storage is used: a small pie and two numbers, under the title */
   #storage { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  /* the version, beside the Settings heading too (settings-sheet.js) */
+  #settingsVer { margin: 0 auto 0 10px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #storageVer { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; }
   #storagePie { flex: none; width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(var(--accent) var(--used, 0%), var(--line) 0); }
   /* Add a book: a large plus in the middle of whatever room is left under the books. With a
@@ -222,14 +244,595 @@
   body.has-mini #library:not([hidden]) { min-height: calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   #addZone { flex: 1; min-height: 190px; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px 0; }
   #emptyLib { max-width: 30ch; margin: 0; }
+
+  /* The text beside the player (js/follow.js), a trial for wide screens: the player keeps a column
+     on the left and the passage being read fills the rest. */
+  #follow { display: none; }
+  #deskSettings { display: none; }   /* Settings' section for a wide screen */
+  @media (min-width: 1000px) {
+    #deskSettings { display: grid; }   /* as the other sections (.sheet section) */
+    html.follow:not(.desk) #player { --follow-gap: max(24px, calc((100vw - 1280px) / 2)); padding-left: var(--follow-gap); padding-right: calc(100vw - var(--follow-gap) - 440px); }
+    html.follow:not(.desk) #follow {
+      display: flex; flex-direction: column; position: absolute; top: 0; bottom: 0; left: calc(var(--follow-gap) + 440px + 48px); right: var(--follow-gap);
+      padding: calc(18px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom)); border-left: 1px solid var(--line); padding-left: 48px;
+    }
+  }
+  .followhead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 0.9rem; }
+  .followhead b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .followhead span { flex: none; font-variant-numeric: tabular-nums; }
+  .followtext { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; padding: 0 12px 40vh 0; position: relative; scrollbar-width: thin; }
+  .followtext p { margin: 0 0 1em; max-width: 64ch; font-family: Georgia, "Iowan Old Style", serif; font-size: 1.14rem; line-height: 1.75; }
+  .followtext .sent { cursor: pointer; border-radius: 4px; transition: color 0.4s, background-color 0.4s; }
+  .followtext .sent:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  /* Selectable, unlike the rest of the app: Safari draws no highlight (the quotes', follow.js) on text that can't be selected */
+  .followtext { -webkit-user-select: text; user-select: text; }
+  .followtext .sent.read { color: var(--muted); }
+  /* a contents entry's heading (follow.js): the short lines where it begins */
+  .followtext p.head { font-family: inherit; font-size: 1.05rem; font-weight: 700; line-height: 1.35; margin: 1.6em 0 0.6em; }
+  .followtext p.head + p.head { margin-top: 0; font-size: 1.35rem; }
+  .followtext p.head + p:not(.head) { margin-top: 0.4em; }
+  /* the sentence being read: underlined, so the quotes' highlights (follow.js) keep their colour under
+     it; dashed while the place is only a guess ("Finding the place…") */
+  .followtext .sent.now { text-decoration: underline 2px var(--accent); text-underline-offset: 6px; text-decoration-skip-ink: none; }
+  .followtext.unsure .sent.now { text-decoration-style: dashed; text-decoration-color: var(--muted); }
+  .followtext .sent.marked { background-image: linear-gradient(transparent 62%, var(--tint) 62%); }
+  /* Back to where it's reading (and the quotes' Back to now): a round button, solid, at the corner. */
+  .backnow { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
+  .backnow[hidden] { display: none; }
+  .backnow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+  .backnow.up svg { transform: rotate(180deg); }   /* the reading is above */
+  .backnow:hover { background: var(--soft); }
+  #followBack { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2; }
+  .followfoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.8rem; }
+  .followchecks { display: flex; align-items: center; gap: 3px; height: 40px; }
+  .followchecks i { position: relative; width: 6px; height: 100%; }
+  .followchecks i::after { content: ""; position: absolute; left: 0; right: 0; height: calc(var(--h) / 2); min-height: 2px; border-radius: 2px; background: var(--accent); }
+  .followchecks i.ahead::after { bottom: 50%; }
+  .followchecks i.behind::after { top: 50%; }
+  .followchecks i.far::after { background: var(--warn); }
+  .followchecks i.cold::after { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .followtext .sent { transition: none; } }
+
+  /* A wide screen's player, the listening desk (js/desk.js): the contents on the left, the text being
+     read in the middle (or the cover, with the text turned off), the book's quotes on the right, and
+     the controls in a bar along the bottom, lined up with the three columns: the transport under the
+     contents, the timeline under the text, the tabs and Bookmark under the quotes. */
+  #deskSide, #deskRail, #deskBar, #deskStrip, #deskNow, #libStrip, #libBar { display: none; }
+  /* The library on a wide screen, in the player's frame (desk/libbar.js): the strip on the left, and the
+     mini player as the player's bar, its three parts under the player's three columns. */
+  /* the library fills the window beside the strip, its left edge (the name, the shelf, the quotes) one line */
+  html.desklib body { padding-left: 84px; padding-right: 24px; }
+  html.desklib #books { margin-left: -4px; }
+  html.desklib #libStrip { display: flex; flex-direction: column; align-items: center; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: 60px; z-index: 6;
+    padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line); }
+  html.desklib .libhead { left: 60px; }
+  html.desklib #libFoot { left: 60px; }
+  html.desklib .libhead #settingsBtn { display: none; }   /* it is in the strip */
+  html.desklib #libFoot::before { display: none; }
+  html.desklib #mini { display: grid; grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w); grid-template-rows: auto auto; padding: 0 0 env(safe-area-inset-bottom); border-top: none; box-shadow: inset 0 1px var(--line); }   /* its line drawn inside, as the player's bar's (#deskBar), so the two are one height */
+  html.desklib #mini[hidden] { display: none; }
+  html.desklib #mini .bar, html.desklib #miniMark, html.desklib #miniPlay { display: none; }
+  html.desklib #mini .minirow, html.desklib #libBar { display: contents; }
+  html.desklib #miniOpen { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 12px 0 16px; padding: 6px; }   /* as #deskNow */
+  .libtransport { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 18px; padding-top: 10px; }
+  .libtransport button { border: none; background: none; padding: 6px; border-radius: 50%; line-height: 0; color: var(--fg); }
+  .libtransport svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .libtransport .skiplabel { font: 600 7.5px -apple-system, sans-serif; fill: currentColor; stroke: none; }
+  #libPlay { background: var(--fg); color: var(--bg); padding: 10px; }
+  #libPlay svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+  /* the line and the times where the player's are: the line 84px in from the column's edges, the times 32px */
+  .libline { grid-column: 2; grid-row: 2; position: relative; padding: 0 84px 8px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .libline > span { position: absolute; top: 0; height: 32px; display: flex; align-items: center; }
+  #libElapsed { left: 32px; } #libRemaining { right: 32px; }
+  #libTrack { position: relative; height: 32px; cursor: pointer; touch-action: none; }
+  #libTrack .tick { pointer-events: auto; }
+  .libtools { grid-column: 3; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 4px; padding-right: 20px; }
+  .libtools #libSpeed, .libtools #libSleep { display: grid; justify-items: center; align-content: center; gap: 1px; width: 40px; height: 52px; padding: 4px 0; border: none; background: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; line-height: 1.15; }
+  .libtools #libSpeed span, .libtools #libSleep span { min-height: 1.15em; }
+  .libtools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #libMark { margin-left: auto; height: 48px; padding: 0 22px; font-size: 1rem; }
+  html.desklib body.has-mini { --foot: 96px; padding-bottom: 110px; }
+  html.desk #player {
+    display: grid; padding: 0 0 0 60px; gap: 0;   /* the strip (panels.js) in the 60px on the left */
+    grid-template-columns: var(--panel-w) minmax(0, 1fr) var(--rail-w);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+  }
+  html.desk #player > * { min-width: 0; }
+  html.desk #player > .row.spread { display: none; }   /* its buttons are in the strip */
+  html.desk #searchBtn, html.desk #figsBtn, html.desk #settingsBtn2 { display: none; }   /* …and these */
+  /* The strip: the book's own buttons down the left edge; the panels they open slide out beside it. */
+  html.desk #deskStrip {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute; left: 0; top: 0; bottom: 0; width: 60px; z-index: 8;
+    padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-right: 1px solid var(--line);
+  }
+  .deskstrip button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--muted); }
+  .deskstrip button[hidden] { display: none; }
+  .deskstrip button:hover { background: var(--soft); color: var(--fg); }
+  .deskstrip button[aria-pressed="true"] { background: var(--soft); color: var(--accent); }
+  .deskstrip button.off { opacity: 0.35; }
+  .deskstrip svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .deskstrip .gap { height: 10px; flex: none; }
+  .deskstrip .end { flex: 1; }
+  /* The panels: About this book, Sharing, Search, Figures, Settings. One takes the contents' place, as a
+     desktop app's sidebar does: the same width as the contents (--panel-w, which the first column
+     always is), so nothing beside it moves; the contents fade and the panel fades in over them, down
+     to the bottom bar (html.paneled, panels.js). Not modal: the player stays in use beside it. Both
+     side columns grow a little with the window, so a panel has room and the text keeps its share. */
+  html.desk, html.desklib { --panel-w: clamp(280px, 26vw, 360px); --rail-w: clamp(280px, 26vw, 352px); }   /* the library's bar has the same columns */
+  #deskSide > * { transition: opacity 0.12s; }
+  html.desk.paneled #deskSide > * { opacity: 0; pointer-events: none; }
+  html.desk dialog.panel, html.desk #settingsDlg.panel, html.desklib #settingsDlg.panel {
+    position: fixed; inset: 0 auto var(--deskbar, 84px) 60px; margin: 0; z-index: 7;
+    width: var(--panel-w); height: auto; max-height: none;
+    border: none; border-right: 1px solid var(--line); border-radius: 0; transform: none; box-shadow: none; background: var(--card);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
+    animation: panel-in 0.22s 0.08s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  }
+  /* Settings is laid out edge to edge, on the page's colour, its own heading pinned at the very top */
+  html.desk #settingsDlg.panel, html.desklib #settingsDlg.panel { padding: 0; background: var(--bg); }
+  html.desk #settingsDlg.panel .sheethead::before, html.desklib #settingsDlg.panel .sheethead::before { display: none; }
+  html.desk dialog.panel.closing, html.desk #settingsDlg.panel.closing, html.desklib #settingsDlg.panel.closing { animation: panel-out 0.14s ease-in forwards; }
+  html.desk dialog.panel::before, html.desk dialog.panel .sheethd::before, html.desk dialog.panel .markshead::before, html.desklib #settingsDlg.panel::before, html.desklib #settingsDlg.panel .sheethd::before { display: none; }   /* no grab handle */
+  html.desk dialog.panel .sheethd, html.desk dialog.panel .markshead, html.desklib #settingsDlg.panel .sheethd { top: calc(-16px - env(safe-area-inset-top)); }
+  /* in the library it lies over the quotes' left edge, so it casts a shadow on them; down to the bar, or the foot */
+  html.desklib #settingsDlg.panel { bottom: 0; z-index: 7; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.08); clip-path: inset(0 -40px 0 0); }   /* the shadow to the right only, not down over the bar */
+  html.desklib body.has-mini #settingsDlg.panel { bottom: var(--libbar, 84px); }
+  @keyframes panel-in { from { opacity: 0; } }
+  @keyframes panel-out { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { html.desk dialog.panel { animation: none !important; } html.desk #player { transition: none; } }
+  /* The speed and sleep menus (desk/menus.js): a small menu above the button. */
+  .deskmenu {
+    position: fixed; inset: auto auto 0 0; margin: 0; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); color: var(--fg); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2); display: none;
+  }
+  .deskmenu:popover-open { display: grid; animation: menu-in 0.14s ease-out; }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(6px); } }
+  .deskmenuhead { padding: 6px 10px 6px; font-size: 0.75rem; font-weight: 650; color: var(--muted); }
+  .deskmenu button { display: flex; justify-content: space-between; gap: 16px; align-items: center; width: 100%; padding: 8px 10px 8px 28px; border: none; border-radius: 8px; background: none; text-align: left; font-size: 0.92rem; position: relative; }
+  .deskmenu button:hover, .deskmenu button:focus-visible { background: var(--soft); outline: none; }
+  .deskmenu button[aria-checked="true"] { font-weight: 650; color: var(--accent); }
+  .deskmenu button[aria-checked="true"]::before { content: ""; position: absolute; left: 10px; top: 50%; width: 10px; height: 6px; margin-top: -5px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+  .deskmenu .muted { font-size: 0.8rem; }
+  @media (prefers-reduced-motion: reduce) { .deskmenu:popover-open { animation: none; } }
+  html.desk #deskSide { display: flex; flex-direction: column; grid-column: 1; grid-row: 1 / 5; min-height: 0; border-right: 1px solid var(--line); background: var(--card); padding: calc(18px + env(safe-area-inset-top)) 12px 12px; }
+  html.desk #deskRail { display: flex; flex-direction: column; grid-column: 3; grid-row: 2 / 5; min-height: 0; padding: calc(18px + env(safe-area-inset-top)) 20px 0 8px; position: relative; }
+  html.desk #deskBar { display: block; order: -1; grid-column: 1 / -1; grid-row: 5 / 7; background: var(--card); border-top: 1px solid var(--line); }   /* first, so it is under the controls */
+  html.desk .followfoot { display: none; }   /* the trial's record of its guesses: not in the desk */
+  html.desk .coverwrap { grid-column: 2; grid-row: 2; margin: 12px 32px; }
+  html.desk #title { grid-column: 2; grid-row: 3; padding: 0 32px; }
+  html.desk #author { grid-column: 2; grid-row: 4; padding: 0 32px 16px; }
+  html.desk.follow .coverwrap, html.desk.follow #title, html.desk.follow #author { display: none; }
+  html.desk.follow #follow {
+    display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: relative;
+    padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others; the left 32px is the page numbers' gutter (.followtext) */
+  }
+  /* where the text and the quotes go under their headings, they fade out rather than stop at a line */
+  html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
+  html.desk .followtext { margin-top: 0; padding-top: 18px; }   /* so nothing is under the fade before it is scrolled */
+  html.desk .deskquotes { padding-top: 14px; }
+  html.desk .followtext p { max-width: 62ch; }
+  /* the bar */
+  /* the bar, as a music app's: what is playing on the left (a click opens About this book), the
+     buttons centred over the timeline with the times at its ends, the tabs and Bookmark on the right */
+  html.desk #deskNow { display: grid; grid-column: 1; grid-row: 5 / 7; align-self: center; margin: 0 12px calc(env(safe-area-inset-bottom)) 16px; padding: 6px; border: none; border-radius: 10px; background: none; text-align: left; color: var(--fg); }
+  html.desk #deskNow:hover { background: var(--soft); }
+  html.desk .transport { grid-column: 2; grid-row: 5; justify-self: center; margin: 0; gap: 18px; padding: 10px 0 0; }
+  html.desk .transport button { padding: 6px; }
+  html.desk .transport svg { width: 28px; height: 28px; }
+  html.desk #playBtn { padding: 10px; }
+  html.desk #playBtn svg { width: 22px; height: 22px; }
+  html.desk #chapterBtn { display: none; }
+  /* The timeline (timeline.js): see .scrubwrap; here it is smaller, in the bar. */
+  html.desk .scrubwrap { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); --cut: var(--card); --half: 7px; --gap: 9px; --line-w: 4px; }
+  html.desk #scrub { margin: 0; }
+  html.desk .times { z-index: 3; }
+  #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }
+  #libTrack .dot { position: absolute; z-index: 2; top: 11px; left: var(--at); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+  #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
+  #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
+  #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
+  html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
+  html.desk #overall { display: none; }
+  html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
+  html.desk #tabbar .tabs { height: 52px; grid-auto-columns: 40px; }
+  html.desk #tabbar .tabs svg { width: 22px; height: 22px; }
+  html.desk #marksBtn { display: none; }   /* the quotes are on screen; the Bookmarks sheet is still a tap on Quotes */
+  html.desk #markBtn { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: end; width: auto; height: 48px; margin: 0 20px env(safe-area-inset-bottom) 0; padding: 0 22px; font-size: 1rem; }
+  /* the contents */
+  .deskbook { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 0 6px 14px; }
+  .deskbook .thumb { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; display: block; }
+  #deskCover[src] { width: auto; max-width: 44px; object-fit: contain; }
+  .deskbook b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.95rem; line-height: 1.2; }
+  .deskbook span { display: block; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the three columns' headings (Contents, the chapter, Quotes) on one line: each 32px tall, its words in the middle, from the same top */
+  .desklabel { display: flex; align-items: center; height: 32px; font-size: 0.86rem; font-weight: 650; color: var(--muted); margin: 0 6px 6px; }
+  .deskcontents { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
+  .deskcontents button { width: 100%; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 6px; align-items: start; text-align: left; border: none; border-radius: 8px; padding: 7px 12px 7px 8px; font-size: 0.88rem; line-height: 1.28; color: var(--fg); background: none; }
+  .deskcontents button:hover { background: var(--soft); }
+  .deskcontents button[aria-current="true"] { background: var(--soft); font-weight: 650; }
+  .deskcontents .num { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8rem; line-height: calc(0.88rem * 1.28); }   /* on the name's first line */
+  /* a long name runs on to a second line (and a third, then …), its lines close together so a wrapped row still reads as one */
+  .deskcontents .name { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-wrap: pretty; }
+  .deskcontents .sub .name { padding-left: 10px; }
+  .deskcontents .part { padding: 10px 8px 4px; font-size: 0.78rem; color: var(--muted); font-weight: 650; }
+  .deskcontents .marks { display: inline-flex; align-items: flex-end; gap: 2px; color: var(--accent); height: calc(0.88rem * 1.28); }
+  .deskcontents .marks .pin { margin: 0; width: 10px; height: 15px; }
+  .deskcontents .marks small { flex: none; width: 21px; font-size: 0.72rem; font-weight: 650; margin-left: 3px; line-height: 1; margin-bottom: -1px; }   /* kept on every row, +N or empty (MORE_W in desk/layout.js) */   /* its baseline on the bookmarks' foot */
+  /* the quotes: all of the book's, in order, with a line where the reading is now */
+  .deskrailhead { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; margin-bottom: 6px; font-size: 0.86rem; }
+  .deskrailhead b { font-weight: 650; color: var(--muted); }
+  .qswitch { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border-radius: 9px; background: var(--soft); }
+  .qswitch button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: none; border-radius: 7px; background: none; color: var(--muted); }
+  .qswitch button[aria-pressed="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
+  .qswitch svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  /* the nearest quotes above and below what is on screen, pinned over the margin */
+  .qnear { position: absolute; left: 14px; right: 32px;   /* the cards' edges (.deskmargin) */ display: grid; gap: 3px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left; font-size: 0.8rem; color: var(--fg); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1); cursor: pointer; }
+  .qnear { opacity: 0; transform: translateY(var(--y, 6px)); pointer-events: none !important; transition: opacity 0.18s, transform 0.18s; }   /* --y: set by the way the text is scrolling (desk/layout.js) */
+  .qnear.shown { opacity: 1; transform: none; pointer-events: auto !important; }
+  .qnear.swap { animation: near-in 0.22s ease-out; }
+  @keyframes near-in { from { opacity: 0.2; } }
+  html.qlist .qnear, html.editing .qnear { display: none; }
+  @media (prefers-reduced-motion: reduce) { .qnear { transition: none; } .qnear.swap { animation: none; } }
+  .qnear.prev { top: calc(52px + env(safe-area-inset-top)); }
+  .qnear.next { bottom: 12px; }
+  .qnear:hover { border-color: color-mix(in srgb, var(--fg) 30%, var(--line)); }
+  .qneartop { display: flex; gap: 4px; align-items: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qneartop .arrow { color: var(--accent); font-weight: 700; }
+  .qnearwords { font-family: Georgia, "Iowan Old Style", serif; font-size: 0.86rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .qnearnote { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .deskquotes { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 40vh; scrollbar-width: thin; }
+  .deskcard { display: grid; gap: 6px; margin: 0 0 10px; padding: 10px 12px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; transition: opacity 0.3s; }
+  .deskcard.past { opacity: 0.72; }
+  .deskcard.near { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); opacity: 1; }
+  .deskcardtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+  .deskcardtop .who { font-weight: 650; color: var(--warn); }
+  .deskcard .quote { font-size: 0.92rem; line-height: 1.5; }
+  .deskcard .quote.clamped { -webkit-line-clamp: 4; }
+  .deskcard .marknote { font-size: 0.82rem; padding: 6px 9px; }
+  .deskcard .acts { justify-content: flex-end; margin: -2px -6px -2px 0; }
+  .deskcard .acts button { padding: 5px; }
+  .deskcard .acts svg { width: 18px; height: 18px; }
+  .deskplay { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: var(--soft); color: var(--fg); }
+  .deskplay svg { width: 12px; height: 12px; fill: currentColor; }
+  .desknow { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 0.75rem; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .desknow::before, .desknow::after { content: ""; height: 2px; background: var(--accent); border-radius: 1px; }
+  .desknow::before { width: 10px; }
+  .desknow::after { flex: 1; }
+  #deskBack { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); }
+  /* the bookmarks on the timeline: one's own in ink, the others' in their colour */
+  /* on the line, cut out of it by an outline in the bar's colour: a bookmark for each bookmark, a
+     picture for each picture or table; a click goes there */
+  .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px)) + var(--dx, 0px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
+  .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
+  .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
+  .deskticks .tick .pin svg { overflow: visible; }
+  .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
+  .deskticks .tick.fig { background: var(--cut, var(--card)); padding: 1px; border-radius: 4px; }
+  /* one standing for several: how many, straight above it, in its own colour */
+  .deskticks .tick .count { position: absolute; left: -12px; right: -12px; bottom: calc(100% + 2px); color: inherit; font-size: 0.72rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
+  /* Beside the text (settings.quotesView margin): the text's panel takes in the quotes' column, and
+     the cards are in a margin inside its scroller, so they scroll as one (desk/layout.js). The
+     Quotes heading and the nearest quotes above and below stay over it, in the quotes' column. */
+  html.desk.follow:not(.qlist) #follow { grid-column: 2 / 4; }
+  html.desk.follow:not(.qlist) .followhead { margin-right: var(--rail-w); }
+  html.desk .followhead { height: 32px; align-items: center; font-size: 0.86rem; }
+  html.desk .followhead b { font-weight: 650; }
+  html.desk #followState { display: none; }   /* how the place was found: not worth a word on a wide screen */
+  html.desk.follow:not(.qlist) .followtext { padding-right: var(--rail-w); }
+  html.desk.follow:not(.qlist) #followBack { left: calc((100% - var(--rail-w)) / 2); }
+  html.desk.follow:not(.qlist) #deskRail { z-index: 3; pointer-events: none; }
+  html.desk.follow:not(.qlist) #deskRail > * { pointer-events: auto; }
+  html.desk.follow:not(.qlist) #deskQuotes, html.desk.follow:not(.qlist) #deskBack { display: none; }
+  .deskmargin { position: absolute; top: 0; right: 0; width: calc(var(--rail-w) - 46px); }
+  /* a chapter's extras beside where it starts (desk/layout.js): a small picture of its first page, what was found in it */
+  .extracard .callicon { color: var(--muted); }
+  .extracard .callicon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .extracard .who { color: var(--fg); }
+  .extracard .exbody { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; padding-bottom: 6px; }
+  .extracard .exthumbbtn { display: block; width: 64px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: zoom-in; }
+  .extracard .exthumbbtn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .extracard .exlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 0.8rem; }
+  .extracard .exlist button { width: 100%; padding: 3px 6px; margin-left: -6px; border: none; border-radius: 6px; background: none; color: var(--fg); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .extracard .exlist button:hover { background: var(--soft); }
+  .extracard .exlist .muted { padding: 3px 0; }
+  .deskcard.callout { position: absolute; left: 0; right: 0; margin: 0; gap: 6px; padding: 9px 12px 6px; cursor: default; }
+  .deskcard.callout.picked { border-color: color-mix(in srgb, var(--fg) 35%, var(--line)); }
+  .calltop span.avatar { background: var(--who, var(--soft)); color: #fff; }
+  .calltop { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.82rem; }
+  .calltop .who { flex: none; font-weight: 650; }
+  .calltop .when { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .calltop .avatar { width: 22px; height: 22px; flex: none; font-size: 0.7rem; }
+  .callicon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); }
+  .callicon .pin { margin: 0; width: 8px; height: 11px; }
+  .callnote { margin: 0; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .callacts { display: flex; align-items: center; gap: 2px; margin: 0 -6px 0 0; }
+  .callacts .grow { flex: 1; }
+  .callacts button { border: none; padding: 5px; border-radius: 8px; line-height: 0; background: none; color: var(--muted); }
+  .callacts button:hover { background: var(--soft); color: var(--fg); }
+  .callacts svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .callacts .callplay { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: 0.75rem; font-weight: 650; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .callacts .callplay svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
+  .deskmore { display: inline-flex; gap: 6px; }
+  .deskchip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; background: var(--card); color: var(--muted); }
+  .deskchip:hover { color: var(--fg); }
+  .calledit { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+  .calledit .grow { flex: 1; }
+  .calledit .count { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .calledit button { padding: 6px 12px; font-size: 0.85rem; }
+  .deskcard.callout.editing { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); }
+  /* The quotes in the text (follow.js): each whole quote lit in its reader's colour (highlights made
+     there, deepening where quotes overlap), a bookmark over the word it was made at, and the start
+     and end of the quote whose card is pointed at or picked. */
+  /* the bookmarks, part of the text: the height of its letters, before the word each was made at */
+  .followtext .textpin { position: relative; white-space: pre; }
+  .followtext .textpin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.6em; height: 0.92em; transform: translate(-55%, -54%); background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .qmark { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .qmark.key { width: 0; }
+  .qmark.key .pin { position: absolute; top: -9px; left: -4px; width: 8px; height: 11px; margin: 0; color: inherit; }
+  .qmark.edge { width: 2px; border-radius: 1px; }
+  .qmark.edge.start { margin-left: -2px; }
+  /* Editing a quote in the text (follow.js): the passage as it was read, in its type, with the quote
+     lit; the editor's shortcuts, + and bar give way to the card's Cancel and Save (desk/layout.js). */
+  .followtext .trimmer { max-width: 62ch; display: block; }
+  .followtext .passage { font-size: 1.14rem; line-height: 1.75; }
+  .followtext .passage p { margin: 0 0 1em; }
+  .followtext .w { color: var(--fg); opacity: 0.78; }
+  .followtext .w.in { opacity: 1; }
+  .followtext .trimmer > p.muted, .followtext .trimmer .presets, .followtext .trimmer .more, .followtext .trimmer .trimbar { display: none; }
+  html.editing #followBack { display: none; }   /* the room below the reading would hold Save and Cancel up: sticky stops at the padding */
+
+  /* Books | Quotes, under the library's heading, and the Quotes view (js/wall.js): every book's
+     bookmarks, newest first, in as many columns as fit. Wider than the book list on a big screen. */
+  /* On a phone the switch sits at the end of the storage line, under Settings */
+  .libsub { display: flex; align-items: center; gap: 10px; margin-top: 4px; min-height: 30px; }
+  .libsub #storage { margin: 0; min-width: 0; white-space: nowrap; align-self: center; }
+  .libhead h1 > span { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .libsub #storageText { flex: none; }
+  .libsub #storageVer { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Books | Quotes as two words with a line under the one showing, which slides across to the other */
+  #libSwitch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin-left: auto; margin-right: -6px; padding: 0; background: none; border-radius: 0; }
+  #libSwitch[hidden] { display: none; }
+  #libSwitch button { padding: 4px 10px 11px; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.02;   /* the size of the BorkMark title */ display: inline-flex; justify-content: center; align-items: center; gap: 6px; background: none; box-shadow: none; color: var(--muted); }
+  #libSwitch button[aria-pressed="true"] { background: none; box-shadow: none; color: var(--fg); }
+  #libSwitch::after { content: ""; position: absolute; left: 0; bottom: 2px; box-sizing: border-box; width: 50%; height: 2px; padding: 0 10px; background: var(--accent); background-clip: content-box; border-radius: 2px; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+  #libSwitch:has(#libQuotes[aria-pressed="true"])::after { transform: translateX(100%); }
+  @media (prefers-reduced-motion: reduce) { #libSwitch::after { transition: none; } }
+  /* a phone: the version under the storage line, and the switch beside the two */
+  @media (max-width: 639px), (max-height: 559px) {
+    /* the version first, then the pie with the storage beside it (the chip's width goes to the text's column, not the pie's) */
+    .libsub #storage { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 7px; row-gap: 7px; }
+    .libsub #storageVer { grid-row: 1; grid-column: 1 / -1; justify-self: start; margin-left: 0; max-width: 100%; }
+    .libsub #storageVer[hidden] { display: none; }   /* put away by a tap on the name (library.js): the storage line alone, centred beside the switch */
+    .libsub #storage:has(#storageVer[hidden]) > * { grid-row: 1; }   /* no empty row above it */
+    .libsub #storagePie { grid-row: 2; }
+    .libsub #storageText { grid-row: 2; }
+  }
+  .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
+  .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
+  html.wall main#library { max-width: 1180px; }
+  html.wall .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
+  /* beside the strip (desk/libbar.js) the library fills the window instead, after the rules above so it wins */
+  html.desklib main#library { max-width: none; }
+  html.desklib .libhead { padding-left: 24px; padding-right: 24px; }
+  #wall { padding-bottom: 24px; }
+  /* One row: a round search button, the filters (scrolling sideways) and Mark these as seen. The
+     button opens into the field, over the row, until Cancel. */
+  .wallrow { display: flex; align-items: center; gap: 8px; margin-top: 0; min-height: 40px; }   /* first on a phone: right under the heading, where it pins */
+  /* the search and the filters stay under the library's heading as the quotes scroll (--libhead, the
+     heading's height, kept by wall.js), on the page's colour so the cards pass under them; not while a
+     card is trimmed in place, whose own shortcuts pin there */
+  .wallrow { position: sticky; top: var(--libhead, 0px); z-index: 2; margin-inline: -4px; padding: 6px 4px; background: var(--bg); box-shadow: 0 -10px 0 var(--bg); }   /* its colour reaching up under the heading, so no line of a card shows between the two */
+  .wallrow::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none; background: linear-gradient(var(--bg), transparent); }
+  #wall.editing .wallrow { position: static; box-shadow: none; }
+  #wall.editing .wallrow::after { display: none; }
+  /* Trimming a quote in its card (a phone; wall.js sets .editing): that card alone, in the list's
+     flow, so the page scrolls only as far as it, until Save or Cancel */
+  #wall.editing #wallList { height: auto !important; }
+  #wall.editing #wallList > .wallcard:not(.trimming) { display: none; }
+  #wall.editing #wallList > .wallcard.trimming { position: relative; left: auto !important; top: auto !important; width: auto; }
+  .wallround { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--fg); }
+  .wallround svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* Mark these as seen: a floating button at the bottom right, above the mini player (wall.js moves it
+     out of the filters, so nothing pinned holds it) */
+  #wallAllSeen { position: fixed; z-index: 3; right: 16px; bottom: calc(var(--libfoot, 0px) + 16px - var(--fixdrop, 0px)); display: inline-flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 20px 0 16px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 1rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); animation: fadein 0.2s; }
+  #wallAllSeen[hidden] { display: none; }
+  #wallAllSeen svg { width: 24px; height: 24px; stroke-width: 2.2; }
+  html.typing #wallAllSeen { display: none; }
+  #wallSearch { display: none; background: var(--card); }   /* white, as the round button it opens from */
+  #wallSearch:focus-visible { outline: none; }   /* open, with its caret, it plainly has the focus */
+  .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
+  /* Searching, the field takes two thirds of the row and the filters keep the rest, the ones
+     chosen first, so it is plain what is being searched */
+  #wall.searching #wallSearch { display: block; flex: 5 1 0; animation: wallopen 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  #wall.searching .wallfilters { flex: 3 1 0; }
+  #wall.searching .wallpill[aria-pressed="true"] { order: -1; }
+  #wall.searching .wallbook > :not(.thumb) { display: none; }   /* a chosen book: just its cover */
+  #wall.searching .wallbook { padding: 4px; }
+  #wall.searching .wallpill:not(.wallbook) { padding: 5px 10px; }
+  #wall.searching #wallSearchBtn, #wall.searching .wallsep, #wall.searching #wallAllSeen, #wall.searching #wallSort { display: none; }
+  #wallSort.on { color: var(--accent); }   /* an order other than newest first */
+  /* Opening or closing a quote (flip in wall.js): a view transition moves and sizes every card in
+     view to its new place; each card's picture keeps its own size, pinned at its top left and
+     cropped by the card, so the text is never stretched, and the old fades into the new. */
+  /* …while the heading, the filters and the mini player are snapshots of their own, which stand still
+     and stay over the cards (painted later, as they are on the page) */
+  html.wallflip .libhead { view-transition-name: wallhead; }
+  html.wallflip .wallrow { view-transition-name: wallrow; }
+  html.wallflip #libFoot { view-transition-name: wallfoot; }
+  html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot),
+  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-new(wallhead), html.wallflip::view-transition-old(wallrow),
+  html.wallflip::view-transition-new(wallrow), html.wallflip::view-transition-old(wallfoot), html.wallflip::view-transition-new(wallfoot) { animation: none; }
+  /* The old picture of each is never hidden: while the cards are laid out again (a moment, on a phone) it is all
+     there is, and hiding it took the heading, the filters and the mini player off the screen. The new is drawn
+     over it, both solid and not blended, so there is no double image. */
+  html.wallflip::view-transition-old(wallhead), html.wallflip::view-transition-new(wallhead), html.wallflip::view-transition-old(wallrow),
+  html.wallflip::view-transition-new(wallrow), html.wallflip::view-transition-old(wallfoot), html.wallflip::view-transition-new(wallfoot) { opacity: 1; mix-blend-mode: normal; }
+  html.wallflip::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }   /* eased in and out, unhurried */
+  html.wallflip::view-transition-image-pair(*) { overflow: clip; border-radius: 14px; }
+  html.wallflip::view-transition-image-pair(wallhead), html.wallflip::view-transition-image-pair(wallrow), html.wallflip::view-transition-image-pair(wallfoot) { border-radius: 0; }
+  /* the snapshots are layered in the page's order, where the heading comes before the cards: these go on top */
+  html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot) { z-index: 2; }
+  html.wallflip::view-transition-image-pair(root) { border-radius: 0; }
+  html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.4s; animation-timing-function: ease-in-out; }
+  @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+  @media (prefers-reduced-motion: reduce) { #wall.searching #wallSearch { animation: none; } }
+  /* Closing (wall.js): a view transition takes the field back into the round button, and slides
+     the filters back to their places. Each piece is cropped, not stretched, as it changes size. */
+  html.wallvt #wallSearch, html.wallvt #wallSearchBtn { view-transition-name: wallsearch; }   /* only one shows at a time */
+  html.wallvt #wallAllSeen { view-transition-name: wallseen; }
+  html.wallvt .wallsep { view-transition-name: wallsep; }
+  html.wallvt .wallpill { view-transition-name: var(--vt); view-transition-class: wallpill; }
+  ::view-transition-group(*) { animation-duration: 0.26s; animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1); }
+  ::view-transition-group(wallsearch), ::view-transition-group(*.wallpill) { overflow: hidden; border-radius: 999px; }
+  ::view-transition-old(wallsearch), ::view-transition-new(wallsearch), ::view-transition-old(*.wallpill), ::view-transition-new(*.wallpill) {
+    width: 100%; height: 100%; object-fit: none; object-position: left center;
+  }
+  .wallrow .wallfilters { flex: 1; min-width: 0; }
+  .wallfilters { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px 2px 2px;
+    /* faded at whichever end has more to scroll to (--fl, --fr: wall.js) */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 20px)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl, 0px), #000 calc(100% - var(--fr, 20px)), transparent); }
+  .wallfilters::-webkit-scrollbar { display: none; }
+  .wallpill { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--fg); white-space: nowrap; }
+  .wallpill[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .wallpill[aria-pressed="true"] .muted { color: inherit; opacity: 0.8; }
+  .wallbook { padding-left: 4px; }
+  .wallbook .thumb { width: 22px; border-radius: 50%; }
+  .wallbookname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+  .wallsep { flex: none; width: 1px; height: 22px; background: var(--line); }
+  /* A masonry (layout in wall.js places each card, and sets the list's height): columns at least
+     324px wide (--cw, worked out there), an opened quote two of them (.wide) when there are two. */
+  #wallList { position: relative; margin-top: 10px; }
+  #wallList > .wallcard { position: absolute; box-sizing: border-box; width: var(--cw, 100%); }
+  #wallList > .wallcard.wide { width: calc(var(--cw) * 2 + 12px); }
+  .wallempty { margin: 40px auto; max-width: 34ch; text-align: center; }
+  .wallcard { display: grid; gap: 7px; margin: 0; padding: 10px 13px 4px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; transition: opacity 0.2s, transform 0.2s; }
+  .wallcard.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .wallcard.leaving { opacity: 0; transform: scale(0.96); }
+  /* Editing in a card, as in the Bookmarks sheet: brought into view under the library's heading,
+     its shortcuts pinned there, and Cancel and Save held above the mini player (--libfoot, wall.js). */
+  .wallcard { scroll-margin-top: calc(var(--libhead, 101px) + 12px); }   /* under the heading, however tall (a notice in it) */
+  .wallcard.flash { animation: justEdited 1.6s ease-out; }
+  .wallcard .trimmer .presets { top: calc(var(--libhead, 101px) - 1px); margin-inline: -13px; padding-inline: 13px; }
+  .wallcard .trimbar { bottom: calc(var(--libfoot, 0px) + 12px); margin-inline: 0; padding: 8px; }   /* on the text's own edges, the same room all round */
+  .wallcard .trimbar .count { padding-left: 6px; line-height: 1.25; }
+  .wallcard.trimming { padding-bottom: 12px; }
+  /* On a wide screen a quote is trimmed in a dialog about a book's width (wall.js), its passage
+     scrolling under a heading that says which bookmark it is. */
+  #editDlg { width: min(640px, calc(100vw - 48px)); max-height: min(88vh, 920px); padding: 0; overflow: hidden; }   /* as tall as its text, up to that */
+  #editDlg[open] { display: flex; flex-direction: column; animation: edit-in 0.22s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  #editDlg.closing { animation: edit-out 0.16s ease-in forwards; }
+  @keyframes edit-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+  @keyframes edit-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  .edithead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); }
+  #editThumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; display: block; background-color: var(--soft); }
+  #editThumb[src] { width: auto; max-width: 40px; object-fit: contain; background-color: transparent; }
+  .editbody { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 28px 16px; overscroll-behavior: contain; }
+  #editBody .trimmer .presets { top: -14px; margin-inline: -28px; padding-inline: 28px; }
+  #editBody .passage { font-size: 1.1rem; line-height: 1.7; }
+  .walltop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  #wall .thumb { aspect-ratio: 1; object-fit: cover; display: block; background-color: var(--soft); }
+  .walltop .thumb { width: 30px; border-radius: 5px; }
+  .wallwhere { display: grid; min-width: 0; line-height: 1.25; }
+  .wallwhere b, .wallwhere span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wallwhere b { font-size: 0.84rem; }
+  .wallwhere span { font-size: 0.74rem; }
+  .wallcard .playpill { font-size: 0.8rem; }
+  .wallcard .quote { font-size: 0.94rem; line-height: 1.5; }
+  .wallcard .quote.heard { font-size: 0.86rem; }
+  .wallcard .marknote { font-size: 0.84rem; padding: 7px 10px; }
+  .wallcard .quote.clamped { -webkit-line-clamp: 7; }
+  .wallwait { margin: 0; font-size: 0.85rem; }
+  .wallfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
+  .wallfoot .acts button { padding: 6px; }
+  .wallfoot .acts svg { width: 20px; height: 20px; }
+  .wallseen { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border: none; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+  .wallseen svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wallseen:active { transform: scale(0.94); }
+  @media (prefers-reduced-motion: reduce) { .wallcard { transition: none; } }
+
+  /* Covers keep their own shape: an ebook's tall cover is not cut to a square. The box is the
+     usual height and as wide as the picture needs (up to square); with no picture yet, square. */
+  .book .thumb[src] { height: 64px; width: auto; max-width: 64px; aspect-ratio: auto; justify-self: center; background: none; }
+  #cover[src] { width: auto; height: auto; max-width: min(100cqw, 340px); max-height: min(100cqh, 340px); aspect-ratio: auto; }
+  #miniCover[src] { width: auto; max-width: 44px; background: none; }
+  .walltop .thumb[src] { width: auto; height: 30px; max-width: 30px; aspect-ratio: auto; justify-self: center; background-color: transparent; }
+
+  /* A wide screen's library: no Books | Quotes switch. The books are a shelf along the top, each
+     cover the same height and its own width, the title and author under it; Add sits at its end,
+     and the quotes fill the page below. */
+  @media (min-width: 640px) and (min-height: 560px) {
+    main#library { max-width: 1180px; }
+    .libhead { padding-left: max(16px, calc((100vw - 1180px) / 2)); padding-right: max(16px, calc((100vw - 1180px) / 2)); }
+    main#library:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-content: start; }
+    #library > * { grid-column: 1 / -1; }
+    #books { grid-column: 1; grid-row: 3; display: flex; gap: 20px; overflow-x: auto; margin-top: 29px; padding: 4px 4px 10px; scrollbar-width: thin; }
+    #books > li { flex: none; width: auto; }
+    #books .book { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: none; border: none; border-radius: 0; text-align: left; }
+    #books .book .thumb { width: 150px; height: 150px; border-radius: 6px; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45); align-self: flex-start; }
+    #books .book .thumb[src] { width: auto; max-width: 150px; justify-self: auto; }
+    /* Covers only: the title and author are for screen readers (and show on hover, as the
+       button's title), and the progress bar is as wide as the cover. */
+    #books .book > div { padding-top: 8px; }
+    #books .book .name, #books .book .muted { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #books .book .bar { margin-top: 0; }
+    #books > li .book:hover .thumb { transform: translateY(-3px); }
+    #books .book .thumb { transition: transform 0.18s; }
+    #addZone { grid-column: 2; grid-row: 3; flex: none; min-height: 0; align-content: start; padding: 4px 0 0; margin-top: 18px; }
+    #library:has(#books:empty) #addZone { grid-column: 1 / -1; min-height: 50vh; align-content: center; }
+    #addZone #addBtn { width: 112px; height: 150px; border-radius: 6px; background: none; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
+    #addZone #addBtn svg { width: 36px; height: 36px; }
+    #addZone #addBtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    #books .book .more { display: none; }
+    #wall { grid-row: 4; border-top: 1px solid var(--line); }
+    /* From 900 px the field is in the heading (wall.js); narrower, it is the phone's round button
+       at the start of the filters. */
+    @media (min-width: 900px) { #wallSearchBtn { display: none !important; } }
+    .wallrow { margin-top: 12px; }
+    @media (min-width: 900px) {
+    }
+    #libSearchSlot #wallSearch { display: block; }
+
+    /* One row of heading: Borky, the quote search, the notices, then storage and Settings at
+       the right. The name is left to the heading's label: the shelf and the quotes get the room. */
+    .libhead { display: flex; align-items: center; gap: 18px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
+    .libhead > .row, .libhead > .libsub { display: contents; }
+    .libhead h1 { font-size: 1.3rem; line-height: 1; gap: 6px; }
+    .libhead h1 br { display: none; }   /* BorkMark on one line */
+    .libhead .borky { height: 1.9rem; }
+    #libSearchSlot { order: 1; flex: 0 1 420px; min-width: 150px; }
+    #libSearchSlot .textfield { width: 100%; min-height: 40px; padding: 8px 14px; }
+    .libsub #storage { order: 2; margin: 0 0 0 auto; }
+    #settingsBtn { order: 4; }
+    #books { margin-top: 17px; }
+    #books .book .thumb { width: 128px; height: 128px; }
+    #books .book .thumb[src] { max-width: 128px; }
+    #addZone { margin-top: 6px; }
+    #addZone #addBtn { height: 128px; width: 96px; }
+    /* Notices, as a desktop app gives them. Work going on is a quiet line in the heading, after
+       the search field: a small spinner and the words, no pill. A passing message ("Copied") rises
+       from the foot of the window, above the mini player. */
+    html:not(.has-bar):not(.pulling) #busy {
+      --notice-x: 0px; left: var(--busy-left, 50%); top: calc(19px + env(safe-area-inset-top)); transform: none; max-width: 300px;
+      padding: 0; background: none; color: var(--muted); box-shadow: none; font-size: 0.85rem; gap: 8px;
+    }
+    html:not(.has-bar):not(.pulling) #busy .spin { border-color: color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--muted); }
+    html:not(.has-bar):not(.pulling) #toast { --notice-x: 0px; top: auto; bottom: calc(var(--foot, 24px) + 16px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 420px; }
+    html:not(.has-bar):not(.pulling) #toast.show { transform: translate(-50%, 0); }
+    body.has-mini { --foot: 76px; }
+  }
   #addBtn {
     width: 104px; height: 104px; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center;
     background: var(--soft); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent);
   }
   #addBtn svg { width: 50px; height: 50px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-  #libFoot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--bg); }
+  #libFoot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--bg); translate: 0 var(--fixdrop, 0px); }   /* --fixdrop: screens.js, when iOS lays it out too high */
   /* whichever is lowest fills the strip under the home indicator with its own color */
-  #libFoot::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; background: linear-gradient(to top, var(--bg), transparent); pointer-events: none; }
+  /* a soft shadow cast up over the page where it ends, not a fade to the page's colour (which looked like a white haze) */
+  html:not(.desklib) #libFoot { box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1); }
+  @media (prefers-color-scheme: dark) { html:not(.desklib) #libFoot { box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.55); } }
   body:not(.has-bar) { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 
   /* long text slides back and forth instead of being cut off */
@@ -294,7 +897,75 @@
   #chapterBtn .chev { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #chapterBtn:disabled .chev { display: none; }
   #chapterBtn:disabled { opacity: 1; color: var(--muted); }
-  #scrub { margin-top: 10px; }
+  /* The timeline (timeline.js), everywhere: the slider is only its handle, unseen, and the line, how
+     far along it is, the handle and the chapter's bookmarks and pictures are drawn under it
+     (#deskTicks, its --f copied from the slider's), so a bookmark never cuts across the handle.
+     --half is half the slider's own handle (Chromium put its handle a few pixels off where it says
+     it is, so the dot is drawn from the same place as the lines). */
+  .scrubwrap { position: relative; margin-top: 18px; --cut: var(--bg); --half: 13px; --gap: 14px; --line-w: 6px; }
+  #scrub { position: relative; z-index: 1; display: block; }
+  #scrub::-webkit-slider-runnable-track { background: transparent; }
+  #scrub::-moz-range-track, #scrub::-moz-range-progress { background: transparent; }
+  #scrub::-webkit-slider-thumb { opacity: 0; box-shadow: none; }
+  #scrub::-moz-range-thumb { opacity: 0; }
+  #deskTicks { position: absolute; inset: 0; pointer-events: none; z-index: 2; --at: calc(var(--half) + var(--f, 0) * (100% - 2 * var(--half))); }
+  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: calc(16px - var(--line-w) / 2); height: var(--line-w); border-radius: calc(var(--line-w) / 2); }
+  #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - var(--gap) - 2px)); background: var(--accent); }
+  #deskTicks::before { left: calc(var(--at) + var(--gap)); right: 2px; background: var(--line); }
+  #deskTicks .dot { position: absolute; z-index: 2; top: 16px; left: var(--at); width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.12s; }
+  html.desk #deskTicks .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+  #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it */
+  html:not(.desk) #deskTicks .tick.bm { padding: 8px 6px; }   /* on a phone, bigger targets, for the tap that shows what each is */
+  html:not(.desk) #deskTicks .tick.fig { padding: 6px; background: none; }
+  html:not(.desk) #deskTicks .tick.fig svg { background: var(--cut); border-radius: 4px; }
+  /* a bookmark's quote over the timeline (timeline.js): beside it with a mouse, across the screen on a phone */
+  .ticktip { position: fixed; z-index: 30; left: 12px; right: 12px; max-height: min(50dvh, var(--room, 100dvh)); overflow: auto; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22); font-size: 0.95rem; line-height: 1.4; }
+  .ticktip[hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) { .ticktip { right: auto; width: 340px; max-height: var(--room, none); padding: 10px 12px; font-size: 0.86rem; pointer-events: none; } }
+  @media (min-width: 700px) and (hover: none) { .ticktip { left: 50%; right: auto; width: 440px; transform: translateX(-50%); } }   /* a tablet: not the whole width */
+  .ticktip .tiphead { font-size: 0.8rem; margin-bottom: 4px; }
+  .ticktip .tipquote { margin: 0; font-family: Georgia, "Iowan Old Style", serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tipquote { -webkit-line-clamp: 4; } .ticktip .tipnote { -webkit-line-clamp: 2; } }
+  .ticktip .tippic { margin-top: 8px; border-radius: 8px; overflow: hidden; background: var(--soft); min-height: 60px; display: grid; place-items: center; width: 100%; padding: 0; border: none; cursor: zoom-in; }
+  .ticktip .tippic img { display: block; max-width: 100%; max-height: min(40dvh, 320px); object-fit: contain; }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tippic img { max-height: 200px; } }
+  .ticktip .tipnote { margin: 6px 0 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  /* several to choose from: a row each */
+  .ticktip.choose { pointer-events: auto; padding: 6px; max-height: min(60dvh, var(--room, 100dvh)); overflow: auto; }
+  .ticktip .tipopt { display: block; width: 100%; padding: 12px 10px 12px 12px; border: none; border-radius: 9px; background: none; text-align: left; font: inherit; color: inherit; }
+  .ticktip .tipopt + .tipopt { margin-top: 3px; box-shadow: 0 -2px 0 -1px var(--line); }
+  .ticktip .tipopt:active { background: var(--soft); }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tipopt:hover { background: var(--soft); } }
+  .ticktip .tipopt .tipquote { -webkit-line-clamp: 3; line-height: 1.45; }
+  .ticktip .tipopt .tiphead { margin-bottom: 6px; }
+  .ticktip .tipopt .tipnote { margin-top: 6px; }
+  .ticktip .tipopt .tipnote { -webkit-line-clamp: 1; }
+  .ticktip .tippic.small { min-height: 0; width: 96px; }
+  .ticktip .tippic.small img { max-height: 72px; }
+  /* kept at the foot of the preview while a tall picture scrolls under it */
+  .ticktip .tipgo { position: sticky; bottom: 0; display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  /* a bookmark's way to its card, where it is trimmed and noted (a phone only) */
+  /* a phone's single preview: Open in Bookmarks and Jump here side by side, one size, pinned at the foot */
+  .ticktip .tipacts { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: 10px; background: var(--card); box-shadow: 0 -12px 12px -2px var(--card), 0 12px 0 0 var(--card); }
+  .ticktip .tipacts .tipgo { position: static; flex: 1; margin: 0; box-shadow: none; }
+  .ticktip .tipgo.tipopen { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: inherit; }
+  .ticktip .tiprowopen svg { width: 11px; height: 13px; }
+  /* several: how many, pinned at the top; the foot fades where the list goes on under it */
+  .ticktip .tipcount { position: sticky; top: -6px; z-index: 1; margin: -6px -6px 0; padding: 10px 16px 6px; background: var(--card); color: var(--muted); font-size: 0.85rem; font-weight: 600; display: flex; gap: 14px; }
+  .ticktip .tipcount .n { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .ticktip .tipcount svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 30px; margin: -30px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
+  /* in a list of several, each row's own way there */
+  .ticktip .tipopt { position: relative; }
+  /* a row's buttons, at its top right, the text running beside and under them: the jump solid, as Jump
+     here, and on a phone a bookmark's Open under it, tinted, as Open in Bookmarks */
+  .ticktip .tiprowbtns { float: right; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 86px; margin: 0 0 8px 16px; }
+  .ticktip .tiprowgo { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 7px 12px 7px 10px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ticktip .tiprowgo.tiprowopen { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .ticktip .tiprowgo svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+  @media (hover: hover) and (pointer: fine) { .ticktip .tiprowgo { padding: 3px 8px 3px 6px; font-size: 0.78rem; } .ticktip .tipopt { cursor: pointer; } }
+  html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
+  html:not(.desk) .deskticks .tick.fig svg { width: 15px; height: 15px; }
   .times { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .times > :last-child { text-align: right; }
   #overall { display: inline-flex; align-items: center; gap: 6px; }
@@ -302,7 +973,85 @@
     width: 15px; height: 15px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--muted);
     background: conic-gradient(var(--muted) calc(var(--p, 0) * 1%), transparent 0);
   }
-  .transport { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; }
+  .transport { display: flex; justify-content: center; align-items: center; gap: 22px; margin-top: 10px; position: relative; }
+  /* Back along the jump list: out to the left of the skip buttons, an arrow over the time it goes to. */
+  .transport #jumpBack { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; animation: fadein 0.25s; }
+  .transport #jumpBack[hidden] { display: none; }
+  .transport #jumpBack svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .transport #jumpBack:active { color: var(--fg); }
+  @media (hover: hover) and (pointer: fine) { .transport #jumpBack:hover { background: var(--soft); color: var(--fg); } }
+  html.desk .transport #jumpBack { left: auto; right: 100%; margin-right: 14px; top: calc(50% + 5px); padding: 4px 8px; }
+  html.desk .transport #jumpBack svg { width: 18px; height: 18px; }
+  /* Where you've been (history.js), out to the right of the skip buttons as Back is to the left. */
+  .transport #histBtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; line-height: 1.1; }
+  .transport #histBtn[hidden], html.desk .transport #histBtn { display: none; }   /* the desk has it in the strip */
+  .transport #histBtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .transport #histBtn:active { color: var(--fg); }
+  @media (hover: hover) and (pointer: fine) { .transport #histBtn:hover { background: var(--soft); color: var(--fg); } }
+  /* The drawer: from the right on a phone, over the player, which shows dimmed to its left; on the
+     desk it is a panel (panels.js). Go hangs outside its edge, level with the picked row. */
+  /* In layers: the dialog spans the screen and is see-through; the drawer is drawn on its right
+     (::before), and the heading and the history's column (#histBody) line up with it. The scroller
+     spans the whole width, so Go, in the scrolled content just outside the drawer, moves with its row. */
+  #histDlg { overflow: visible; padding: 0; --dw: min(80vw, 420px); }
+  #histDlg[open] { display: flex; flex-direction: column; }
+  #histDlg:not(.panel) { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: none; border-radius: 0; background: transparent; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #histDlg:not(.panel)[open] { animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #histDlg:not(.panel).closing { animation: drawer-out 0.2s ease-in forwards; }
+  #histDlg.dragging { animation: none; }
+  @keyframes drawer-in { from { transform: translateX(var(--dw)); } }
+  @keyframes drawer-out { to { transform: translateX(100%); } }
+  #histDlg::before { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: var(--dw); background: var(--card); border-left: 1px solid var(--line); }
+  #histDlg .sheethd { position: relative; top: 0; z-index: 1; box-sizing: border-box; width: var(--dw); margin: 0 0 0 auto; padding: 16px 10px 8px 16px; background: none; }
+  #histDlg .sheethd::before { display: none; }   /* no grab handle: it slides from the side */
+  #histDlg .sheethd h2 { margin: 0; font-size: 1.05rem; }
+  #histScroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  #histBody { position: relative; width: var(--dw); margin-left: auto; }
+  /* the history fades out under the heading and at the foot as it scrolls */
+  #histScroll { -webkit-mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); }
+  #histSvg { margin-bottom: 24px; }   /* the last row clear of the fade once scrolled to the end */
+  /* the desk: a panel on the left, Go to its right; the see-through part lets clicks and scrolling through to the page */
+  html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + 84px); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
+  html.desk #histDlg.panel::before { left: 0; right: auto; border-left: none; border-right: 1px solid var(--line); }
+  html.desk #histDlg.panel .sheethd, html.desk #histDlg.panel #histBody { margin: 0 auto 0 0; pointer-events: auto; }
+  html.desk #histDlg.panel #histScroll { scrollbar-width: none; }
+  html.desk #histDlg.panel #histScroll::-webkit-scrollbar { display: none; }
+  #histSvg { display: block; width: 100%; }
+  #histSvg text { font-variant-numeric: tabular-nums; }
+  #histSvg .grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
+  #histSvg .line { fill: none; stroke: url(#histAge); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #histSvg .wedge { fill: url(#histAge); opacity: 0.7; }
+  #histSvg .dash { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
+  #histSvg .tail { stroke: url(#histFade); stroke-width: 2; fill: none; stroke-dasharray: 2 4; }
+  #histSvg .head { fill: var(--accent); }
+  #histSvg .pulse { fill: var(--accent); opacity: 0.2; }   /* while playing it beats with the dot (history.js) */
+  #histSvg .at { fill: var(--fg); font-size: 13px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  #histSvg .ch { fill: var(--muted); font-size: 11.5px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  #histSvg .clock, #histSvg .day { fill: var(--muted); font-size: 10.5px; opacity: 0.85; }
+  #histSvg .day { font-weight: 700; }
+  #histSvg .none { fill: var(--muted); font-size: 13px; }
+  #histSvg .ico { color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #histSvg .ev { cursor: pointer; outline: none; }
+  #histSvg .ev .band { fill: var(--soft); opacity: 0; transition: opacity 0.15s; }
+  #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 0.8; }   /* a hint see-through: the lines show faintly under it */
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.55; } }
+  #histSvg .ev.sel .at { font-weight: 700; }
+  /* on a picked row the labels' outline takes the row's colour, so it doesn't show */
+  #histSvg .ev.sel :is(.at, .ch), #histSvg .ev:focus-visible :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 80%, var(--card)); }
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover:not(.sel) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 55%, var(--card)); } }
+  #histGo { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 11px 6px; border: none; border-radius: 16px; line-height: 1.1; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); transform: translate(calc(-100% - 8px), -50%); animation: histgo 0.18s ease-out; }
+  #histGo[hidden] { display: none; }
+  #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  @keyframes histgo { from { opacity: 0; transform: translate(calc(-100% + 6px), -50%) scale(0.85); } }
+  html.desk #histDlg.panel #histGo { left: 100%; transform: translate(10px, -50%); animation: none; }
+  html.desk #histDlg.panel #histGo svg { transform: scaleX(-1); }
+  @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo { animation: none; } }
+  /* Go to a figure in the audio: the time it is at, and how far that is from here. */
+  .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .figgo b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+  .figgo b svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+  .figgo .muted { font-size: 0.72rem; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .figgo:hover { background: var(--soft); } }
   .transport button { border: none; padding: 8px; border-radius: 50%; line-height: 0; }
   .transport svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .transport text { font: 600 7.5px -apple-system, sans-serif; fill: currentColor; stroke: none; }
@@ -326,7 +1075,7 @@
   #marksDlg::before, #figsDlg::before { display: none; }
   .markshead::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
   .markshead::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 20px; pointer-events: none;
     background: linear-gradient(var(--card), color-mix(in srgb, var(--card) 0%, transparent));
   }
   .markshead h2 { flex: 1; min-width: 0; white-space: nowrap; }
@@ -343,6 +1092,8 @@
   /* While it shows, the heading makes room: Export steps aside, and a long title is cut short. */
   #marksDlg:has(#marksSync:not([hidden])) #marksExport { display: none; }
   .markshead h2 { overflow: hidden; text-overflow: ellipsis; }
+  html.desk #figsDlg .markshead h2 { flex: 1 0 auto; overflow: visible; }   /* "Figures" whole in the narrowest panel: the switch gives way */
+  html.desk #figsDlg .seg button { padding-left: 8px; padding-right: 8px; }
   #marksSync.going { pointer-events: none; animation: sync-going 1.2s ease-in-out infinite alternate; }
   @keyframes sync-going { from { opacity: 1; } to { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) { #marksSync.going { animation: none; opacity: 0.5; } }
@@ -354,10 +1105,15 @@
   .row > .iconbtn.close { flex: none; margin: -8px -8px -8px 0; }
   /* a bookmark that was just edited glows briefly */
   /* fills the bookmark's own strip, from the divider above it to the one below */
-  .mark.flash { animation: justEdited 1.6s ease-out; }
+  .mark.flash { animation: justEditedWide 1.6s ease-out; }
   @keyframes justEdited {
     0%, 25% { background: color-mix(in srgb, var(--fg) 9%, var(--rest)); }
     100% { background: var(--rest); }
+  }
+  /* …out to the sheet's edges, over its 16px padding on either side (a shadow either side, the same shade) */
+  @keyframes justEditedWide {
+    0%, 25% { background: color-mix(in srgb, var(--fg) 9%, var(--rest)); box-shadow: -16px 0 0 color-mix(in srgb, var(--fg) 9%, var(--rest)), 16px 0 0 color-mix(in srgb, var(--fg) 9%, var(--rest)); }
+    100% { background: var(--rest); box-shadow: -16px 0 0 var(--rest), 16px 0 0 var(--rest); }
   }
   @media (prefers-reduced-motion: reduce) { .mark.flash { animation-duration: 0.01s; } }
   .seg { display: inline-grid; grid-auto-flow: column; flex: none; background: var(--soft); border-radius: 10px; padding: 3px; }
@@ -394,12 +1150,46 @@
   .marknote[role="button"] { cursor: pointer; }
   .noteedit { display: grid; gap: 8px; }
   .noteedit textarea { resize: none; line-height: 1.45; }
+  #feedbackText { resize: none; line-height: 1.45; display: block; }
+  /* A label as GitHub draws it: a pill in the label's own colour (--c), with dark or light words
+     by how bright that is; in the dark, tinted instead of filled, as GitHub does there. */
+  .ghlabel { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: var(--c); color: #1c1b19; font-size: 0.78rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+  .ghlabel.deep { color: #fff; }
+  .ghlabel.pale { border-color: var(--line); }   /* nearly white: an edge, to be seen on the page */
+  @media (prefers-color-scheme: dark) {
+    .ghlabel, .ghlabel.deep { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 65%, #fff); }
+  }
+  /* Send, then the label beside it: a pill of one width whatever it says, which takes the chosen
+     label's colours. What happened is said underneath. */
+  .feedbackrow { align-items: stretch; }   /* wraps: "Sent" (#feedbackDone) takes a line of its own underneath */
+  .feedbackrow #feedbackSend { border: 1px solid transparent; }
+  #feedbackLabel { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 9.5rem; padding: 10px 14px 10px 16px; border-radius: 999px; font-size: 0.9rem; white-space: nowrap; }
+  #feedbackLabel:not(.ghlabel) { color: var(--muted); }
+  #feedbackLabel::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); }
+  /* With a mouse, in the narrow panel: smaller and less padded, so the row fits whatever the label. */
+  html:is(.desk, .desklib) .feedbackrow { gap: 6px; }
+  html:is(.desk, .desklib) .feedbackrow #feedbackSend { padding: 7px 14px; font-size: 0.88rem; }
+  html:is(.desk, .desklib) #feedbackLabel { width: 8.6rem; padding: 7px 10px 7px 13px; font-size: 0.85rem; }
+  html:is(.desk, .desklib) #feedbackLink { gap: 5px; font-size: 0.85rem; }
+  html:is(.desk, .desklib) #feedbackLink svg { width: 16px; height: 16px; }
+  html:is(.desk, .desklib) #feedbackText { font-size: 0.92rem; padding: 8px 10px; }
+  /* The other way, at the end of the row: writing the issue on GitHub oneself. */
+  #feedbackLink { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 0 2px; color: var(--muted); font-size: 0.9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  #feedbackLink svg { width: 18px; height: 18px; fill: currentColor; }
+  #feedbackLink:active { color: var(--fg); }
+  #feedbackDone { flex-basis: 100%; }
+  #feedbackDone:empty { display: none; }
+  /* Sent: a tinted panel with a tick, and the link to the issue at its end. */
+  #feedbackDone.sent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 11px 12px; border-radius: 10px; background: var(--tint); color: var(--fg); font-size: 0.9rem; font-weight: 600; animation: fadein 0.25s; }
+  #feedbackDone.sent svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #feedbackDone.sent a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  #menu button .labelwhat { display: block; white-space: normal; color: var(--muted); font-size: 0.8rem; font-weight: 400; margin-top: 2px; }
   .noteedit .row { gap: 8px; }
   .who { color: var(--accent); font-weight: 600; }
   /* the bookmark point is a thin tick, and its sentence is lightly marked */
   .pin { display: inline-block; width: 0.62em; height: 0.92em; margin: 0 0.22em 0 0.12em; vertical-align: -0.1em; color: var(--accent); }
   .pin svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
-  .pinned { background: linear-gradient(transparent 62%, var(--tint) 62%); }
+  .pinned { }   /* the sentence a bookmark was made in: no longer singled out; the bookmark shows the place */
   .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0; }
   .chip {
     display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; padding: 3px 9px; border-radius: 999px;
@@ -441,6 +1231,9 @@
   /* trimming a quote, inside its card */
   .trimmer { display: grid; gap: 10px; }
   .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* The shortcuts stay in reach while the passage scrolls: pinned under the chapter heading
+     (which pins at 48px and is 44px tall), just behind it. */
+  .trimmer .presets { position: sticky; top: var(--presets-top, 91px); z-index: 1; margin: -6px 0 -8px; padding: 6px 0 8px; background: var(--card); }
   .presets button { padding: 7px 12px; border-radius: 999px; font-size: 0.85rem; }
   .presets button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
   /* a plain "+" above and below the text brings in more of the book */
@@ -453,8 +1246,16 @@
   .passage p { margin: 0 0 0.7em; }
   .w { color: var(--muted); opacity: 0.65; padding: 1px 0; cursor: pointer; white-space: pre-wrap; }
   .w.in { color: var(--fg); opacity: 1; background: var(--tint); }
-  .sent.anchor { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .passage .pin { opacity: 1; }
+  /* The bookmark's mark can be moved (trim.js): dragged, on a target wider than it looks, or with
+     the arrow keys. While it is dragged it fades, and a copy shows where it would go. */
+  .passage .keypin { position: relative; z-index: 2; cursor: grab; touch-action: none; border-radius: 3px; transition: translate 0.15s cubic-bezier(0.3, 0.7, 0.3, 1), filter 0.15s; }   /* above the handles where they meet */
+  .passage .keypin::before { content: ""; position: absolute; inset: -10px -9px; }
+  /* lifted, with a shadow, under a mouse and while pressed: it can be picked up */
+  .passage .keypin:hover, .passage .keypin:active, .passage .pinghost.up { translate: 0 -5px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.28)); }
+  .passage.pinning .keypin { opacity: 0; transition: none; }
+  .passage .pinghost { position: absolute; left: 0; top: 0; z-index: 3; margin: 0; pointer-events: none; transition: translate 0.15s cubic-bezier(0.3, 0.7, 0.3, 1), transform 0.08s ease-out, filter 0.15s; }
+  @media (prefers-reduced-motion: reduce) { .passage .keypin, .passage .pinghost { transition: none; } }
   /* drag handles: a bar at each edge of the quote with a knob, on a touch target wider than it looks */
   /* placed with transform (set from script), so following a finger never re-lays-out the text */
   .handle { position: absolute; left: 0; top: 0; width: 36px; margin-left: -18px; touch-action: none; cursor: grab; z-index: 1; }
@@ -465,6 +1266,29 @@
   .handle::after { transition: transform 0.12s; }
   .handle.dragging::after { transform: scale(1.3); }
   .passage.settling .handle { transition: transform 0.18s; }   /* glide to the sentence boundary on release */
+  /* With a mouse (trim.js): the handles show as scissors when the pointer comes near; pointing at
+     the text previews what a click would do, with a + where the quote would grow to, or the
+     scissors where it would be cut. */
+  .passage.mouse { cursor: pointer; }   /* a click anywhere in the text does something (the nearest word) */
+  .handle:hover { cursor: grab; }
+  html.grabbing, html.grabbing * { cursor: grabbing !important; }   /* while an edge or the mark is dragged */
+  .passage.mouse .handle { opacity: 0; transition: opacity 0.15s; }
+  .passage.mouse .handle.near, .passage.mouse .handle.dragging, .passage.mouse .handle:focus-visible { opacity: 1; }
+  .passage.mouse .handle:not(.near):not(.dragging) { pointer-events: none; }   /* hidden, it doesn't cover the words around it */
+  .passage.mouse .handle::after { left: 7px; width: 22px; height: 22px; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4'/%3E%3C/svg%3E") center / 13px no-repeat; }
+  .passage.mouse .handle.start::after { top: -22px; }
+  .passage.mouse .handle.end::after { bottom: -22px; }
+  .w.add { color: var(--fg); opacity: 0.9; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .w.in.cut { color: var(--muted); opacity: 0.75; background: color-mix(in srgb, var(--accent) 5%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+  .trimhint {
+    position: absolute; left: 0; top: 0; z-index: 2; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgba(0, 0, 0, 0.18);
+    pointer-events: none; opacity: 0; scale: 0.6; transition: opacity 0.12s, scale 0.12s;
+  }
+  .trimhint.on { opacity: 1; scale: 1; }
+  .trimhint svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .trimhint.cutting { background: var(--accent); color: var(--accent-fg); }
+  @media (prefers-reduced-motion: reduce) { .trimhint, .passage.mouse .handle { transition: none; } }
   /* Cancel and Save float over the text as their own rounded bar, clear of the sheet's bottom edge */
   .trimbar {
     position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -600,6 +1424,12 @@
   #gotGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
   #addPaste { display: flex; margin: 14px auto 0; padding: 7px 13px; font-size: 0.85rem; }   /* a chip, centred under the rows */
   #addPaste[hidden] { display: none; }
+  /* nothing to take from the clipboard: the chip says so itself, shakes once, and fades back to what it was */
+  #addPaste, #addPasteText { transition: color 0.4s, border-color 0.4s, opacity 0.25s; }
+  #addPaste.no { color: var(--warn); border-color: var(--warn); animation: nope 0.4s; }
+  #addPaste.fading #addPasteText { opacity: 0; }
+  @keyframes nope { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+  @media (prefers-reduced-motion: reduce) { #addPaste.no { animation: none; } }
   #addProgress { margin-top: 16px; height: 6px; border-radius: 3px; }
   #addStatus { margin-top: 8px; min-height: 1.4em; }
   #addGo { width: 100%; margin-top: 8px; padding: 16px; font-size: 1.05rem; }
@@ -614,9 +1444,12 @@
      is measured from inside the sheet's 16px padding, which the negative margin cancels. */
   dialog.pinhead::before { display: none; }
   .sheethd { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 0; padding: 20px 16px 10px; background: var(--card); }
+  /* Safari can leave a pixel of the scrolled list showing above a pinned heading: the heading's
+     colour reaches a little above it to cover that */
+  .sheethd, .markshead { box-shadow: 0 -6px 0 var(--card); }
   .sheethd::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
   .sheethd::after {
-    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; pointer-events: none;
     background: linear-gradient(var(--card), color-mix(in srgb, var(--card) 0%, transparent));
   }
   .sheethead::before {
@@ -683,7 +1516,16 @@
   #figList li + li { border-top: 1px solid var(--line); }
   #figList li { display: flex; align-items: center; gap: 6px; }
   #figList li.upnext { border-left: 3px solid var(--accent); padding-left: 8px; margin-left: -11px; }
-  .figrow { flex: 1; min-width: 0; border: none; border-radius: 0; padding: 12px 2px; text-align: left; }
+  .figrow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: none; border-radius: 0; padding: 10px 2px; text-align: left; }
+  .figthumb { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: var(--soft); color: var(--muted); }
+  .figthumb img { width: 100%; height: 100%; object-fit: cover; }
+  .figthumb.table, .figthumb.page { background: #fff; border: 1px solid var(--line); }
+  .figthumb.page img { object-position: top; }
+  /* A table drawn small where a picture would go: the table at three times the box's width, scaled to a third (a fifth in the list's small box). */
+  .tablemini { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: var(--card); pointer-events: none; text-align: left; }
+  .tablemini > .figscroll { position: absolute; left: 0; top: 0; width: 300%; overflow: hidden; transform: scale(0.3333); transform-origin: 0 0; color: var(--fg); font-weight: 400; }
+  .tablemini .figtable { width: 100%; font-size: 0.85rem; }
+  .figthumb .tablemini > .figscroll { width: 500%; transform: scale(0.2); }
   .figtext { display: grid; min-width: 0; }
   .figcap { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .figtext .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -732,6 +1574,7 @@
   .exthumb { display: block; width: 100%; border-radius: 6px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
   .exthumb img { display: block; width: 100%; height: 100%; object-fit: cover; background: #fff; }
   #figGrid .exthumb { aspect-ratio: 1; display: grid; place-items: center; color: var(--muted); font-size: 0.8rem; }
+  #figGrid .exthumb:has(.tablemini) { display: block; }
   #figGrid .exthumb img { object-fit: contain; }
   div.exhead { cursor: default; }
   #viewTools.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
@@ -739,8 +1582,63 @@
   .pagezoom.big { cursor: zoom-out; }
   .pagezoom.big canvas { width: 240%; max-width: none; }
 
+  /* Add a book, and a shared book's sheet, on a wide screen: a dialog in the middle, not a sheet from the bottom */
+  @media (min-width: 1000px) and (min-height: 560px) {
+    #addDlg, #gotDlg, #leftDlg { margin: auto; height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+    #addDlg::before, #gotDlg::before, #leftDlg::before, #addDlg .sheethd::before, #gotDlg .sheethd::before, #leftDlg .sheethd::before { display: none; }   /* no grab handle */
+    #addDlg.closing, #gotDlg.closing, #leftDlg.closing { animation: fade-out 0.14s ease-in forwards; }
+  }
+  /* files dragged over the library (add-book.js): the whole window takes them */
+  html.dropping body::after {
+    content: "Drop to add a book"; position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; pointer-events: none;
+    border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--bg) 82%, transparent);
+    font-size: 1.2rem; font-weight: 650; color: var(--accent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
+  /* the leftover files, folder by folder */
+  #leftDlg { overflow-y: auto; }
+  #leftSum { margin: 14px 0 0; }   /* clear of the fade under the pinned heading */
+  .leftlist { display: grid; gap: 12px; margin-top: 12px; }
+  .leftlist section { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .leftlist h3 { margin: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+  .leftlist .muted { font-size: 0.8rem; margin: 2px 0 6px; overflow-wrap: anywhere; }
+  .leftlist table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .leftlist td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .leftlist td:nth-child(2), .leftlist td:nth-child(3) { text-align: right; white-space: nowrap; padding-left: 12px; color: var(--muted); }
   /* pictures, tables and scanned pages */
   #viewDlg { overflow-y: auto; }
+  /* On a wide screen it is a lightbox: in the middle, as large as the picture needs, over a dark page */
+  html.desk #viewDlg { margin: auto; width: fit-content; min-width: min(520px, calc(100vw - 96px)); max-width: min(1100px, calc(100vw - 96px)); height: fit-content; max-height: 90vh; border: none; border-radius: 16px; padding: 16px 20px 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35); animation: lightbox-in 0.2s cubic-bezier(0.2, 0.85, 0.25, 1); }
+  html.desk #viewDlg::backdrop { background: rgba(0, 0, 0, 0.62); }
+  html.desk #viewDlg.closing { animation: fade-out 0.14s ease-in forwards; }
+  html.desk #viewDlg::before, html.desk #viewDlg .sheethd::before { display: none; }   /* no grab handle */
+  html.desk #viewDlg .figimg { width: auto; max-width: 100%; max-height: calc(90vh - 150px); margin: 0 auto; object-fit: contain; }
+  @keyframes lightbox-in { from { opacity: 0; transform: scale(0.97); } }
+  @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
+  /* the book's pictures and tables in the text beside the player (follow.js) */
+  .followtext p.figecho { display: none; }
+  /* Print pages (follow.js), in the gutter left of the text (the text's panel's own 32px, never over
+     the contents): where a page starts, a hairline at the boundary above that line (between two lines,
+     or in the gap between paragraphs), from the column's wall a little way in under the text, and the page's
+     number just above it in the middle of the gutter, as a book's page number sits over its rule.
+     Nothing in the text itself. --pgy, from the paragraph's top, is measured in follow.js. */
+  html.desk .followtext { margin-left: -32px; padding-left: 32px; }   /* the gutter, inside the scroller so it scrolls with the text */
+  .followtext p { position: relative; }
+  .followtext .pgbreak::after {
+    content: ""; position: absolute; left: -32px; width: 50px; top: var(--pgy, 0px); height: 1px; pointer-events: none;   /* from the column's wall */
+    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, transparent) 64%, transparent);   /* fading out under the text */
+  }
+  .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
+    content: attr(data-page); position: absolute; left: -16px; top: calc(var(--pgy, 0px) - 15px); height: 12px; transform: translateX(-50%);
+    display: flex; align-items: flex-end; pointer-events: none;
+    font: 500 0.64rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  }
+  .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
+  .followtext .figopen { display: block; width: 100%; padding: 0; border: none; border-radius: 10px; background: none; cursor: zoom-in; text-align: left; }
+  .followtext .textfig img { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 6px 18px rgba(0, 0, 0, 0.08); }
+  .followtext .textfig.table .figopen { width: fit-content; max-width: 100%; padding: 2px; background: var(--card); border: 1px solid var(--line); }
+  .followtext .textfig .figtable { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .followtext .textfig figcaption { margin-top: 8px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+  .followtext .textfig.table figcaption { text-align: left; }
   #viewTitle { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
   #viewBody { margin-top: 12px; }
   .figimg { display: block; width: 100%; height: auto; border-radius: 8px; background: #fff; }
@@ -759,6 +1657,8 @@
   dialog.bottom.closing, #settingsDlg.closing { animation: sheet-down 0.2s ease-in forwards; }
   dialog[open]::backdrop { animation: fade-in 0.25s; }
   dialog.closing::backdrop { animation: fade-out 0.2s forwards; }
+  /* while a text field in the page has the keyboard, on a phone (screens.js) */
+  html.typing:not(.desklib):not(.desk) #mini, html.typing:not(.desklib):not(.desk) #libFoot { visibility: hidden; pointer-events: none; }   /* the foot too: it has the page's colour, and would cover a strip of it */
   .tabs button, .transport button, #markBtn, .round { transition: transform 0.12s, opacity 0.12s; }
   .tabs button:active, .transport button:active, .round:active { transform: scale(0.9); }
   #markBtn:active { transform: scale(0.98); }
@@ -777,6 +1677,33 @@
   .accessnote .row { gap: 8px; }
   .accessnote a { color: var(--accent); font-weight: 600; }
   .accessnote a[hidden], .accessnote button[hidden] { display: none; }
+  .accessnote .row:not(:has(> :not([hidden]))) { display: none; }
+  .accessnote button.chip { color: var(--fg); padding: 5px 11px; font-size: 0.82rem; }
+  /* The Google account: a picture, who it is, and one button, in a box like the one above it. */
+  .sharebox.account { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .sharebox.account[hidden] { display: none; }
+  .sharebox.account .avatar { width: 32px; height: 32px; vertical-align: 0; }
+  .accountwho { display: grid; gap: 1px; min-width: 0; }
+  .accountwho b { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .accountwho .muted { font-size: 0.78rem; overflow-wrap: anywhere; }
+  .accountwho .muted.mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* an address stays on one line; pointing at it shows all of it */
+  .accountwho .muted:empty { display: none; }
+  .sharebox.account > button { padding: 8px 12px; font-size: 0.9rem; white-space: nowrap; }
+  /* Signed out: the words get the width, and the way in goes underneath, across the box. */
+  .sharebox.account.out { grid-template-columns: auto minmax(0, 1fr); }
+  .sharebox.account.out .accountwho b { white-space: normal; }
+  .sharebox.account.out > button { grid-column: 1 / -1; justify-content: center; }
+  /* After a shared book has come down: the sheet keeps its heading, the book and what is said,
+     and shows the offer to sign in (joinCard), in the same kind of box. */
+  dialog.joined > :not(.sheethd):not(.gotbook):not(.joincard):not(#gotStatus):not(#addStatus) { display: none; }
+  .joincard { margin-top: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; }
+  .joincard p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+  .joincard p.warn { color: var(--warn); }
+  .joincard .row { gap: 8px; }
+  .joincard .row { flex-wrap: nowrap; }
+  .joincard .row > .primary, .joincard .row > .filebtn { padding: 10px 12px; font-size: 0.92rem; white-space: nowrap; }
+  .joincard .row > .filebtn, .joincard .row > .primary, #accountBtn { display: inline-flex; align-items: center; gap: 6px; }
+  .joincard .row > .filebtn svg, .joincard .row > .primary svg, #accountBtn svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .sharebox p { margin: 0; font-size: 0.9rem; }
   .sharebox p:empty { display: none; }
   .sharebox > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 1rem; }
@@ -797,7 +1724,7 @@
   .maptip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; max-width: min(84vw, 320px); padding: 6px 10px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 0.8rem; line-height: 1.3; text-align: center; pointer-events: none; z-index: 3; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
   .maptip b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .maptip span { display: block; opacity: 0.75; font-size: 0.74rem; }
-  .mapswitch { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 4px 0; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .mapswitch { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 4px 0; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .mapswitch input[hidden], .mapswitch span[hidden] { display: none; }
   .linkpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .linkpair[hidden] { display: none; }
@@ -882,11 +1809,11 @@
   #introKinds svg { width: 22px; height: 22px; margin-top: 1px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #introKinds b { display: block; color: var(--fg); }
   /* the text of a step reads from the left, in a column that is itself centred: centred lines of this length broke raggedly at both ends */
-  #introBody { margin: 0 auto; max-width: 34ch; min-height: 6em; color: var(--muted); text-align: left; text-wrap: pretty; }
+  #introBody { margin: 0 auto; max-width: var(--measure, 32ch); min-height: var(--tallest, 6em); color: var(--muted); text-align: justify; text-align-last: center; hyphens: manual; -webkit-hyphens: manual; }   /* --tallest: the longest of the short steps' texts (sizeBody), so they are all one height and the text starts at the same place */
   #introBody svg.inline { width: 1.05em; height: 1.05em; vertical-align: -0.16em; margin: 0 1px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #introStep.compact #introArt { width: 48px; height: 48px; margin: 4px auto 8px; }
   #introStep.compact #introArt svg { width: 24px; height: 24px; }
-  #introStep.compact #introBody { min-height: 0; }
+  #introStep.compact #introBody { min-height: 0; text-align: center; }   /* a line over a list (what a book is made of): centred like the title, not set as a paragraph */
   #introHow { list-style: none; counter-reset: how; margin: 14px auto 0; padding: 0; max-width: 34ch; text-align: left; display: grid; gap: 10px; }
   #introHow[hidden], #introArrow[hidden], #introHow li[hidden], #introBody[hidden] { display: none; }
   #introCopy { margin: 16px auto 0; padding: 11px 22px; }
@@ -943,7 +1870,15 @@
   /* mini player */
   body.has-mini:not(.has-bar) { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   #mini { position: relative; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  #mini .bar { margin: 0; border-radius: 0; height: 3px; }
+  /* the bar is the mini player's top edge, over its border, one thickness played or not */
+  #mini .bar { margin: -1px 0 0; border-radius: 0; height: 3px; background: var(--line); }
+  /* the book's bookmarks hang from the bar (timeline.js), a little over its edge, soft and raised
+     like Borky's tongue: lit from above, a shadow under (the shape is cut by its ::before, so the
+     shadow, on the outside, is not) */
+  .minimarks { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; z-index: 1; }
+  .minipin { position: absolute; top: -2px; left: calc(var(--x) * 100%); width: 8px; height: 12px; margin-left: -4px; filter: drop-shadow(0 0 0.75px var(--card)) drop-shadow(0 0 0.75px var(--card)) drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.3)); }
+  .minipin::before { content: ""; position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); background: linear-gradient(160deg, color-mix(in srgb, currentColor 55%, #fff), currentColor 60%, color-mix(in srgb, currentColor 80%, #000)); }
+  html.desklib .minimarks { display: none; }
   .minirow { display: flex; align-items: center; gap: 6px; max-width: 560px; margin: 0 auto; padding: 8px 10px 8px 12px; }
   #miniOpen {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; border: none; padding: 0; text-align: left; border-radius: 8px;
@@ -1018,7 +1953,7 @@
   .sheet section { padding: 0 16px 6px; border-top: 10px solid var(--soft); }
   .sheet section:first-child { border-top: none; }
   .sheet h3 {
-    position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 1; margin: 0 -16px; padding: 16px 16px 8px;
+    position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 1; margin: 0 -16px; padding: 12px 16px;   /* centred in its band: as much above the title as below */
     background: var(--bg); font-size: 1.12rem; font-weight: 750; color: var(--fg);
   }
   /* No rules between settings: space does the grouping. A setting's name, its control and
@@ -1026,7 +1961,7 @@
      about a whole section sits directly under the section's title. */
   .sheet section { row-gap: 26px; padding-bottom: 26px; }
   .stack { row-gap: 26px; }
-  .sheet h3 { margin-bottom: -16px; }
+  .sheet h3 { margin-bottom: -20px; }
   .field { display: grid; gap: 8px; min-width: 0; }
   .field > .muted { margin-top: -2px; }
   /* A setting chosen from a short list: its name and note on the left, the list beside them, no wider than it needs. */
@@ -1034,7 +1969,7 @@
   .field.beside > .fieldhead { grid-column: 1; }
   /* with no note under it, the name is centred on the list */
   .field.beside > .fieldhead:nth-last-child(2) { grid-row: 1 / span 2; align-self: center; }
-  .field.beside > .select { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
+  .field.beside > .select, .field.beside > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
   .field.beside > .muted { grid-column: 1; margin-top: 3px; }
   .field.beside select { width: 100%; padding: 9px 34px 9px 12px; font-size: 0.95rem; }
   .field.beside .select::after { right: 13px; }
@@ -1064,9 +1999,33 @@
     background: var(--card); color: var(--fg); font-size: 0.9rem; font-weight: 400; line-height: 1.45; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
   }
   .tip::backdrop { background: rgba(0, 0, 0, 0.25); }
+  @media (min-width: 1000px) { .tip::backdrop { background: none; } .tip[popover] { font-size: 0.82rem; padding: 10px 12px; border-radius: 10px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18); } }
   .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .sheet section > button, .sheet section > a.filebtn { justify-self: start; }
   .channelswitch { display: grid; justify-items: start; gap: 2px; text-align: left; justify-self: start; }
+  /* Settings in the wide screen's panel, used with a mouse: everything a size smaller and closer
+     together. (:where keeps these no stronger than a control's own rules, as in Feedback.) */
+  html:is(.desk, .desklib) #settingsDlg .sheet { font-size: 0.9rem; }
+  html:is(.desk, .desklib) #settingsDlg .sheet section { row-gap: 18px; padding-bottom: 20px; border-top-width: 8px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet .stack { row-gap: 18px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet h3 { padding: 9px 16px; margin-bottom: -13px; font-size: 1rem; }
+  html:is(.desk, .desklib) #settingsDlg .sheet section > h3 + p.muted { margin-bottom: -8px; }
+  html:is(.desk, .desklib) #settingsDlg .sheet .muted { font-size: 0.78rem; }
+  html:is(.desk, .desklib) #settingsDlg .field { gap: 6px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.sheet button:not(.tipbtn):not(.swatch):not(.plain):not(.forgood):not(.iconbtn)), html:is(.desk, .desklib) #settingsDlg :where(.sheet .filebtn) { padding: 6px 11px; font-size: 0.86rem; border-radius: 8px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.sheet select) { padding: 6px 28px 6px 10px; font-size: 0.86rem; border-radius: 8px; }
+  html:is(.desk, .desklib) #settingsDlg .select::after { right: 11px; width: 6px; height: 6px; border-width: 1.6px; }
+  html:is(.desk, .desklib) #settingsDlg :where(.textfield) { min-height: 34px; padding: 7px 10px; font-size: 0.9rem; }
+  html:is(.desk, .desklib) #settingsDlg .switch { width: 40px; height: 24px; border-radius: 12px; }
+  html:is(.desk, .desklib) #settingsDlg .switch::after { width: 18px; height: 18px; }
+  html:is(.desk, .desklib) #settingsDlg .switch:checked::after { transform: translateX(16px); }
+  html:is(.desk, .desklib) #settingsDlg .swatches { gap: 9px; }
+  html:is(.desk, .desklib) #settingsDlg .swatch { width: 30px; height: 30px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range] { height: 24px; --fill: calc(9px + var(--f, 0) * (100% - 18px)); }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-webkit-slider-runnable-track { height: 4px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border-width: 2px; }
+  html:is(.desk, .desklib) #settingsDlg .tipbtn svg { width: 15px; height: 15px; }
   .channelswitch .muted:empty { display: none; }
   /* Notifications drop in at the top, under the status bar, where they don't
      cover the controls. */
@@ -1100,6 +2059,16 @@
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
   /* a notification that arrives meanwhile sits just under it */
   html.is-busy #toast { top: calc(var(--notice-top) + 48px); }
+  /* On the listening desk the top row is the three columns' headings, so notices keep clear of it:
+     work going on is a quiet line at the end of the text's heading, and a passing message rises
+     from the foot, above the bar (and above the arrow back to where it's reading). */
+  html.desk #busy {
+    --notice-x: 0px; left: auto; right: calc(var(--rail-w) + 20px); top: calc(16px + env(safe-area-inset-top)); transform: none; max-width: 260px;
+    padding: 5px 0 5px 14px; border-radius: 0; background: var(--bg); color: var(--muted); box-shadow: none; font-size: 0.82rem; gap: 8px;
+  }
+  html.desk #busy .spin { width: 12px; height: 12px; border-color: color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--muted); }
+  html.desk #toast, html.desk.is-busy #toast { --notice-x: 0px; top: auto; bottom: calc(136px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: 420px; }
+  html.desk #toast.show { transform: translate(-50%, 0); }
   #toast[popover] { bottom: auto; right: auto; margin: 0; border: none; overflow: visible; }
   #toast[popover]:not(:popover-open) { display: none; }
   #toast {
@@ -1126,9 +2095,11 @@
 
 <main id="library">
   <div class="libhead">
-    <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
-    <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
-    <div id="modelFail" hidden><span id="modelNote"></span><button id="modelAgain">Try again</button></div>
+    <div class="row spread"><h1 aria-label="BorkMark"><span>Bork<br>Mark</span><svg class="borky" id="logo" viewBox="-1.0001 -0.9872 40.3776 32.1055" aria-hidden="true"></svg></h1><span id="libSearchSlot" hidden></span><button id="settingsBtn" class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button></div>
+    <div class="libsub">
+      <p id="storage" hidden><span id="storagePie" aria-hidden="true"></span><span id="storageText"></span><span id="storageVer"></span></p>
+      <span id="libSwitch" class="seg" role="group" aria-label="Show books or quotes" hidden><button id="libBooks" type="button" aria-pressed="true">Books</button><button id="libQuotes" type="button" aria-pressed="false">Quotes</button></span>
+    </div>
   </div>
   <div id="crashNote" class="note" hidden>
     <p id="crashText"></p>
@@ -1138,6 +2109,16 @@
     </div>
   </div>
   <ul id="books"></ul>
+  <section id="wall" aria-label="Quotes" hidden>
+    <div class="wallrow">
+      <button id="wallSearchBtn" type="button" class="wallround" aria-label="Search every quote"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+      <input id="wallSearch" type="search" class="textfield" placeholder="Search every quote" aria-label="Search every quote" autocomplete="off">
+      <div id="wallFilters" class="wallfilters" role="group" aria-label="Which bookmarks"></div>
+      <button id="wallSort" type="button" class="wallround" aria-label="Order of quotes" title="Order of quotes" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/></svg></button>
+      <button id="wallAllSeen" type="button" class="wallround" aria-label="Mark these as seen" title="Mark these as seen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l4.5 4.5L16.5 7.5M11 16l1 1L21.5 7.5"/></svg><span>Mark these as seen</span></button>
+    </div>
+    <div id="wallList"></div>
+  </section>
   <div id="addZone">
     <button id="addBtn" aria-label="Add a book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <p id="emptyLib" class="muted" hidden>No books yet. Add an M4B, M4A or MP3, and the EPUB if you have it, so bookmarks can quote the text.</p>
@@ -1161,10 +2142,12 @@
   <p id="author" class="muted"></p>
 
   <button id="chapterBtn"><span id="chapterText" class="scroller"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-  <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in chapter">
+  <div class="scrubwrap"><input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Position in chapter"><div id="deskTicks" class="deskticks" aria-hidden="true"></div></div>
   <div class="times"><span id="elapsed">0:00</span><span id="overall"><span id="pie"></span><span id="overallText"></span></span><span id="remaining"></span></div>
 
   <div class="transport">
+    <!-- back to where the last jump left from (jumps.js): there for a while after one -->
+    <button id="jumpBack" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span id="jumpBackTime"></span></button>
     <button id="backward" aria-label="Back 30 seconds">
       <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><text id="backwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>
@@ -1174,6 +2157,8 @@
     <button id="forward" aria-label="Forward 30 seconds">
       <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text id="forwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>
+    <!-- where you've been (history.js), out to the right as Back is to the left; on the desk, in the strip -->
+    <button id="histBtn" type="button" aria-label="Playback history" title="Playback history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12a8.500 8.500 0 1 0 2.500-6M3.500 4.500V9H8"/><path d="M12 7.500V12l3 2"/></svg><span>History</span></button>
   </div>
 
   <button id="markBtn" class="primary">Bookmark</button>
@@ -1205,6 +2190,27 @@
       </button>
     </div>
   </nav>
+  <!-- A wide screen's player (js/desk.js): the contents on the left, the book's quotes on the right,
+       the controls in a bar along the bottom. -->
+  <div id="deskBar" aria-hidden="true"></div>
+  <button id="deskNow" class="deskbook" type="button" aria-label="About this book"><img id="deskCover" class="thumb" alt=""><span><b id="deskTitle"></b><span id="deskAuthor" class="muted"></span></span></button>
+  <aside id="deskSide" class="deskside" aria-label="Contents">
+    <h2 class="desklabel">Contents</h2>
+    <ol id="deskContents" class="deskcontents"></ol>
+  </aside>
+  <aside id="deskRail" class="deskrail" aria-label="Quotes in this book">
+    <div class="deskrailhead"><b>Quotes</b><span id="deskCount" class="muted"></span><span class="qswitch" role="group" aria-label="How the quotes show"><button id="qFollow" type="button" aria-label="Beside the text, following it" title="Beside the text, following it"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button><button id="qList" type="button" aria-label="All of them, as a list" title="All of them, as a list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button></span></div>
+    <button id="qPrev" type="button" class="qnear prev"></button>
+    <button id="qNext" type="button" class="qnear next"></button>
+    <div id="deskQuotes" class="deskquotes"></div>
+    <button id="deskBack" type="button" class="backnow" aria-label="Back to now" title="Back to now" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+  </aside>
+  <aside id="follow" aria-label="The text being read">
+    <div class="followhead"><b id="followChapter"></b><span id="followState" class="muted"></span></div>
+    <div id="followText" class="followtext"></div>
+    <button id="followBack" type="button" class="backnow" aria-label="Back to where it’s reading" title="Back to where it’s reading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+    <div class="followfoot"><span id="followSum" class="muted"></span><div id="followChecks" class="followchecks" aria-hidden="true"></div></div>
+  </aside>
 </main>
 
 <dialog id="addDlg" class="bottom pinhead">
@@ -1236,7 +2242,7 @@
       <span class="pickstate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M5 12.5l4.5 4.5L19 7"/></svg></span>
     </label>
   </div>
-  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Add shared book from clipboard</button>
+  <button id="addPaste" class="chip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span id="addPasteText" aria-live="polite">Add shared book from clipboard</span></button>
   <div id="addProgress" class="bar" style="visibility:hidden"><div id="addFill"></div></div>
   <p id="addStatus" class="muted"></p>
   <button id="addGo" class="primary" disabled>Add book</button>
@@ -1258,7 +2264,7 @@
 </dialog>
 
 <dialog id="settingsDlg">
-  <div class="sheethead"><h2 tabindex="-1" autofocus>Settings</h2><button id="settingsClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheethead"><h2 tabindex="-1" autofocus>Settings</h2><span id="settingsVer" class="verchip"></span><button id="settingsClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet">
     <section>
       <h3>Headphone and watch buttons</h3>
@@ -1395,9 +2401,29 @@
         <div class="fieldhead"><label for="lockSeek">Buttons shown</label></div>
         <div class="select"><select id="lockSeek"><option value="skip">Skip back / forward</option><option value="track">Previous / next track</option></select></div>
       </div>
+      <div class="field beside">
+        <div class="fieldhead"><label for="lockBar">Progress bar shows</label></div>
+        <div class="select"><select id="lockBar"><option value="book">The whole book</option><option value="chapter">The chapter</option></select></div>
+      </div>
+      <div class="field">
+        <div class="switchrow"><div class="fieldhead"><label for="holdOn">Keep player awake in background</label><button type="button" class="tipbtn" popovertarget="tipHoldOn" aria-label="About keeping the player awake"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldOn" class="tip" popover>IOS kills paused audio streams from web apps. Turning this setting on plays a silent track while paused which prevents the player from closing, but has minor glitches with the play pause state on the IOS player</div></div><input id="holdOn" type="checkbox" class="switch"></div>
+        <p class="muted">Enables pauses over 1 min; has visual glitches.</p>
+      </div>
+      <div id="holdForField" class="field beside">
+        <div class="fieldhead"><label for="holdFor">For</label><button type="button" class="tipbtn" popovertarget="tipHoldFor" aria-label="About how long"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipHoldFor" class="tip" popover>How long a pause keeps the player awake. The silence uses about as much battery as playing. After the time chosen the book pauses for real, and play then needs the app opened. Applies from the next pause.</div></div>
+        <div class="select"><select id="holdFor"><option value="15">15 minutes</option><option value="60">1 hour</option><option value="0">Until the book is closed</option></select></div>
+      </div>
       <div class="field">
         <label class="switchrow" for="bgQuotes"><span>Find quotes while locked</span><input id="bgQuotes" type="checkbox" class="switch"></label>
         <p class="muted">Only works while audio is playing. If iOS runs short of memory it may close the app and stop playback: turn this off if that happens.</p>
+      </div>
+    </section>
+
+    <section id="deskSettings">
+      <h3>Desktop settings</h3>
+      <div class="field">
+        <div class="switchrow"><div class="fieldhead"><label for="followListenOff">Turn off follow along playback</label><button type="button" class="tipbtn" popovertarget="tipFollowListen" aria-label="About follow along playback"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipFollowListen" class="tip" popover>The follow along text feature extracts speech to text every 20s to accurately place where you are in the text. Disabling this saves battery power.</div></div><input id="followListenOff" type="checkbox" class="switch"></div>
+        <p class="muted">Saves battery by lowering processing.</p>
       </div>
     </section>
 
@@ -1427,18 +2453,26 @@
         <div class="trashhead"><h4>Bookmarks</h4><button id="trashMarksEmpty" class="plain danger">Empty</button></div>
         <ul id="trashMarkList" class="trashlist"></ul>
       </div>
+      <!-- files on the device that belong to no book (heal.js; settings-sheet.js) -->
+      <div id="leftField" class="trashgroup" hidden>
+        <div class="trashhead"><h4>Other untracked files</h4><span class="row leftacts"><button id="leftInspect" class="plain">Inspect</button><button id="leftClear" class="plain danger">Clear</button></span></div>
+        <p class="muted"><span id="leftNote"></span> on this device that belongs to no book here: left by an older version, or by adding a book that was cut short.</p>
+      </div>
     </section>
 
     <section>
       <h3>Feedback</h3>
-      <p class="muted">Something broken, or something you wish it did? Feedback is written as an issue on GitHub, where anyone can read it; a GitHub account is needed. The app’s version and your browser are filled in.</p>
-      <a id="feedbackLink" class="filebtn" target="_blank" rel="noopener">Send feedback</a>
+      <p id="feedbackNote" class="muted"></p>
+      <div id="feedbackForm" class="field" hidden>
+        <textarea id="feedbackText" class="textfield" rows="4" aria-label="Your feedback" placeholder="What happened, or what would you like?"></textarea>
+        <div class="row feedbackrow"><button id="feedbackSend" class="primary" disabled>Send</button><button id="feedbackLabel" type="button" aria-haspopup="menu" aria-label="Label">Label</button><a id="feedbackLink" target="_blank" rel="noopener" aria-label="Write it on GitHub"><span aria-hidden="true">→</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.292 24 17.797 24 12.5 24 5.87 18.627.5 12 .5z"/></svg>GitHub</a><span id="feedbackDone" class="muted" role="status"></span></div>
+      </div>
     </section>
 
     <section>
       <h3>Diagnostics</h3>
       <p class="muted">A record of recent button presses and player events, kept on this device.</p>
-      <button id="logCopy">Copy log</button>
+      <div class="row"><button id="logCopy">Copy log</button><button id="logCopyRecent">Copy last 5 minutes</button></div>
       <div class="field beside">
         <div class="fieldhead"><label for="speechModel">Speech model</label><button type="button" class="tipbtn" popovertarget="tipSpeechModel" aria-label="About Speech model"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg></button><div id="tipSpeechModel" class="tip" popover>What hears the quotes. Whisper tiny is the one the app has always used. Moonshine tiny is a second, smaller model being tried for speed; choosing it downloads 28 MB the first time. The log records which was used.</div></div>
         <div class="select"><select id="speechModel"><option value="whisper">Whisper tiny</option><option value="moonshine">Moonshine tiny</option></select></div>
@@ -1501,6 +2535,10 @@
   <ol id="chapList" class="picklist"></ol>
 </dialog>
 
+<dialog id="editDlg" aria-labelledby="editTitle">
+  <div class="edithead"><img id="editThumb" class="thumb" alt=""><div class="wallwhere"><b id="editTitle"></b><span id="editWhere" class="muted"></span></div><button id="editClose" class="iconbtn" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="editBody" class="editbody"></div>
+</dialog>
 <dialog id="marksDlg" class="bottom tall">
   <div class="markshead">
     <h2 tabindex="-1" autofocus>Bookmarks <span id="markCount" class="muted"></span></h2>
@@ -1560,7 +2598,7 @@
       <p id="shareAccessText"></p>
       <div class="row">
         <a id="shareNotes" target="_blank" rel="noopener" hidden>Open Notes in Google Drive</a>
-        <button id="shareRetry" class="small" hidden>Check edit access</button>
+        <button id="shareRetry" class="chip" type="button" hidden>Check access</button>
       </div>
     </div>
     <button id="shareGo" class="primary">Share this book…</button>
@@ -1569,6 +2607,12 @@
       <button id="shareCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy link</button>
     </div>
     <a id="shareFolder" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open in Google Drive</a>
+  </div>
+  <!-- the Google account in use on this device, and the way in or out (renderAccount) -->
+  <div id="shareAccount" class="sharebox account" hidden>
+    <span id="accountFace"></span>
+    <div class="accountwho"><b id="accountName"></b><span id="accountMail" class="muted"></span></div>
+    <button id="accountBtn" class="small" type="button"></button>
   </div>
 
   <!-- where everyone is in the book (renderProgress): the chapters as numbered marks, the readers as dots; a finger slid along it names what is under it -->
@@ -1642,6 +2686,13 @@
   <div id="viewBody"></div>
 </dialog>
 
+<!-- playback history, where you've been in the book: down, the clock; across, the book (history.js). A drawer from
+     the right on a phone, a panel on the desk; Go floats just outside it. -->
+<dialog id="histDlg" aria-labelledby="histTitle">
+  <div class="sheethd"><div class="row spread"><h2 id="histTitle" tabindex="-1">Playback history</h2><button id="histClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="histScroll"><div id="histBody"><svg id="histSvg" role="group" aria-label="Plays, pauses and jumps, newest first"></svg>
+    <button id="histGo" type="button" hidden><span>Go</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div></div>
+</dialog>
 <dialog id="searchDlg" class="bottom tall pinhead">
   <div class="sheethd">
   <div class="row spread"><h2 tabindex="-1">Search book</h2><button id="searchClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -1664,6 +2715,12 @@
   <ol id="speedList" class="picklist"></ol>
 </dialog>
 
+<!-- what the leftover files are, folder by folder (Settings, Diagnostics; settings-sheet.js) -->
+<dialog id="leftDlg" class="bottom tall pinhead">
+  <div class="row spread sheethd"><h2 tabindex="-1" autofocus>Other untracked files</h2><button id="leftClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p id="leftSum" class="muted"></p>
+  <div id="leftList" class="leftlist"></div>
+</dialog>
 <dialog id="sleepDlg" class="bottom pinhead">
   <div class="row spread sheethd"><h2 tabindex="-1" autofocus>Sleep timer</h2><button id="sleepClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <ol id="sleepList" class="picklist"></ol>
@@ -1672,6 +2729,7 @@
 <div id="libFoot">
 <div id="mini" hidden>
   <div class="bar"><div id="miniFill"></div></div>
+  <div id="miniMarks" class="minimarks" aria-hidden="true"></div>
   <div class="minirow">
     <button id="miniOpen" aria-label="Open player">
       <img id="miniCover" alt="" decoding="sync">
@@ -1683,6 +2741,20 @@
     <button id="miniPlay" class="round" aria-label="Play">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path id="miniPlayIcon" d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>
     </button>
+    <!-- On a wide screen, the rest of the player's bar (js/desk/libbar.js): the library has the same bar as the player -->
+    <div id="libBar" class="libbar">
+      <div class="libtransport">
+        <button id="libBack" type="button" aria-label="Back 30 seconds"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><text x="12" y="14.8" text-anchor="middle" class="skiplabel">30</text></svg></button>
+        <button id="libPlay" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+        <button id="libFwd" type="button" aria-label="Forward 30 seconds"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text x="12" y="14.8" text-anchor="middle" class="skiplabel">30</text></svg></button>
+      </div>
+      <div class="libline"><span id="libElapsed"></span><div id="libTrack" class="deskticks"></div><span id="libRemaining"></span></div>
+      <div class="libtools">
+        <button id="libSpeed" type="button" aria-label="Playback speed"><span id="libSpeedLabel">1×</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 17a8.5 8.5 0 1 1 14.8 0"/><path d="M12 14.5l4-5.5"/><circle cx="12" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
+        <button id="libSleep" type="button" aria-label="Sleep timer"><span id="libSleepLabel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+        <button id="libMark" type="button" class="primary">Bookmark</button>
+      </div>
+    </div>
   </div>
 </div>
 </div>
@@ -1691,6 +2763,12 @@
 <div id="busy" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="busyText"></span></div>
 <div id="toast" role="status" popover="manual"></div>
 
+<!-- the speech model didn't load (speech.js): a card from the bottom, over the page, until Try again or Not now -->
+<div id="modelFail" class="failcard" role="alertdialog" aria-labelledby="modelNote" aria-describedby="modelWhy" hidden>
+  <div class="failhead"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg><b id="modelNote"></b></div>
+  <p id="modelWhy" class="muted">Quotes can’t be found until it loads. Your bookmarks are kept and get their quotes once it does.</p>
+  <div class="failacts"><button id="modelLater" type="button">Not now</button><button id="modelAgain" type="button" class="primary">Try again</button></div>
+</div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

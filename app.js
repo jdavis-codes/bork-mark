@@ -8,7 +8,10 @@ import { renderLibrary } from './js/library.js';
 import { detail, lastCrash, mb } from './js/log.js';
 import { renderSettings } from './js/settings-sheet.js';
 import { retryModel, warmModel } from './js/speech.js';
-import { save, state } from './js/state.js';
+import { save, settings, state } from './js/state.js';
+import { cur, prepareBook } from './js/player.js';
+import { showLibrary } from './js/screens.js';
+import { heal } from './js/heal.js';
 import { purgeTrash } from './js/trash.js';
 import { $ } from './js/ui/dom.js';
 import { autoUpdate } from './js/updates.js';
@@ -17,7 +20,9 @@ import { autoUpdate } from './js/updates.js';
 import './js/book-files.js';
 import './js/exchange.js';
 import './js/extras.js';
+import './js/feedback.js';
 import './js/figures.js';
+import './js/follow.js';
 import './js/info.js';
 import './js/marks.js';
 import './js/player.js';
@@ -28,6 +33,14 @@ import './js/sleep.js';
 import './js/theme.js';
 import './js/trim.js';
 import './js/viewer.js';
+import './js/wall.js';
+import './js/desk/layout.js';
+import './js/desk/panels.js';
+import './js/desk/menus.js';
+import './js/desk/libbar.js';
+import './js/timeline.js';
+import './js/history.js';
+import './js/phone/menus.js';
 
 // No pinch zoom: the app is laid out for the screen, like a native one. iOS
 // ignores user-scalable=no in the viewport tag, so its pinch gesture is stopped here.
@@ -67,6 +80,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 purgeTrash();   // what was deleted over ten days ago goes for good
 renderLibrary();
+heal();   // the record against the files on the device (heal.js)
+// The book that was open last time is opened again, paused, behind the library: the mini player is there to carry on.
+if (state.books.some((b) => b.id === settings.openBook)) {
+  prepareBook(settings.openBook).then((show) => { if (show && !cur) { show(); showLibrary(); } }).catch(() => {});
+}
 if (navigator.storage && navigator.storage.estimate) {
   // Asked again at each launch (adding a book asks too): storage the browser
   // has agreed to keep is not cleared to make room, books and model alike.

@@ -32,6 +32,25 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   say('table', await page.textContent('#viewTitle'), await page.$$eval('#viewBody tr', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')).join(' / ')));
   await page.click('#viewClose'); await page.waitForTimeout(300); await page.click('#figsClose'); await page.waitForTimeout(300);
 
+  // The text beside the player (follow.js): only on a wide screen; a tap on a sentence moves the audio.
+  check('the text is not shown on a phone-sized screen', await page.$eval('#follow', (n) => getComputedStyle(n).display === 'none'));
+  const phone = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300);
+  await page.waitForTimeout(1300);   // on by default on a wide screen (the listening desk, desk.js)
+  const side = await page.evaluate(() => {
+    const r = (id) => document.getElementById(id).getBoundingClientRect(), f = r('follow'), s = r('deskSide'), q = r('deskRail');
+    // the quotes are the text's margin, so its panel takes in their column (desk/layout.js)
+    return { between: f.width > 400 && f.left >= s.right && f.right <= q.right + 1, sents: document.querySelectorAll('#followText .sent').length, now: document.querySelectorAll('#followText .sent.now').length };
+  });
+  check('wide, the text sits beside the contents, its margin the quotes, the sentence being read lit', side.between && side.sents > 3 && side.now === 1, JSON.stringify(side));
+  const heardFrom = await page.evaluate(() => document.getElementById('audio').currentTime);
+  await page.click('#followText .sent >> nth=-1'); await page.waitForTimeout(500);
+  const heardTo = await page.evaluate(() => document.getElementById('audio').currentTime);
+  check('a tap on a later sentence moves the audio on', heardTo > heardFrom + 5, heardFrom.toFixed(1) + ' -> ' + heardTo.toFixed(1));
+  check('Settings has the desktop switch for listening along', await page.$eval('#deskSettings', (n) => getComputedStyle(n).display !== 'none'));
+  await page.setViewportSize(phone); await page.waitForTimeout(300);
+  await page.evaluate(() => { document.getElementById('audio').currentTime = 0; });
+
   await page.click('#searchBtn'); await page.waitForTimeout(300);
   await page.keyboard.type('lazy d'); await page.waitForTimeout(500);
   say('search', await page.textContent('#searchStatus'), '|', (await page.innerText('#searchResults .hit')).replace(/\s+/g, ' '));
@@ -79,6 +98,43 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('.swatch[data-i="1"]'); say('accent', await page.textContent('#accentOut'), await page.$eval('html', (n) => n.style.cssText));
   say('feedback', decodeURIComponent(await page.getAttribute('#feedbackLink', 'href')).split('\n').slice(0, 5).join('|'));
   say('version', (await page.textContent('#appVersion')).replace(/published.*/, ''), 'switch hidden', await page.$eval('#channelRow', (n) => n.hidden));
+  // The lock screen's bar: the whole book, or the chapter being played.
+  await page.evaluate(() => { const ms = navigator.mediaSession; window.barSaid = null; if (ms && ms.setPositionState) ms.setPositionState = (s) => { window.barSaid = Math.round(s.duration) + ' at ' + Math.round(s.position); }; });
+  await page.selectOption('#lockBar', 'chapter'); await page.waitForTimeout(100); const byChapter = await page.evaluate(() => window.barSaid);
+  await page.selectOption('#lockBar', 'book'); await page.waitForTimeout(100);
+  say('lock screen bar', 'chapter', byChapter, 'book', await page.evaluate(() => window.barSaid));
+  // A pause that keeps the player going on silence (the Home Screen app).
+  say('hold', await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true;
+    seek(30); play();
+    const played = await until(() => !a.paused && a.currentTime > 30.2);
+    pause(); await new Promise((r) => setTimeout(r, 1200));
+    const held = [dom.holding(), !a.paused, dom.bookPaused(), Math.floor(dom.bookTime()) === 30, Math.abs(a.currentTime - dom.bookTime()) < 1, Math.abs(a.duration - (await import('./js/player.js')).cur.book.duration) < 6, a.playbackRate, document.getElementById('playBtn').getAttribute('aria-label')].join();
+    const far = [a.currentTime, dom.bookTime(), a.duration, a.error && a.error.code].join('/');
+    seek(40); await new Promise((r) => setTimeout(r, 400));
+    const moved = dom.bookTime() === 40 && Math.abs(a.currentTime - 40) < 1;
+    play();
+    const back = await until(() => !dom.holding() && !a.paused && a.currentTime >= 40.2 && a.currentTime < 45);
+    const whole = !a.loop && a.duration > 100;
+    window.holdInBrowser = false; pause(); seek(from);
+    return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
+  }));
+  // With the bar set to the chapter, the silence is the chapter's length, at the place in the chapter.
+  say('hold by chapter', await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), { settings } = await import('./js/state.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true; settings.lockBar = 'chapter';
+    seek(90); play(); await until(() => !a.paused && a.currentTime > 90.2);
+    pause(); await until(() => dom.holding() && !a.paused && a.readyState >= 1);
+    await new Promise((r) => setTimeout(r, 500));
+    const got = Math.round(a.duration) + ' long, at ' + Math.round(a.currentTime);
+    window.holdInBrowser = false; settings.lockBar = 'book'; play(); await until(() => !dom.holding()); pause(); seek(from);
+    return got;
+  }));
   await page.click('#settingsClose'); await page.waitForTimeout(300);
   say('saved settings', await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('borkmark.v1')).settings; return [s.skipBack, s.citeStyle, s.capture.mode, s.accent].join(','); }));
 
@@ -212,8 +268,9 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('#menu button.danger'); await page.waitForTimeout(800);
   const gone = await page.evaluate(() => ({ tile: document.getElementById('coverAct').classList.contains('has'), player: document.getElementById('cover').hasAttribute('src') }));
   await page.click('#infoClose'); await page.waitForTimeout(400); await page.click('#backBtn'); await page.waitForTimeout(900);
-  const rowGone = await page.evaluate(() => document.querySelector('#books .thumb').hasAttribute('src'));
-  check('a piece’s menu removes it (the cover, from player and library)', !gone.tile && !gone.player && !rowGone, JSON.stringify(gone) + ' library ' + rowGone);
+  // With no cover, the player and the library show a card drawn from the title and author instead (library.js).
+  const noCover = await page.evaluate(async () => { const { cur } = await import('./js/player.js'); return !cur.book.hasCover; });
+  check('a piece’s menu removes it (the cover, from player and library)', !gone.tile && noCover && gone.player, JSON.stringify(gone) + ' covers kept: ' + !noCover);
   // Holding a book in the library: it can be dragged to a new place, and its menu takes it off the device.
   const hues = () => page.evaluate(() => [...document.querySelectorAll('#books .thumb')].map((i) => i.style.getPropertyValue('--hue')).join(' '));
   const rowBox = async (i) => (await page.$$('#books .book'))[i].boundingBox();
@@ -271,6 +328,8 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     return { forever, foreverText, shortText, stillThere, gone };
   });
   check('“Keep for” is honoured: until emptied keeps, a shorter time waits for the next launch', keepFor.forever && /until emptied/.test(keepFor.foreverText) && /next opens/.test(keepFor.shortText) && keepFor.stillThere && keepFor.gone, JSON.stringify(keepFor));
+  // Nothing the suite did (adding, replacing, removing, emptying Recently deleted) left files with no book.
+  { const left = await page.evaluate(async () => (await (await import('./js/heal.js')).leftovers()).map((x) => x.id + ' ' + x.bytes)); check('no files are left on the device without a book', left.length === 0, left.join(', ')); }
   await page.click('#settingsClose');
   done(page); await browser.close();
 })();

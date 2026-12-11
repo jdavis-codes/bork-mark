@@ -4,8 +4,8 @@ const CACHE = 'borkmark-v2';
 const SHELL = [
   './', 'app.js', 'borky.css', 'js/add-book.js', 'js/app-icon.js', 'js/audio/container.js',
   'js/audio/listen.js', 'js/book-files.js', 'js/borky.js', 'js/chapter-names.js', 'js/cite.js', 'js/drive.js',
-  'js/exchange.js', 'js/extras.js', 'js/sources/extras.js', 'js/sources/markdown.js',
-  'js/figures.js', 'js/info.js', 'js/intro.js', 'js/library.js',
+  'js/exchange.js', 'js/extras.js', 'js/feedback.js', 'js/follow.js', 'js/helper.js', 'js/history.js', 'js/jumps.js', 'js/sources/extras.js', 'js/sources/markdown.js',
+  'js/figures.js', 'js/heal.js', 'js/info.js', 'js/intro.js', 'js/library.js',
   'js/log.js', 'js/logo.js', 'js/marks.js', 'js/meaning.js', 'js/player.js', 'js/queue.js',
   'js/quotes.js', 'js/screens.js', 'js/search.js', 'js/settings-sheet.js', 'js/shared.js', 'js/sleep.js',
   'js/sounds.js', 'js/sources/epub.js', 'js/sources/index.js', 'js/sources/pdf.js',
@@ -13,7 +13,7 @@ const SHELL = [
   'js/storage.js', 'js/store-worker.js', 'js/text/book.js', 'js/text/cleanup.js',
   'js/text/quote.js', 'js/text/search.js', 'js/theme.js', 'js/trash.js', 'js/trim.js', 'js/ui/busy.js', 'js/ui/dom.js',
   'js/ui/marquee.js', 'js/ui/menu.js', 'js/ui/sheets.js', 'js/updates.js', 'js/version.js',
-  'js/viewer.js', 'manifest.webmanifest', 'icons/borky.svg', 'icons/icon-180.png', 'icons/icon-192.png',
+  'js/viewer.js', 'js/wall.js', 'js/desk/layout.js', 'js/desk/panels.js', 'js/desk/menus.js', 'js/desk/libbar.js', 'js/phone/menus.js', 'js/timeline.js', 'manifest.webmanifest', 'icons/borky.svg', 'icons/icon-180.png', 'icons/icon-192.png',
 ];
 
 self.addEventListener('install', (e) => {

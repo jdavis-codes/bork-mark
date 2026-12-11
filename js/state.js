@@ -6,13 +6,24 @@ import { CHANNEL } from './version.js';
 // The development copy lives at the same web address as the released one, so
 // it keeps its books and settings under different names.
 export const NS = CHANNEL === 'dev' ? 'dev.' : '';
-const KEY = 'borkmark.' + NS + 'v1';
+export const KEY = 'borkmark.' + NS + 'v1';
 
 // ---------- saved state ----------
+// `found` says what was there at launch: 'ok', 'none' (nothing kept under the name) or 'unreadable'
+// (something, that could not be read: it is put aside under KEY + '.broken', not written over).
+// heal.js acts on it: iOS has handed the record back empty with every book's files still there.
 export let state = { books: [] };
+export let found = 'none';
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && Array.isArray(saved.books)) state = saved;
+  const raw = localStorage.getItem(KEY);
+  if (raw != null) {
+    found = 'unreadable';
+    try {
+      const saved = JSON.parse(raw);
+      if (saved && Array.isArray(saved.books)) { state = saved; found = 'ok'; }
+    } catch (e) { /* put aside below */ }
+    if (found !== 'ok') localStorage.setItem(KEY + '.broken', raw);
+  }
 } catch (e) { /* storage unavailable: run without persistence */ }
 
 // A book's details can come from four places. In order of trust: typed by
@@ -40,6 +51,9 @@ export const DEFAULTS = {
   prev: { action: 'mark', secs: 30 },
   skipBack: 30, skipFwd: 30,     // on-screen and lock-screen skip buttons
   lockSeek: true,                // lock screen shows skip buttons rather than track buttons
+  lockBar: 'chapter',            // the lock screen's and the mini player's progress bar spans: book | chapter
+  holdOn: true,                  // a pause in the Home Screen app plays silence, so play works from the lock screen (see hold in player.js)
+  holdFor: 60,                   // minutes a pause keeps play working from the lock screen (Home Screen app); 0: until the book is closed
   bgQuotes: true,                // find quotes while the phone is locked (on unless turned off; see bgOn below)
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
@@ -55,6 +69,8 @@ export const DEFAULTS = {
   citeStyle: 'simple',           // simple | mla | apa | chicago
   citeTime: true,                // citations end with the place in the audio
   citeTimeText: 'audiobook, {time}',
+  followListen: true,            // the text beside the player (follow.js) listens every 20 s to keep its place
+  wallOrder: 'new',              // the library's quotes: the same orders, newest first unless chosen
   markOrder: 'book',             // bookmarks list: book | new | old | long | short | attention (see ORDERS in marks.js)
   accent: null,                  // custom accent color as #rrggbb, or null for the default green
   iconColor: null,               // the Home Screen icon's tile as #rrggbb, or null for the default blue
@@ -62,6 +78,7 @@ export const DEFAULTS = {
   speechModel: 'whisper',        // the model that hears quotes: whisper (tiny) | moonshine (tiny), see MODELS in speech.js
   speechRuntime: 'auto',         // the speech model's runtime: auto (the plain build) | library (what the library picks), see speech-worker.js
   trashDays: 10,                 // days deleted books and bookmarks are kept (trash.js); 0: until emptied
+  quotesView: 'margin',          // beside that text, its quotes: margin (in its margin, following it) | list (all, scrolled on their own); desk/layout.js
 };
 export const settings = state.settings = {
   ...DEFAULTS, ...(state.settings || {}),
@@ -73,6 +90,7 @@ export const settings = state.settings = {
 // off had never been asked, and may turn it off again in Settings.
 if (!settings.bgOn) { settings.bgOn = 1; settings.bgQuotes = true; }
 if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
+delete settings.keepLoop; delete settings.audioPlayback; delete settings.holdDelay; delete settings.holdSilence;   // switches tried for the lock screen (2026-11-30), gone
 export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
 export const canWork = () => document.visibilityState !== 'hidden' || settings.bgQuotes;
 let saveTimer = null;

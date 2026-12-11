@@ -2,7 +2,7 @@
 // player, the bookmarks list (open, trim by dragging, save, delete), and every
 // sheet. Also prints layout counts during playback, to compare after
 // rendering changes. Screenshots go to tests/out/.
-const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
+const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib');
 
 (async () => {
   require('fs').mkdirSync(OUT, { recursive: true });
@@ -83,9 +83,74 @@ const { ENGINE, BASE, OUT, open, addBook, check, done } = require('./lib');
   check('deleting leaves three, and the count follows', (await page.$$('#marks .mark')).length === 3 && (await page.textContent('#marksLabel')) === '3');
   await page.click('#marksClose'); await page.waitForTimeout(400);
 
+  // The Quotes view (wall.js): a bookmark made now is new until it is looked over.
+  await page.click('#markBtn'); await page.waitForTimeout(300);
+  await page.click('#backBtn'); await page.waitForTimeout(600);
+  check('quotes: the library offers Books | Quotes', await page.$eval('#libSwitch', (n) => !n.hidden));
+  await page.click('#libQuotes'); await page.waitForTimeout(300);
+  check('quotes: New holds the new one, and the books give way', /New 1/.test(await page.textContent('.wallpill')) && (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
+  await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
+  check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
+  // Trimming from a card, with the Bookmarks sheet's editor.
+  await page.click('#wallList .wallcard:nth-child(2) button[aria-label="Trim quote"]'); await page.waitForTimeout(600);
+  check('quotes: Trim opens the editor in the card', !!(await page.$('#wallList .wallcard.trimming .passage .w.in')));
+  await page.click('#wallList .wallcard.trimming .trimbar button:not(.primary)'); await page.waitForTimeout(500);
+  check('quotes: Cancel closes it', !(await page.$('#wallList .trimming')));
+  await page.click('#wallSearchBtn'); await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
+  check('quotes: a search with no match says so', /No bookmarks contain/.test(await page.textContent('#wallList')));
+  await page.fill('#wallSearch', ''); await page.$eval('#wallSearch', (n) => n.blur()); await page.waitForTimeout(100);
+  check('quotes: emptied and left, the search closes', await page.$eval('#wallSearch', (n) => !n.value && !n.offsetWidth) && (await page.$$('#wallList .wallcard')).length === 4);
+  await page.click('.wallpill:has-text("New")'); await page.waitForTimeout(200);
+  await page.screenshot({ path: OUT + '/quotes.png' });
+  await page.click('#wallList .wallseen'); await page.waitForTimeout(500);
+  check('quotes: once seen it leaves New, and is saved so', /All caught up/.test(await page.textContent('#wallList')) && (await saved(page)).books[0].marks.every((m) => !m.fresh));
+  await page.click('#libBooks'); await page.waitForTimeout(200);
+  check('quotes: Books brings the list back', await page.$eval('#books', (n) => !n.hidden) && await page.$eval('#wall', (n) => n.hidden));
+  await page.click('#miniOpen'); await page.waitForTimeout(600);
+
   for (const [btn, close] of [['#chapterBtn', '#chapClose'], ['#speedBtn', '#speedClose'], ['#sleepBtn', '#sleepClose'], ['#infoBtn', '#infoClose'], ['#shareBtn', '#shareClose'], ['#settingsBtn2', '#settingsClose']]) {
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
   }
   check('every sheet opens and closes', (await page.$$('dialog[open]')).length === 0);
+  // Where you've been (history.js): a stretch of listening and a skip, drawn; a row picked, then Go.
+  if (await page.getAttribute('#playBtn', 'aria-label') === 'Play') await page.click('#playBtn');
+  await page.waitForTimeout(9000);
+  await page.click('#forward'); await page.waitForTimeout(300);
+  await page.click('#histBtn'); await page.waitForTimeout(600);
+  const rows = await page.$$eval('#histSvg .ev', (l) => l.length);
+  check('history: the drawer shows the listening and the skip', await page.$eval('#histDlg', (d) => d.open) && rows >= 1 && !!(await page.$('#histSvg .wedge[d^="M"]')), rows + ' rows');
+  await page.screenshot({ path: OUT + '/history.png' });
+  const wasAt = await page.textContent('#elapsed');
+  await page.click('#histSvg .ev:last-of-type .band', { force: true }); await page.waitForTimeout(300);
+  check('history: a tap picks a row and offers Go', await page.$eval('#histGo', (b) => !b.hidden));
+  await page.click('#histGo'); await page.waitForTimeout(400);
+  check('history: Go moves there', (await page.textContent('#elapsed')) !== wasAt && await page.$eval('#histGo', (b) => b.hidden), wasAt + ' → ' + await page.textContent('#elapsed'));
+  await page.click('#histClose'); await page.waitForTimeout(350);
+  check('history: the drawer closes', !(await page.$eval('#histDlg', (d) => d.open)));
+  // Feedback through the worker, which the test answers. (Not in features: its service worker
+  // keeps WebKit's requests out of the test's reach.)
+  let posted = null;
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+  const answer = (reply) => (r) => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : reply(r));
+  await page.route('https://worker.test/feedback', answer((r) => { posted = r.request().postDataJSON(); r.fulfill({ json: { ok: true, url: 'https://github.com/jdavis-codes/bork-mark/issues/7', number: 7 }, headers: cors }); }));
+  await page.click('#settingsBtn2'); await page.waitForTimeout(400);
+  check('feedback: the form is there and Send waits for words', await page.$eval('#feedbackForm', (n) => !n.hidden) && await page.$eval('#feedbackSend', (n) => n.disabled));
+  await page.route('https://worker.test/labels', (r) => r.fulfill({ json: { labels: [{ name: 'bug', color: 'd73a4a', description: 'Something isn\u2019t working' }, { name: 'enhancement', color: 'a2eeef', description: 'New feature or request' }] }, headers: cors }));
+  await page.click('#feedbackLabel'); await page.waitForTimeout(400);
+  const pills = await page.$$eval('#menu .ghlabel', (ns) => ns.map((n) => n.textContent + ' ' + getComputedStyle(n).getPropertyValue('--c') + (n.classList.contains('deep') ? ' deep' : '')));
+  check('feedback: the labels are listed as GitHub draws them, after “No label”', pills.join(', ') === 'bug #d73a4a deep, enhancement #a2eeef' && await page.$eval('#menu button', (n) => n.textContent === 'No label' && n.getAttribute('aria-checked') === 'true'), pills.join(', '));
+  await page.click('#menu button:has(.ghlabel)'); await page.waitForTimeout(300);
+  check('feedback: the chosen label shows on its button', await page.$eval('#feedbackLabel.ghlabel', (n) => n.textContent) === 'bug' && !(await page.$('#menu')));
+  await page.fill('#feedbackText', 'The sleep timer skips a beat'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: the message, its label and the copy it came from are sent', !!posted && posted.message === 'The sleep timer skips a beat' && posted.label === 'bug' && /^Bork Mark local copy, /.test(posted.app) && !!posted.agent, JSON.stringify(posted));
+  check('feedback: once sent, the label is put back', await page.$eval('#feedbackLabel', (n) => n.textContent === 'Label' && !n.classList.contains('ghlabel')));
+  check('feedback: thanked, with a link to the issue, and the field emptied', await page.textContent('#feedbackDone span') === 'Sent, thank you.' && await page.textContent('#feedbackDone a') === 'Follow the issue on GitHub' && await page.getAttribute('#feedbackDone a', 'href') === 'https://github.com/jdavis-codes/bork-mark/issues/7' && await page.inputValue('#feedbackText') === '');
+  await page.unroute('https://worker.test/feedback');
+  await page.route('https://worker.test/feedback', answer((r) => r.fulfill({ status: 429, json: { error: 'Too many at once. Try again in a minute.' }, headers: cors })));
+  await page.fill('#feedbackText', 'Again'); await page.click('#feedbackSend'); await page.waitForTimeout(500);
+  check('feedback: a refusal is said, and the words are kept', await page.textContent('#toast') === 'Too many at once. Try again in a minute.' && await page.inputValue('#feedbackText') === 'Again' && !(await page.$eval('#feedbackSend', (n) => n.disabled)));
+  // Nothing the suite did (adding, replacing, removing, emptying Recently deleted) left files with no book.
+  { const left = await page.evaluate(async () => (await (await import('./js/heal.js')).leftovers()).map((x) => x.id + ' ' + x.bytes)); check('no files are left on the device without a book', left.length === 0, left.join(', ')); }
+  await page.click('#settingsClose'); await page.waitForTimeout(350);
   done(page); await browser.close();
 })();
