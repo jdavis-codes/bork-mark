@@ -346,7 +346,17 @@ function card(b, m) {
     if (opened.has(m.id)) quote.classList.remove('clamped');
     quote.setAttribute('role', 'button'); quote.tabIndex = 0;
     const label = () => quote.setAttribute('aria-label', (quote.classList.contains('clamped') ? 'Show all of' : 'Collapse') + ' this quote');
-    const open = () => flip(() => { if (opened.delete(m.id)) quote.classList.add('clamped'); else { opened.add(m.id); quote.classList.remove('clamped'); } label(); });
+    const open = () => flip(() => {
+      if (opened.delete(m.id)) {
+        quote.classList.add('clamped');
+        // closed after reading down it: back up to its top, under the pinned heading, or the page has
+        // moved on to cards that came after it
+        layout();
+        const head = document.querySelector('.libhead').getBoundingClientRect().bottom, r = box.getBoundingClientRect();
+        if (r.top < head) window.scrollBy(0, r.top - head - 12);
+      } else { opened.add(m.id); quote.classList.remove('clamped'); }
+      label();
+    });
     label();
     quote.addEventListener('click', open);
     quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
