@@ -148,6 +148,10 @@ const ICON = {
 };
 const icon = (name, cx, cy) => { const g = svgEl('g', { class: 'ico', transform: `translate(${(cx - 7).toFixed(1)} ${cy - 7}) scale(1.17)` }); g.innerHTML = ICON[name]; return g; };
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// How wide a label is drawn, in the drawer's own font (an off-screen canvas measures it).
+const pen = document.createElement('canvas').getContext('2d');
+let face = '';
+const measure = (text, px) => { pen.font = px + 'px ' + face; return pen.measureText(text).width; };
 
 let sel = null;   // the picked row: { when, to }
 function draw(svg, b) {
@@ -162,6 +166,7 @@ function draw(svg, b) {
   const dur = b.duration || 1, X = (t) => x0 + clamp(t / dur, 0, 1) * (x1 - x0);
   const chap = (t) => String(chapterAt(b, t).title || '');
   const ev = trail(history(b)), box = place(ev, now);
+  face = getComputedStyle(svg).fontFamily || 'system-ui';
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${W} ${box.height}`); svg.setAttribute('height', box.height);
   svg.classList.toggle('playing', !bookPaused());
@@ -249,14 +254,19 @@ function draw(svg, b) {
     g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, first, e.y));
     if (pair) g.append(icon('play', first + 16, e.y));
     if (!(i && Math.abs(e.to - ev[i - 1].to) < 30)) {   // still where the event below left it: the place is already named there
-      const name = short(chap(e.to), 20), tw = Math.max(fmt(e.to).length * 7.6, name.length * 6.2);
-      // Clear of everything at the event: the line from below, the jump's dashes on this row, and the wedge above it.
-      const fx = X(e.from), dashL = jump && fx < x - 1, dashR = jump && fx > x + 1;
-      const rStart = Math.max(x, e.on ? e.corner.x : x, dashR ? fx : x) + LABEL, lEnd = x - LABEL;
-      const fitsL = !dashL && lEnd - tw >= lo, fitsR = rStart + tw <= hi;
-      const right = e.on || dashR ? !fitsL : fitsR || !fitsL;
-      const lx = right ? Math.min(rStart, hi - tw) : lEnd, anchor = right ? 'start' : 'end';
-      g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, fmt(e.to)), svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor }, name));
+      // Clear of everything at the event: the line from below (at the place a jump left from), the jump's
+      // dashes along this row, the line going on up, and a session's wedge above it. On the side with room
+      // for all of it, the one away from the bend first; where neither has, on the roomier side, the
+      // chapter's name shortened to fit, measured as it will be drawn.
+      const fx = jump ? X(e.from) : x, l0 = Math.min(x, fx), r0 = Math.max(x, fx, e.on ? e.corner.x : x);
+      const room = { L: l0 - LABEL - lo, R: hi - r0 - LABEL }, time = fmt(e.to), full = chap(e.to);
+      const need = (n) => Math.max(measure(time, 13), measure(n, 11.5));
+      const first = e.on || fx > x ? 'L' : 'R', other = first === 'L' ? 'R' : 'L';
+      const side = need(full) <= room[first] ? first : need(full) <= room[other] ? other : room.L > room.R ? 'L' : 'R';
+      let name = full;
+      for (let n = full.length - 1; n > 3 && measure(name, 11.5) > room[side]; n--) name = short(full, n);
+      const right = side === 'R', lx = right ? r0 + LABEL : l0 - LABEL, anchor = right ? 'start' : 'end';
+      g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, time), svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor }, name));
     }
     if (sel && sel.when === e.when) g.classList.add('sel');
     g.addEventListener('click', (k) => { k.stopPropagation(); pick(e); });
