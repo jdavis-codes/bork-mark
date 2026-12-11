@@ -138,7 +138,6 @@ function path(pts) {
 }
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (name, attrs, text) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
-const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 // The action icons, each in a 12 px box.
 const ICON = {
   play: '<path d="M2.5 1.2 11 6l-8.5 4.8z" fill="currentColor" stroke="none"/>',
@@ -152,6 +151,17 @@ const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minut
 const pen = document.createElement('canvas').getContext('2d');
 let face = '';
 const measure = (text, px) => { pen.font = px + 'px ' + face; return pen.measureText(text).width; };
+// A chapter's name in lines no wider than `w`, broken between words.
+function wrap(text, w) {
+  const out = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? line + ' ' + word : word;
+    if (line && measure(next, 11.5) > w) { out.push(line); line = word; } else line = next;
+  }
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
 
 let sel = null;   // the picked row: { when, to }
 function draw(svg, b) {
@@ -263,10 +273,13 @@ function draw(svg, b) {
       const need = (n) => Math.max(measure(time, 13), measure(n, 11.5));
       const first = e.on || fx > x ? 'L' : 'R', other = first === 'L' ? 'R' : 'L';
       const side = need(full) <= room[first] ? first : need(full) <= room[other] ? other : room.L > room.R ? 'L' : 'R';
-      let name = full;
-      for (let n = full.length - 1; n > 3 && measure(name, 11.5) > room[side]; n--) name = short(full, n);
-      const right = side === 'R', lx = right ? r0 + LABEL : l0 - LABEL, anchor = right ? 'start' : 'end';
-      g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, time), svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor }, name));
+      // The name is never shortened: too long for the room beside the line, it goes onto more lines (no
+      // narrower than 96 px), and where it still doesn't fit it runs over the lines, kept inside the drawer.
+      const right = side === 'R', lines = wrap(full, clamp(room[side], 96, hi - lo)), w = Math.max(measure(time, 13), ...lines.map((l) => measure(l, 11.5)));
+      const lx = right ? Math.min(r0 + LABEL, hi - w) : Math.max(l0 - LABEL, lo + w), anchor = right ? 'start' : 'end';
+      const ch = svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor });
+      lines.forEach((l, k) => ch.append(svgEl('tspan', { x: lx, dy: k ? 14 : 0 }, l)));
+      g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, time), ch);
     }
     if (sel && sel.when === e.when) g.classList.add('sel');
     g.addEventListener('click', (k) => { k.stopPropagation(); pick(e); });
@@ -277,12 +290,16 @@ function draw(svg, b) {
     svg.append(svgEl('text', { class: 'clock', ...clockAt, y: e.y + 3.5 }, clock(e.when)));
     lastDay = day;
   }
-  // Now.
-  const hx = head.x, right = hx + 16 + 60 <= hi, anchor = right ? 'start' : 'end', lx = hx + (right ? 11 : -11);
+  // Now: its place beside it, the name whole, kept inside the drawer as the events' are.
+  const hx = head.x, roomR = hi - hx - 11, roomL = hx - 11 - lo, full = chap(pos);
+  const right = measure(full, 11.5) <= roomR || roomR >= roomL, anchor = right ? 'start' : 'end';
+  const rows = wrap(full, clamp(right ? roomR : roomL, 96, hi - lo)), w = Math.max(measure(fmt(pos), 13), ...rows.map((l) => measure(l, 11.5)));
+  const lx = right ? Math.min(hx + 11, hi - w) : Math.max(hx - 11, lo + w);
+  const ch = svgEl('text', { class: 'ch', x: lx, y: head.y + 13, 'text-anchor': anchor });
+  rows.forEach((l, k) => ch.append(svgEl('tspan', { x: lx, dy: k ? 14 : 0 }, l)));
   svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 9, style: `animation-delay: -${Date.now() % 4000}ms` }),   // the same phase however often it is drawn again
-     svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
-    svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)),
-    svgEl('text', { class: 'ch', x: lx, y: head.y + 13, 'text-anchor': anchor }, short(chap(pos), 20)));
+    svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
+    svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)), ch);
 }
 
 // ---------- the drawer ----------
