@@ -632,7 +632,7 @@
   .wallround svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* Mark these as seen: a floating button at the bottom right, above the mini player (wall.js moves it
      out of the filters, so nothing pinned holds it) */
-  #wallAllSeen { position: fixed; z-index: 3; right: 16px; bottom: calc(var(--libfoot, 0px) + 16px); display: inline-flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 20px 0 16px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 1rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); animation: fadein 0.2s; }
+  #wallAllSeen { position: fixed; z-index: 3; right: 16px; bottom: calc(var(--libfoot, 0px) + 16px - var(--fixdrop, 0px)); display: inline-flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 20px 0 16px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 1rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); animation: fadein 0.2s; }
   #wallAllSeen[hidden] { display: none; }
   #wallAllSeen svg { width: 24px; height: 24px; stroke-width: 2.2; }
   html.typing #wallAllSeen { display: none; }
@@ -822,7 +822,7 @@
     background: var(--soft); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); color: var(--accent);
   }
   #addBtn svg { width: 50px; height: 50px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-  #libFoot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--bg); }
+  #libFoot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--bg); translate: 0 var(--fixdrop, 0px); }   /* --fixdrop: screens.js, when iOS lays it out too high */
   /* whichever is lowest fills the strip under the home indicator with its own color */
   /* a soft shadow cast up over the page where it ends, not a fade to the page's colour (which looked like a white haze) */
   html:not(.desklib) #libFoot { box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1); }

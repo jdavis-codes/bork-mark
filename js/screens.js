@@ -227,18 +227,31 @@ $('miniPlay').addEventListener('click', () => {
 document.addEventListener('focusin', (e) => { if (writes(e.target) && !e.target.closest('dialog')) document.documentElement.classList.add('typing'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!writes(document.activeElement)) document.documentElement.classList.remove('typing'); }, 0));
 
-// The library's foot (the mini player) is fixed to the bottom of the screen, but has been seen drawn up
-// the page while the Quotes view was scrolled (an iPhone, 2026-12-11; not seen in a test browser). When
-// a scroll settles with it out of place, the log says where it was and what the visible area was then.
-let footCheck = null, footTold = false;
-addEventListener('scroll', () => {
-  clearTimeout(footCheck);
-  footCheck = setTimeout(() => {
-    const foot = $('libFoot');
-    if (foot.hidden || footTold) return;
-    const r = foot.getBoundingClientRect(), vv = window.visualViewport, off = Math.round(innerHeight - r.bottom);
-    if (Math.abs(off) < 4) return;
+// The library's foot (the mini player) is fixed to the bottom of the screen. iOS can go on reporting a
+// visible area a keyboard's height short with no keyboard up (seen in the Home Screen app, 2026-12-11:
+// "visible 509 at 335" on an 844 px screen, after the app came back on screen), and lays out what is
+// fixed to the bottom against that, a third of the way up the page. Whenever it is out of place with no
+// field to type in, it is moved back down by the difference (--fixdrop, used by the foot and the
+// floating Mark these as seen), and back again once iOS has it right; the log says so once a sitting.
+let footTold = false, footQueued = false;
+function placeFoot() {
+  footQueued = false;
+  const foot = $('libFoot'), root = document.documentElement;
+  if (foot.hidden) return;
+  const was = parseFloat(root.style.getPropertyValue('--fixdrop')) || 0;
+  const natural = foot.getBoundingClientRect().bottom - was;               // where it is laid out, without the fix
+  const drop = writes(document.activeElement) ? 0 : Math.max(0, Math.round(innerHeight - natural));
+  if (Math.abs(drop - was) < 2) return;
+  root.style.setProperty('--fixdrop', drop + 'px');
+  if (drop && !footTold) {
     footTold = true;
-    log('library foot ' + off + ' px up from the bottom after a scroll (window ' + innerHeight + ', visible ' + (vv ? Math.round(vv.height) + ' at ' + Math.round(vv.offsetTop) : '?') + ', scrolled ' + Math.round(scrollY) + (writes(document.activeElement) ? ', a field has the focus' : '') + ')');
-  }, 400);
-}, { passive: true });
+    const vv = window.visualViewport;
+    log('library foot was ' + drop + ' px up from the bottom, moved back down (window ' + innerHeight + ', visible ' + (vv ? Math.round(vv.height) + ' at ' + Math.round(vv.offsetTop) : '?') + ', scrolled ' + Math.round(scrollY) + ')');
+  }
+}
+const queueFoot = () => { if (!footQueued) { footQueued = true; requestAnimationFrame(placeFoot); } };
+addEventListener('scroll', queueFoot, { passive: true });
+addEventListener('resize', queueFoot);
+if (window.visualViewport) { visualViewport.addEventListener('resize', queueFoot); visualViewport.addEventListener('scroll', queueFoot); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(queueFoot, 400); });
+document.addEventListener('focusout', () => setTimeout(queueFoot, 300));
