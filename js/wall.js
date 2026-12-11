@@ -557,6 +557,10 @@ function closeSearch() {
 }
 $('wallSearch').addEventListener('blur', () => { if (!$('wallSearch').value && !roomy.matches) closeSearch(); });
 $('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roomy.matches) closeSearch(); });
+$('wall').append($('wallAllSeen'));   // floating, out of the pinned filters (index.html)
+// …above the mini player, however tall it is (--libfoot, kept as it changes or goes)
+const footSize = () => document.documentElement.style.setProperty('--libfoot', ($('libFoot').hidden ? 0 : Math.round($('libFoot').getBoundingClientRect().height)) + 'px');
+new ResizeObserver(footSize).observe($('libFoot'));
 $('wallAllSeen').addEventListener('click', () => {
   const shown = entries();
   for (const { m } of shown) delete m.fresh;

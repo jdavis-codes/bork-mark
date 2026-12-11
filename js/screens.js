@@ -226,3 +226,19 @@ $('miniPlay').addEventListener('click', () => {
 // comes back when the field is left. Not on a wide screen, where it is the bar and nothing is covered.
 document.addEventListener('focusin', (e) => { if (writes(e.target) && !e.target.closest('dialog')) document.documentElement.classList.add('typing'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!writes(document.activeElement)) document.documentElement.classList.remove('typing'); }, 0));
+
+// The library's foot (the mini player) is fixed to the bottom of the screen, but has been seen drawn up
+// the page while the Quotes view was scrolled (an iPhone, 2026-12-11; not seen in a test browser). When
+// a scroll settles with it out of place, the log says where it was and what the visible area was then.
+let footCheck = null, footTold = false;
+addEventListener('scroll', () => {
+  clearTimeout(footCheck);
+  footCheck = setTimeout(() => {
+    const foot = $('libFoot');
+    if (foot.hidden || footTold) return;
+    const r = foot.getBoundingClientRect(), vv = window.visualViewport, off = Math.round(innerHeight - r.bottom);
+    if (Math.abs(off) < 4) return;
+    footTold = true;
+    log('library foot ' + off + ' px up from the bottom after a scroll (window ' + innerHeight + ', visible ' + (vv ? Math.round(vv.height) + ' at ' + Math.round(vv.offsetTop) : '?') + ', scrolled ' + Math.round(scrollY) + (writes(document.activeElement) ? ', a field has the focus' : '') + ')');
+  }, 400);
+}, { passive: true });
