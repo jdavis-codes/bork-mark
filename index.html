@@ -948,6 +948,56 @@
   @media (hover: hover) and (pointer: fine) { .transport #jumpBack:hover { background: var(--soft); color: var(--fg); } }
   html.desk .transport #jumpBack { left: auto; right: 100%; margin-right: 14px; top: calc(50% + 5px); padding: 4px 8px; }
   html.desk .transport #jumpBack svg { width: 18px; height: 18px; }
+  /* Where you've been (history.js), out to the right of the skip buttons as Back is to the left. */
+  .transport #histBtn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 6px 8px; border: none; border-radius: 12px; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 600; line-height: 1.1; }
+  .transport #histBtn[hidden], html.desk .transport #histBtn { display: none; }   /* the desk has it in the strip */
+  .transport #histBtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .transport #histBtn:active { color: var(--fg); }
+  @media (hover: hover) and (pointer: fine) { .transport #histBtn:hover { background: var(--soft); color: var(--fg); } }
+  /* The drawer: from the right on a phone, over the player, which shows dimmed to its left; on the
+     desk it is a panel (panels.js). Go hangs outside its edge, level with the picked row. */
+  #histDlg { overflow: visible; padding: 0; }
+  #histDlg[open] { display: flex; flex-direction: column; }
+  #histDlg:not(.panel) { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(80vw, 420px); height: 100%; max-height: none; border: none; border-left: 1px solid var(--line); border-radius: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #histDlg:not(.panel)[open] { animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  #histDlg:not(.panel).closing { animation: drawer-out 0.2s ease-in forwards; }
+  @keyframes drawer-in { from { transform: translateX(100%); } }
+  @keyframes drawer-out { to { transform: translateX(100%); } }
+  html.desk #histDlg.panel { padding: env(safe-area-inset-top) 0 0; overflow: visible; }
+  #histDlg .sheethd { position: static; margin: 0; padding: 16px 10px 8px 16px; }
+  #histDlg .sheethd::before { display: none; }   /* no grab handle: it slides from the side */
+  #histDlg .sheethd h2 { margin: 0; font-size: 1.05rem; }
+  #histScroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #histSvg { display: block; }
+  #histSvg text { font-variant-numeric: tabular-nums; }
+  #histSvg .edge { stroke: var(--line); stroke-width: 1; opacity: 0.7; }
+  #histSvg .grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
+  #histSvg .line { fill: none; stroke: url(#histAge); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #histSvg .wedge { fill: url(#histAge); opacity: 0.7; }
+  #histSvg .dash { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
+  #histSvg .tail { stroke: url(#histFade); stroke-width: 2; fill: none; stroke-dasharray: 2 4; }
+  #histSvg .head { fill: var(--accent); }
+  #histSvg .pulse { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; }
+  #histSvg.playing .pulse { animation: histpulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes histpulse { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+  #histSvg .at { fill: var(--fg); font-size: 13px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  #histSvg .ch { fill: var(--muted); font-size: 11.5px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  #histSvg .clock, #histSvg .day { fill: var(--muted); font-size: 10.5px; opacity: 0.85; }
+  #histSvg .day { font-weight: 700; }
+  #histSvg .none { fill: var(--muted); font-size: 13px; }
+  #histSvg .ico { color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #histSvg .ev { cursor: pointer; outline: none; }
+  #histSvg .ev .band { fill: var(--soft); opacity: 0; transition: opacity 0.15s; }
+  #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 1; }
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.7; } }
+  #histSvg .ev.sel .at { font-weight: 700; }
+  #histGo { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 11px 6px; border: none; border-radius: 16px; line-height: 1.1; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); transform: translate(calc(-100% - 8px), -50%); animation: histgo 0.18s ease-out; }
+  #histGo[hidden] { display: none; }
+  #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  @keyframes histgo { from { opacity: 0; transform: translate(calc(-100% + 6px), -50%) scale(0.85); } }
+  html.desk #histDlg.panel #histGo { left: 100%; transform: translate(8px, -50%); animation: none; }
+  html.desk #histDlg.panel #histGo svg { transform: scaleX(-1); }
+  @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo, #histSvg.playing .pulse { animation: none; } }
   /* Go to a figure in the audio: the time it is at, and how far that is from here. */
   .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .figgo b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
@@ -2054,6 +2104,8 @@
     <button id="forward" aria-label="Forward 30 seconds">
       <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><text id="forwardLabel" x="12" y="14.8" text-anchor="middle">30</text></svg>
     </button>
+    <!-- where you've been (history.js), out to the right as Back is to the left; on the desk, in the strip -->
+    <button id="histBtn" type="button" aria-label="Playback history" title="Playback history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7c0 4.500-7 3.500-7 7.500S14 18 14 21"/><circle cx="14" cy="4.500" r="2" fill="currentColor" stroke="none"/></svg><span>History</span></button>
   </div>
 
   <button id="markBtn" class="primary">Bookmark</button>
@@ -2581,6 +2633,13 @@
   <div id="viewBody"></div>
 </dialog>
 
+<!-- playback history, where you've been in the book: down, the clock; across, the book (history.js). A drawer from
+     the right on a phone, a panel on the desk; Go floats just outside it. -->
+<dialog id="histDlg" aria-labelledby="histTitle">
+  <div class="sheethd"><div class="row spread"><h2 id="histTitle" tabindex="-1">Playback history</h2><button id="histClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="histScroll"><svg id="histSvg" role="group" aria-label="Plays, pauses and jumps, newest first"></svg></div>
+  <button id="histGo" type="button" hidden><span>Go</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+</dialog>
 <dialog id="searchDlg" class="bottom tall pinhead">
   <div class="sheethd">
   <div class="row spread"><h2 tabindex="-1">Search book</h2><button id="searchClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
