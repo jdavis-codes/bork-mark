@@ -981,7 +981,6 @@
   html.desk #histDlg.panel #histScroll::-webkit-scrollbar { display: none; }
   #histSvg { display: block; width: 100%; }
   #histSvg text { font-variant-numeric: tabular-nums; }
-  #histSvg .edge { stroke: var(--line); stroke-width: 1; opacity: 0.7; }
   #histSvg .grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
   #histSvg .line { fill: none; stroke: url(#histAge); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #histSvg .wedge { fill: url(#histAge); opacity: 0.7; }
@@ -1000,12 +999,12 @@
   #histSvg .ico { color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   #histSvg .ev { cursor: pointer; outline: none; }
   #histSvg .ev .band { fill: var(--soft); opacity: 0; transition: opacity 0.15s; }
-  #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 1; }
-  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.7; } }
+  #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 0.8; }   /* a hint see-through: the lines show faintly under it */
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.55; } }
   #histSvg .ev.sel .at { font-weight: 700; }
   /* on a picked row the labels' outline takes the row's colour, so it doesn't show */
-  #histSvg .ev.sel :is(.at, .ch), #histSvg .ev:focus-visible :is(.at, .ch) { stroke: var(--soft); }
-  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover:not(.sel) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 70%, var(--card)); } }
+  #histSvg .ev.sel :is(.at, .ch), #histSvg .ev:focus-visible :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 80%, var(--card)); }
+  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover:not(.sel) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 55%, var(--card)); } }
   #histGo { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 11px 6px; border: none; border-radius: 16px; line-height: 1.1; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); transform: translate(calc(-100% - 8px), -50%); animation: histgo 0.18s ease-out; }
   #histGo[hidden] { display: none; }
   #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
