@@ -168,7 +168,7 @@ function draw(svg, b) {
   const defs = svgEl('defs', {});
   defs.innerHTML = `<linearGradient id="histAge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${box.height}"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0.5"/></linearGradient>` +
     `<linearGradient id="histFade" gradientUnits="userSpaceOnUse" x1="0" y1="${box.height - 64}" x2="0" y2="${box.height - 14}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:0.5"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>`;
-  svg.append(defs, svgEl('line', { class: 'edge', x1, x2: x1, y1: 8, y2: box.height - 8 }));
+  svg.append(defs);
   const head = { x: X(pos), y: box.top };
   if (!ev.length) svg.append(svgEl('text', { class: 'none', x: lo, y: box.top + 44 }, 'Your listening and jumps will show here.'));
 
