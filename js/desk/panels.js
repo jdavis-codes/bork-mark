@@ -108,10 +108,13 @@ function placeTip(tip) {
   const btn = document.querySelector('[popovertarget="' + tip.id + '"]');
   if (!btn) { tip.style.cssText = ''; return; }
   if (!matchMedia('(min-width: 1000px)').matches) {
-    // a phone: the screen's width less a margin, just above its ⓘ (below it where there is no room above)
+    // a phone: the screen's width less a margin, just above its ⓘ; below it when the ⓘ is in the top
+    // quarter of the screen, or there is no room above clear of the status bar
     tip.style.cssText = 'position: fixed; inset: auto; margin: 0; left: 16px; width: calc(100vw - 32px); max-width: 520px;';
     const r = btn.getBoundingClientRect(), h = tip.offsetHeight;
-    tip.style.top = (r.top - 10 - h >= 12 ? r.top - 10 - h : Math.min(r.bottom + 10, innerHeight - 12 - h)) + 'px';
+    const safe = (parseFloat(getComputedStyle(document.body).paddingTop) || 14) - 14 + 12;   // body's padding is 14px + the status bar
+    const above = r.top > innerHeight * 0.25 && r.top - 10 - h >= safe;
+    tip.style.top = (above ? r.top - 10 - h : Math.max(safe, Math.min(r.bottom + 10, innerHeight - 12 - h))) + 'px';
     return;
   }
   tip.style.cssText = 'position: fixed; inset: auto; margin: 0; width: 300px;';
