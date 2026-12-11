@@ -1,7 +1,8 @@
 // Bottom sheets (dialogs): closing with an animation, tapping outside to close, and the
 // swipe-down gesture, which the player uses too.
 
-import { calm } from './dom.js';
+import { calm, writes } from './dom.js';
+import { log } from '../log.js';
 
 // After a touch, the button that opened a sheet should not be left with a
 // focus ring once it closes; keyboard users keep their focus.
@@ -39,7 +40,10 @@ let fitted = null;
 function fitSheet() {
   const d = document.querySelector('dialog[open]:not(.closing)');
   const page = document.documentElement.clientHeight;             // the whole page's height, keyboard or not
-  const up = !!vv && !!d && page - vv.height > 80;                  // a keyboard, not just a toolbar
+  // A keyboard, not just a toolbar, and only while a field that brings one up has the focus: coming
+  // back to the app, iOS can report a short visible area for a moment with no keyboard at all, and a
+  // sheet fitted to that stayed shifted up (an iPhone, 2026-12-11).
+  const up = !!vv && !!d && writes(document.activeElement) && page - vv.height > 80;
   if (fitted && (fitted !== d || !up)) {
     for (const p of ['maxHeight', 'height', 'marginBottom', 'marginTop']) fitted.style[p] = '';
     fitted = null;
@@ -48,6 +52,7 @@ function fitSheet() {
   const safeTop = parseFloat(getComputedStyle(document.body).paddingTop) - 14;   // body's padding is 14px + the status bar
   const room = vv.height - Math.max(safeTop, 0) - 8;
   const below = Math.max(0, page - (vv.offsetTop + vv.height));     // page hidden under the keyboard
+  if (fitted !== d) log('keyboard: ' + (d.id || 'sheet') + ' fitted to ' + Math.round(room) + ' of ' + page + ' px');
   d.style.maxHeight = room + 'px';
   if (d.classList.contains('tall') || d.id === 'settingsDlg') d.style.height = room + 'px';
   if (d.id === 'settingsDlg') d.style.marginTop = (vv.offsetTop + vv.height - room) + 'px';
@@ -63,6 +68,16 @@ if (vv) {
   vv.addEventListener('resize', later);
   vv.addEventListener('scroll', later);
   document.addEventListener('focusout', () => setTimeout(later, 50));   // the keyboard going away
+  // Back on screen: fitted again (or let go) once iOS has settled, and a visible area that is still
+  // short with no keyboard is noted, to tell what moved the page when it comes up shifted.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    setTimeout(() => {
+      const short = document.documentElement.clientHeight - vv.height;
+      if (short > 80 && !writes(document.activeElement)) log('back on screen with the visible area ' + Math.round(short) + ' px short, no keyboard (offset ' + Math.round(vv.offsetTop) + ', scrolled ' + Math.round(scrollY) + ')');
+      later();
+    }, 400);
+  });
 }
 
 for (const d of document.querySelectorAll('dialog')) {
