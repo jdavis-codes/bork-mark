@@ -508,7 +508,7 @@
   .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
   .deskticks .tick.fig { background: var(--cut, var(--card)); padding: 1px; border-radius: 4px; }
   /* one standing for several: how many, straight above it, in its own colour */
-  .deskticks .tick .count { position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); color: inherit; font-size: 0.62rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .deskticks .tick .count { position: absolute; left: -12px; right: -12px; bottom: calc(100% + 2px); color: inherit; font-size: 0.72rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
   .deskticks .tick.fig svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The quotes as the text's margin (desk/layout.js): each card level with its quote, scrolled with the text. */
   /* Beside the text (settings.quotesView margin): the text's panel takes in the quotes' column, and
@@ -937,7 +937,7 @@
   .ticktip .tipopt { position: relative; }
   /* a row's buttons, at its top right, the text running beside and under them: the jump solid, as Jump
      here, and on a phone a bookmark's Open under it, tinted, as Open in Bookmarks */
-  .ticktip .tiprowbtns { float: right; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 86px; margin: 0 0 8px 16px; }
+  .ticktip .tiprowbtns { float: right; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 86px; margin: 0 0 8px 16px; }
   .ticktip .tiprowgo { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 7px 12px 7px 10px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
   .ticktip .tiprowgo.tiprowopen { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .ticktip .tiprowgo svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
