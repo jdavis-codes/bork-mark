@@ -13,7 +13,7 @@
 import { chapterAt, cur, seek } from './player.js';
 import { onJump } from './jumps.js';
 import { save, state } from './state.js';
-import { $, audio, bookPaused, bookTime, fmt, toast } from './ui/dom.js';
+import { $, audio, bookPaused, bookTime, calm, fmt, toast } from './ui/dom.js';
 import { closeSheet, openSheet } from './ui/sheets.js';
 
 const HISTORY = true;   // false: the feature is gone, as before it was added
@@ -297,8 +297,15 @@ function draw(svg, b) {
   const lx = right ? Math.min(hx + 11, hi - w) : Math.max(hx - 11, lo + w);
   const ch = svgEl('text', { class: 'ch', x: lx, y: head.y + 13, 'text-anchor': anchor });
   rows.forEach((l, k) => ch.append(svgEl('tspan', { x: lx, dy: k ? 14 : 0 }, l)));
-  svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 9, style: `animation-delay: -${Date.now() % 4000}ms` }),   // the same phase however often it is drawn again
-    svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
+  // While playing the dot swells and settles in place, its halo with it: SVG's own animation, its radius
+  // changed rather than the dot scaled, timed by the drawing's clock, which runs on while the history is
+  // drawn again, so the beat goes on unbroken.
+  const halo = svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 8 }), dot = svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 });
+  if (!bookPaused() && !calm.matches) {
+    const beat = (el, name, values) => el.append(svgEl('animate', { attributeName: name, values, dur: '1.8s', begin: '0s', repeatCount: 'indefinite', calcMode: 'spline', keyTimes: '0;0.5;1', keySplines: '0.45 0 0.55 1;0.45 0 0.55 1' }));
+    beat(dot, 'r', '4;4.8;4'); beat(halo, 'r', '7;10;7'); beat(halo, 'opacity', '0.28;0.1;0.28');
+  }
+  svg.append(halo, dot,
     svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)), ch);
 }
 
