@@ -592,15 +592,18 @@
   /* Books | Quotes as two words with a line under the one showing, which slides across to the other */
   #libSwitch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; margin-left: auto; margin-right: -6px; padding: 0; background: none; border-radius: 0; }
   #libSwitch[hidden] { display: none; }
-  #libSwitch button { padding: 8px 14px 11px; font-size: 1.02rem; font-weight: 600; display: inline-flex; justify-content: center; align-items: center; gap: 6px; background: none; box-shadow: none; color: var(--muted); }
+  #libSwitch button { padding: 8px 14px 12px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; display: inline-flex; justify-content: center; align-items: center; gap: 6px; background: none; box-shadow: none; color: var(--muted); }
   #libSwitch button[aria-pressed="true"] { background: none; box-shadow: none; color: var(--fg); }
-  #libSwitch::after { content: ""; position: absolute; left: 0; bottom: 2px; box-sizing: border-box; width: 50%; height: 3px; padding: 0 14px; background: var(--accent); background-clip: content-box; border-radius: 3px; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+  #libSwitch::after { content: ""; position: absolute; left: 0; bottom: 2px; box-sizing: border-box; width: 50%; height: 2px; padding: 0 14px; background: var(--accent); background-clip: content-box; border-radius: 2px; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
   #libSwitch:has(#libQuotes[aria-pressed="true"])::after { transform: translateX(100%); }
   @media (prefers-reduced-motion: reduce) { #libSwitch::after { transition: none; } }
   /* a phone: the version under the storage line, and the switch beside the two */
   @media (max-width: 639px), (max-height: 559px) {
-    .libsub #storage { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 7px; row-gap: 6px; }
-    .libsub #storageVer { grid-column: 1 / -1; justify-self: start; margin-left: 0; max-width: 100%; }
+    /* the version first, then the pie with the storage beside it (the chip's width goes to the text's column, not the pie's) */
+    .libsub #storage { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 7px; row-gap: 7px; }
+    .libsub #storageVer { grid-row: 1; grid-column: 1 / -1; justify-self: start; margin-left: 0; max-width: 100%; }
+    .libsub #storagePie { grid-row: 2; }
+    .libsub #storageText { grid-row: 2; }
   }
   .newbadge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
   .newbadge { border: none; margin-right: 6px; vertical-align: 1px; }
