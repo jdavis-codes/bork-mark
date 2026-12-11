@@ -956,19 +956,30 @@
   @media (hover: hover) and (pointer: fine) { .transport #histBtn:hover { background: var(--soft); color: var(--fg); } }
   /* The drawer: from the right on a phone, over the player, which shows dimmed to its left; on the
      desk it is a panel (panels.js). Go hangs outside its edge, level with the picked row. */
-  #histDlg { overflow: visible; padding: 0; }
+  /* In layers: the dialog spans the screen and is see-through; the drawer is drawn on its right
+     (::before), and the heading and the history's column (#histBody) line up with it. The scroller
+     spans the whole width, so Go, in the scrolled content just outside the drawer, moves with its row. */
+  #histDlg { overflow: visible; padding: 0; --dw: min(80vw, 420px); }
   #histDlg[open] { display: flex; flex-direction: column; }
-  #histDlg:not(.panel) { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(80vw, 420px); height: 100%; max-height: none; border: none; border-left: 1px solid var(--line); border-radius: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #histDlg:not(.panel) { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: none; border-radius: 0; background: transparent; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   #histDlg:not(.panel)[open] { animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
   #histDlg:not(.panel).closing { animation: drawer-out 0.2s ease-in forwards; }
-  @keyframes drawer-in { from { transform: translateX(100%); } }
+  #histDlg.dragging { animation: none; }
+  @keyframes drawer-in { from { transform: translateX(var(--dw)); } }
   @keyframes drawer-out { to { transform: translateX(100%); } }
-  html.desk #histDlg.panel { padding: env(safe-area-inset-top) 0 0; overflow: visible; }
-  #histDlg .sheethd { position: static; margin: 0; padding: 16px 10px 8px 16px; }
+  #histDlg::before { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: var(--dw); background: var(--card); border-left: 1px solid var(--line); }
+  #histDlg .sheethd { position: relative; top: 0; z-index: 1; box-sizing: border-box; width: var(--dw); margin: 0 0 0 auto; padding: 16px 10px 8px 16px; background: none; }
   #histDlg .sheethd::before { display: none; }   /* no grab handle: it slides from the side */
   #histDlg .sheethd h2 { margin: 0; font-size: 1.05rem; }
-  #histScroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  #histSvg { display: block; }
+  #histScroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  #histBody { position: relative; width: var(--dw); margin-left: auto; }
+  /* the desk: a panel on the left, Go to its right; the see-through part lets clicks and scrolling through to the page */
+  html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + 84px); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
+  html.desk #histDlg.panel::before { left: 0; right: auto; border-left: none; border-right: 1px solid var(--line); }
+  html.desk #histDlg.panel .sheethd, html.desk #histDlg.panel #histBody { margin: 0 auto 0 0; pointer-events: auto; }
+  html.desk #histDlg.panel #histScroll { scrollbar-width: none; }
+  html.desk #histDlg.panel #histScroll::-webkit-scrollbar { display: none; }
+  #histSvg { display: block; width: 100%; }
   #histSvg text { font-variant-numeric: tabular-nums; }
   #histSvg .edge { stroke: var(--line); stroke-width: 1; opacity: 0.7; }
   #histSvg .grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
@@ -977,9 +988,10 @@
   #histSvg .dash { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
   #histSvg .tail { stroke: url(#histFade); stroke-width: 2; fill: none; stroke-dasharray: 2 4; }
   #histSvg .head { fill: var(--accent); }
-  #histSvg .pulse { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; }
-  #histSvg.playing .pulse { animation: histpulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-  @keyframes histpulse { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+  /* a soft halo round now that breathes while playing: opacity only, its phase carried across redraws (history.js) */
+  #histSvg .pulse { fill: var(--accent); opacity: 0.18; }
+  #histSvg.playing .pulse { animation: histbreathe 2s ease-in-out infinite alternate; }
+  @keyframes histbreathe { from { opacity: 0.1; } to { opacity: 0.35; } }
   #histSvg .at { fill: var(--fg); font-size: 13px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
   #histSvg .ch { fill: var(--muted); font-size: 11.5px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
   #histSvg .clock, #histSvg .day { fill: var(--muted); font-size: 10.5px; opacity: 0.85; }
@@ -995,7 +1007,7 @@
   #histGo[hidden] { display: none; }
   #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   @keyframes histgo { from { opacity: 0; transform: translate(calc(-100% + 6px), -50%) scale(0.85); } }
-  html.desk #histDlg.panel #histGo { left: 100%; transform: translate(8px, -50%); animation: none; }
+  html.desk #histDlg.panel #histGo { left: 100%; transform: translate(10px, -50%); animation: none; }
   html.desk #histDlg.panel #histGo svg { transform: scaleX(-1); }
   @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo, #histSvg.playing .pulse { animation: none; } }
   /* Go to a figure in the audio: the time it is at, and how far that is from here. */
@@ -2637,8 +2649,8 @@
      the right on a phone, a panel on the desk; Go floats just outside it. -->
 <dialog id="histDlg" aria-labelledby="histTitle">
   <div class="sheethd"><div class="row spread"><h2 id="histTitle" tabindex="-1">Playback history</h2><button id="histClose" class="iconbtn close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
-  <div id="histScroll"><svg id="histSvg" role="group" aria-label="Plays, pauses and jumps, newest first"></svg></div>
-  <button id="histGo" type="button" hidden><span>Go</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+  <div id="histScroll"><div id="histBody"><svg id="histSvg" role="group" aria-label="Plays, pauses and jumps, newest first"></svg>
+    <button id="histGo" type="button" hidden><span>Go</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div></div>
 </dialog>
 <dialog id="searchDlg" class="bottom tall pinhead">
   <div class="sheethd">

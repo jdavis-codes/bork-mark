@@ -151,12 +151,12 @@ const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minut
 
 let sel = null;   // the picked row: { when, to }
 function draw(svg, b) {
-  const now = Date.now(), pos = bookTime(), W = svg.parentElement.clientWidth || 300, GUT = 60, x0 = GUT + 52, x1 = W - 14;   // the gutter holds the clock time, then the icon
+  const now = Date.now(), pos = bookTime(), W = Math.round(svg.getBoundingClientRect().width) || 300, GUT = 60, x0 = GUT + 52, x1 = W - 14;   // the gutter holds the clock time, then the icon
   const dur = b.duration || 1, X = (t) => x0 + clamp(t / dur, 0, 1) * (x1 - x0);
   const chap = (t) => String(chapterAt(b, t).title || '');
   const ev = trail(history(b)), box = place(ev, now);
   svg.replaceChildren();
-  svg.setAttribute('viewBox', `0 0 ${W} ${box.height}`); svg.setAttribute('width', W); svg.setAttribute('height', box.height);
+  svg.setAttribute('viewBox', `0 0 ${W} ${box.height}`); svg.setAttribute('height', box.height);
   svg.classList.toggle('playing', !bookPaused());
   const defs = svgEl('defs', {});
   defs.innerHTML = `<linearGradient id="histAge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${box.height}"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0.5"/></linearGradient>` +
@@ -236,7 +236,7 @@ function draw(svg, b) {
     const what = !jump ? (e.kind === 'play' ? 'Played' : 'Paused')
       : `Jumped ${d < 0 ? 'back' : 'forward'} ${fmt(Math.abs(d))}${e.n > 1 ? ' in ' + e.n + ' skips' : ''}${e.on ? ' and played' : ''}`;
     const words = `${what} at ${clock(e.when)}. ${fmt(e.to)}${chap(e.to) ? ', ' + chap(e.to) : ''}.`;
-    const g = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-label': words, 'data-when': e.when });
+    const g = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-label': words, 'data-when': e.when, 'data-y': e.y });
     g.append(svgEl('title', {}, words), svgEl('rect', { class: 'band', x: 0, y: e.y - half, width: W, height: half * 2, rx: 8 }));
     g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, GUT + 17, e.y));
     if (jump && e.on) g.append(icon('play', GUT + 33, e.y));
@@ -261,7 +261,8 @@ function draw(svg, b) {
   }
   // Now.
   const hx = head.x, right = hx + 16 + 60 <= W - 4, anchor = right ? 'start' : 'end', lx = hx + (right ? 11 : -11);
-  svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 4 }), svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
+  svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 9, style: `animation-delay: -${Date.now() % 4000}ms` }),   // the same phase however often it is drawn again
+     svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
     svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)),
     svgEl('text', { class: 'ch', x: lx, y: head.y + 13, 'text-anchor': anchor }, short(chap(pos), 20)));
 }
@@ -281,14 +282,12 @@ function pick(e) {
   $('histGo').focus({ preventScroll: true });
 }
 function unpick() { if (!sel) return; sel = null; render(); }
-// Go floats just outside the drawer, level with the picked row, while that row is in view: to its
-// left on a phone (the drawer is on the right), to its right on the desk (a panel on the left).
+// Go sits just outside the drawer, level with the picked row: to its left on a phone (the drawer is on
+// the right), to its right on the desk. It is in the scrolled content, so it moves with the row by itself.
 function placeGo() {
-  const go = $('histGo'), row = sel && $('histSvg').querySelector(`.ev[data-when="${sel.when}"] .band`);
-  if (!row) { go.hidden = true; return; }
-  const r = row.getBoundingClientRect(), box = $('histDlg').getBoundingClientRect(), view = $('histScroll').getBoundingClientRect(), y = r.top + r.height / 2;
-  go.hidden = y < view.top + 8 || y > view.bottom - 8;
-  go.style.top = (y - box.top) + 'px';
+  const go = $('histGo'), row = sel && $('histSvg').querySelector(`.ev[data-when="${sel.when}"]`);
+  go.hidden = !row;
+  if (row) go.style.top = row.dataset.y + 'px';
 }
 $('histGo').addEventListener('click', () => {
   if (!sel || !cur) return;
@@ -299,8 +298,49 @@ $('histGo').addEventListener('click', () => {
   render();
   $('histScroll').scrollTo({ top: 0, behavior: 'smooth' });
 });
-$('histScroll').addEventListener('scroll', placeGo, { passive: true });
 $('histSvg').addEventListener('click', unpick);
+// On a phone, a tap on the dimmed player beside the drawer closes it.
+$('histDlg').addEventListener('click', (e) => {
+  const d = $('histDlg');
+  if (!d.classList.contains('panel') && (e.target === d || e.target === $('histScroll'))) closeSheet(d);
+});
+// …and so does a swipe to the right: the drawer follows the finger, and past a third of its width, or
+// with a flick, it goes; otherwise it springs back. Up and down is left to the scrolling.
+{
+  const d = $('histDlg');
+  let g = null;
+  d.addEventListener('touchstart', (e) => {
+    g = null;
+    if (d.classList.contains('panel') || d.classList.contains('closing') || e.touches.length !== 1) return;
+    g = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, dx: 0, on: false };
+  }, { passive: true });
+  d.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+    if (!g.on) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (dx <= 0 || Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+      g.on = true;
+      d.classList.add('dragging'); d.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    g.dx = Math.max(0, dx);
+    d.style.transform = `translateX(${g.dx}px)`;
+  }, { passive: false });
+  const release = (e) => {
+    const was = g;
+    g = null;
+    if (!was || !was.on) return;
+    d.classList.remove('dragging');
+    const speed = was.dx / Math.max(1, e.timeStamp - was.at), w = $('histBody').offsetWidth;
+    if (e.type === 'touchend' && (was.dx > w / 3 || (speed > 0.5 && was.dx > 30))) { d.style.transition = ''; closeSheet(d); return; }
+    d.style.transition = 'transform 0.2s';
+    d.style.transform = '';
+    setTimeout(() => { d.style.transition = ''; }, 220);
+  };
+  d.addEventListener('touchend', release);
+  d.addEventListener('touchcancel', release);
+}
 $('histDlg').addEventListener('keydown', (k) => { if (k.key === 'Escape' && sel) { k.preventDefault(); k.stopPropagation(); unpick(); } });
 $('histDlg').addEventListener('close', () => { sel = null; $('histGo').hidden = true; });
 $('histClose').addEventListener('click', () => closeSheet($('histDlg')));
