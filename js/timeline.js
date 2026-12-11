@@ -191,14 +191,16 @@ function showTip(b, key, list, pin) {
       go.type = 'button'; go.setAttribute('aria-label', 'Jump to ' + it.label + ', ' + far.replace('−', 'minus ') + ' from here');
       go.append(icon('M7 5v14l11-7z'), document.createTextNode(far));
       go.addEventListener('click', (e) => { e.stopPropagation(); it.go(); if (!hover.matches) play(); });
-      row.append(go);
-      if (it.open) {   // a bookmark on a phone: Open in Bookmarks, a pill like its jump, beside it
+      const btns = el('div', 'tiprowbtns');   // at the row's top right: its jump, and under it Open
+      btns.append(go);
+      row.append(btns);
+      if (it.open) {   // a bookmark on a phone: Open in Bookmarks, under its jump
         const open = el('button', 'tiprowgo tiprowopen');
         open.type = 'button'; open.setAttribute('aria-label', 'Open ' + it.label + ' in Bookmarks');
         const p = pinIcon(); p.removeAttribute('role'); p.removeAttribute('aria-label');
         open.append(p, document.createTextNode('Open'));
         open.addEventListener('click', (e) => { e.stopPropagation(); it.open(); });
-        row.append(open);
+        btns.append(open);
       }
       it.fill(row, true);
       if (hover.matches) row.addEventListener('click', () => it.go());

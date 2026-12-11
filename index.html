@@ -933,7 +933,11 @@
   .ticktip.choose::after { content: ""; position: sticky; bottom: -6px; display: block; height: 28px; margin: -28px -6px -6px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--card) 0%, transparent), var(--card)); }
   /* in a list of several, each row's own way there */
   .ticktip .tipopt { position: relative; }
-  .ticktip .tiprowgo { float: right; display: inline-flex; align-items: center; gap: 3px; margin: -2px -4px 4px 10px; padding: 5px 10px 5px 8px; border: none; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 0.82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  /* a row's buttons, at its top right, the text running beside and under them: the jump solid, as Jump
+     here, and on a phone a bookmark's Open under it, tinted, as Open in Bookmarks */
+  .ticktip .tiprowbtns { float: right; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: -2px -4px 4px 10px; }
+  .ticktip .tiprowgo { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 5px 10px 5px 8px; border: none; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 0.82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ticktip .tiprowgo.tiprowopen { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .ticktip .tiprowgo svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
   @media (hover: hover) and (pointer: fine) { .ticktip .tiprowgo { padding: 3px 8px 3px 6px; font-size: 0.78rem; } .ticktip .tipopt { cursor: pointer; } }
   html:not(.desk) .deskticks .tick .pin { width: 12px; height: 17px; }
