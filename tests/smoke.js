@@ -112,6 +112,21 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
     await page.click(btn); await page.waitForTimeout(400); await page.click(close); await page.waitForTimeout(350);
   }
   check('every sheet opens and closes', (await page.$$('dialog[open]')).length === 0);
+  // Where you've been (history.js): a stretch of listening and a skip, drawn; a row picked, then Go.
+  if (await page.getAttribute('#playBtn', 'aria-label') === 'Play') await page.click('#playBtn');
+  await page.waitForTimeout(9000);
+  await page.click('#forward'); await page.waitForTimeout(300);
+  await page.click('#histBtn'); await page.waitForTimeout(600);
+  const rows = await page.$$eval('#histSvg .ev', (l) => l.length);
+  check('history: the drawer shows the listening and the skip', await page.$eval('#histDlg', (d) => d.open) && rows >= 1 && !!(await page.$('#histSvg .wedge[d^="M"]')), rows + ' rows');
+  await page.screenshot({ path: OUT + '/history.png' });
+  const wasAt = await page.textContent('#elapsed');
+  await page.click('#histSvg .ev:last-of-type .band', { force: true }); await page.waitForTimeout(300);
+  check('history: a tap picks a row and offers Go', await page.$eval('#histGo', (b) => !b.hidden));
+  await page.click('#histGo'); await page.waitForTimeout(400);
+  check('history: Go moves there', (await page.textContent('#elapsed')) !== wasAt && await page.$eval('#histGo', (b) => b.hidden), wasAt + ' → ' + await page.textContent('#elapsed'));
+  await page.click('#histClose'); await page.waitForTimeout(350);
+  check('history: the drawer closes', !(await page.$eval('#histDlg', (d) => d.open)));
   // Feedback through the worker, which the test answers. (Not in features: its service worker
   // keeps WebKit's requests out of the test's reach.)
   let posted = null;

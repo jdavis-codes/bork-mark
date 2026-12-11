@@ -13,6 +13,9 @@ const SHOWN = 30 * 60000;  // Back is offered for this long after the last jump
 
 // book.jumps: [{ from, to, when }], oldest first; book.jumpsWhen is when the list last changed,
 // which decides between this device's list and the one in a shared folder (shared.js).
+// Others told of each move noted (history.js ends a stretch of listening there).
+const told = [];
+export const onJump = (fn) => { told.push(fn); };
 // Called by `seek` with where the place was and where it is going.
 export function noteJump(from, to) {
   if (!cur || Math.abs(to - from) < NEAR) return;
@@ -21,6 +24,7 @@ export function noteJump(from, to) {
   if (list.length > KEEP) list.splice(0, list.length - KEEP);
   b.jumpsWhen = now;
   save();
+  for (const fn of told) fn(from, to);
   renderJump();
 }
 const latest = () => { const l = cur && cur.book.jumps; return l && l.length ? l[l.length - 1] : null; };

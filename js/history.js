@@ -1,0 +1,316 @@
+// Where one has been in a book (#histDlg, the History button right of the skip buttons; a panel on the
+// desk): down the drawer the clock, newest at the top; across it the place in the book. Listening is
+// a wedge: from where play was pressed, its base runs along that moment as far as the session got in
+// the book and its upright up to when it ended, the line itself the long side. Not listening is
+// dashed: a wait goes straight up at the place it was paused, a jump crosses its own row to where
+// it landed. Each event has its clock time and icon on the left; a tap picks it and Go, beside the
+// drawer, moves there.
+//
+// The listening is noted here as it happens (book.listens, on this device only); the moves are the
+// jump list's (jumps.js, book.jumps). Two switches in code, not settings: HISTORY takes the feature
+// out (no button, nothing noted), ROUNDED false draws plain straight lines instead of rounded corners.
+
+import { chapterAt, cur, seek } from './player.js';
+import { onJump } from './jumps.js';
+import { save, state } from './state.js';
+import { $, audio, bookPaused, bookTime, fmt, toast } from './ui/dom.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
+
+const HISTORY = true;   // false: the feature is gone, as before it was added
+const ROUNDED = true;   // false: straight lines, every corner sharp
+
+// ---------- noting the listening ----------
+// book.listens: [{ a, b, s, e }]: from a to b in the book (seconds), between s and e (ms, the clock).
+const KEEP = 200;
+let open = null;   // the stretch being listened to now: { id, a, b, s, e }
+function tick() {
+  if (!cur) { close(); return; }
+  const t = bookTime(), now = Date.now(), rate = Math.max(0.5, audio.playbackRate || 1);
+  if (bookPaused()) { close(); return; }
+  // still the same stretch while the book has moved about as far as the clock has
+  if (open && open.id === cur.book.id && Math.abs((t - open.b) - (now - open.e) / 1000 * rate) < 12 && t >= open.b - 1) { open.b = t; open.e = now; return; }
+  close();
+  open = { id: cur.book.id, a: t, b: t, s: now, e: now };
+}
+function close(at) {
+  const o = open;
+  open = null;
+  if (!o) return;
+  if (at != null && o.id === (cur && cur.book.id)) { o.b = Math.max(o.a, at); o.e = Date.now(); }   // a jump: the stretch ends where it left from
+  if (o.e - o.s < 2000 || o.b - o.a < 1.5) return;
+  const b = state.books.find((x) => x.id === o.id);
+  if (!b) return;
+  const list = b.listens || (b.listens = []), last = list[list.length - 1], one = { a: Math.round(o.a), b: Math.round(o.b), s: o.s, e: o.e };
+  // a moment's pause carries on the same stretch
+  if (last && Math.abs(last.b - one.a) < 3 && one.s - last.e < 10000) { last.b = one.b; last.e = one.e; } else list.push(one);
+  if (list.length > KEEP) list.splice(0, list.length - KEEP);
+  save();
+}
+if (HISTORY) {
+  // Looked at every second (a few sums), and at once when the player starts or stops; drawn again every 4 s while open.
+  let n = 0;
+  setInterval(() => { tick(); if (++n % 4 === 0 && $('histDlg').open) render(); }, 1000);
+  for (const type of ['play', 'pause']) audio.addEventListener(type, () => setTimeout(tick, 50));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) tick(); });
+  onJump((from) => { if (open) { close(from); } if ($('histDlg').open) render(); });
+}
+
+// ---------- the history as events ----------
+// The listening and the jumps, oldest first, as plays, pauses and jumps: { kind, at } or
+// { kind: 'jump', from, to, playing }, each with its `when`. A stretch that ended at a jump didn't
+// pause; a place moved without a jump being noted (Back forgets its own) is a jump all the same.
+function history(b) {
+  const items = [];
+  for (const l of b.listens || []) items.push({ kind: 'play', at: l.a, when: l.s }, { kind: 'pause', at: l.b, when: l.e });
+  if (open && open.id === b.id && open.b > open.a) {
+    items.push({ kind: 'play', at: open.a, when: open.s });
+    if (bookPaused()) items.push({ kind: 'pause', at: open.b, when: open.e });
+  }
+  for (const j of b.jumps || []) if (j.when) items.push({ kind: 'jump', from: j.from, to: j.to, when: j.when });
+  items.sort((x, y) => x.when - y.when || (x.kind === 'pause' ? -1 : 1));
+  const out = [];
+  let on = false, at = null;
+  for (const h of items) {
+    const p = out[out.length - 1];
+    if (h.kind === 'jump') {
+      if (p && p.kind === 'pause' && h.when - p.when < 6000 && Math.abs(h.from - p.at) < 12) { out.pop(); on = true; }   // ended by the jump
+      out.push({ ...h, playing: on }); at = h.to;
+      continue;
+    }
+    if (h.kind === 'play' && at != null && Math.abs(h.at - at) > 15) {   // moved without a note
+      const through = p && p.kind === 'pause' && h.when - p.when < 10000;
+      if (through) out.pop();
+      out.push({ kind: 'jump', from: at, to: h.at, when: h.when - 1, playing: through });
+    }
+    out.push(h); on = h.kind === 'play'; at = h.at;
+  }
+  return out;
+}
+const GROUP = 20000;   // ms: jumps closer than this are one bend, and a play this soon after a jump belongs to it
+// The events: where each was (`from`), where it left the place (`to`) and whether the book played afterwards (`on`).
+function trail(hist) {
+  const ev = [];
+  for (const h of hist) {
+    const p = ev[ev.length - 1], jump = h.kind === 'jump';
+    const e = jump ? { kind: 'jump', from: h.from, to: h.to, when: h.when, last: h.when, on: h.playing, n: 1 }
+      : { kind: h.kind, from: h.at, to: h.at, when: h.when, last: h.when, on: h.kind === 'play', n: 1 };
+    const soon = p && p.kind === 'jump' && e.when - p.last < GROUP;
+    if (soon && e.kind === 'play' && Math.abs(e.from - p.to) < 20) p.on = true;          // jumped, then played: one event
+    else if (soon && jump) { p.to = e.to; p.last = e.when; p.on = e.on; p.n++; }          // a burst of skips: one bend
+    else if (p && !jump && e.kind === (p.on ? 'play' : 'pause') && Math.abs(e.from - p.to) < 20) continue;   // nothing changed
+    else ev.push(e);
+  }
+  return ev;
+}
+// Where each event sits down the drawer (px), now at the top: eased, so a minute and a day both read.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function place(ev, now) {
+  let y = 30;
+  for (let i = ev.length - 1; i >= 0; i--) {
+    const m = ((ev[i + 1] ? ev[i + 1].when : now) - ev[i].when) / 60000;   // minutes to the event above
+    y += clamp(24 + 26 * Math.log2(1 + Math.max(0, m)), 54, 300);   // 1 min 54 px, 10 min 114, an hour 178, a day 296
+    ev[i].y = y;
+  }
+  return { top: 30, height: (ev.length ? ev[0].y : 30) + 64 };
+}
+
+// ---------- drawing ----------
+const BASE = 5;      // px: the least a session's wedge is wide at its base; a narrower one leans in to its point
+const LABEL = 10;    // px: the least room between a place's label and the lines at it
+const FILLET = 14;   // px: the most a corner is rounded off
+const pt = (q) => q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+const M = (a) => 'M' + pt(a);
+const Q = (v, q) => `Q${pt(v)} ${pt(q)}`;
+const unit = (v) => { const l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l }; };
+const sub = (p, q) => ({ x: p.x - q.x, y: p.y - q.y });
+const len = (p, q) => Math.hypot(q.x - p.x, q.y - p.y);
+// A line through points, each corner rounded off by an arc (sharp without ROUNDED).
+function path(pts) {
+  let d = M(pts[0]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const v = pts[i], p = pts[i - 1], q = pts[i + 1], lp = len(p, v), lq = len(q, v);
+    const u = unit(sub(p, v)), w = unit(sub(q, v)), cos = clamp(u.x * w.x + u.y * w.y, -1, 1);
+    if (!ROUNDED || cos < -0.999 || !lp || !lq) { d += 'L' + pt(v); continue; }
+    const tl = Math.min(FILLET, lp / 2, lq / 2), r = tl * Math.tan(Math.acos(cos) / 2), sweep = (-u.x * w.y + u.y * w.x) > 0 ? 1 : 0;
+    d += 'L' + pt({ x: v.x + u.x * tl, y: v.y + u.y * tl }) + `A${r.toFixed(1)} ${r.toFixed(1)} 0 0 ${sweep} ` + pt({ x: v.x + w.x * tl, y: v.y + w.y * tl });
+  }
+  return d + 'L' + pt(pts[pts.length - 1]);
+}
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (name, attrs, text) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+// The action icons, each in a 12 px box.
+const ICON = {
+  play: '<path d="M2.5 1.2 11 6l-8.5 4.8z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M3.6 1.5v9M8.4 1.5v9" stroke-width="2.4"/>',
+  back: '<path d="M2 1.2v3.6h3.6M2.4 4.6A4.6 4.6 0 1 1 2.6 9"/>',
+  fwd: '<path d="M10 1.2v3.6H6.4M9.6 4.6A4.6 4.6 0 1 0 9.4 9"/>',
+};
+const icon = (name, cx, cy) => { const g = svgEl('g', { class: 'ico', transform: `translate(${(cx - 7).toFixed(1)} ${cy - 7}) scale(1.17)` }); g.innerHTML = ICON[name]; return g; };
+const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+let sel = null;   // the picked row: { when, to }
+function draw(svg, b) {
+  const now = Date.now(), pos = bookTime(), W = svg.parentElement.clientWidth || 300, GUT = 60, x0 = GUT + 52, x1 = W - 14;   // the gutter holds the clock time, then the icon
+  const dur = b.duration || 1, X = (t) => x0 + clamp(t / dur, 0, 1) * (x1 - x0);
+  const chap = (t) => String(chapterAt(b, t).title || '');
+  const ev = trail(history(b)), box = place(ev, now);
+  svg.replaceChildren();
+  svg.setAttribute('viewBox', `0 0 ${W} ${box.height}`); svg.setAttribute('width', W); svg.setAttribute('height', box.height);
+  svg.classList.toggle('playing', !bookPaused());
+  const defs = svgEl('defs', {});
+  defs.innerHTML = `<linearGradient id="histAge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${box.height}"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0.5"/></linearGradient>` +
+    `<linearGradient id="histFade" gradientUnits="userSpaceOnUse" x1="0" y1="${box.height - 64}" x2="0" y2="${box.height - 14}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:0.5"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>`;
+  svg.append(defs, svgEl('line', { class: 'edge', x1, x2: x1, y1: 8, y2: box.height - 8 }));
+  const head = { x: X(pos), y: box.top };
+  if (!ev.length) svg.append(svgEl('text', { class: 'none', x: GUT, y: box.top + 44 }, 'Your listening and jumps will show here.'));
+
+  // The line runs from each event's place to the next: solid while listening (a session's wedge),
+  // dashed while not (a wait straight up, a jump across its row).
+  for (const e of ev) svg.append(svgEl('line', { class: 'grid', x1: GUT + (e.kind === 'jump' && e.on ? 44 : 28), x2: W, y1: e.y, y2: e.y }));   // a faint rule from each clock time and its icon
+  const sessions = [], chains = [], tips = new Map(), starts = new Map(), key = (p) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
+  let chain = null;
+  const dash = (p, q) => { if (len(p, q) < 0.5) return; if (chain && key(chain[chain.length - 1]) === key(p)) chain.push(q); else chains.push(chain = [p, q]); };
+  const node = (e) => ({ x: X(e.to), y: e.y });
+  ev.forEach((e, i) => {
+    const a = node(e), next = ev[i + 1], top = next ? { x: X(next.from), y: next.y } : head;
+    if (e.on) {
+      const s = { a, top, c: { x: Math.max(top.x, a.x + BASE), y: a.y } };   // a right triangle: base at the start time, upright at the place it reached
+      sessions.push(s); starts.set(key(a), s); tips.set(key(top), s); chain = null;
+      e.corner = s.c;
+      if (next && next.kind === 'jump') dash(top, node(next));
+    } else {
+      const v = { x: a.x, y: top.y };
+      dash(a, v);
+      dash(v, next && next.kind === 'jump' ? node(next) : top);
+    }
+  });
+  // Where a dashed line meets a session, the wedge's corner on the outside of that turn is rounded, so
+  // the snake's outer side runs smooth. Into a session from the right, the dash runs in along the base and
+  // curls round the line's corner and up it; from the left, the far corner of the base is rounded. Out of
+  // a tip to the right, the line rounds over into the dash; to the left, the tip's point is rounded off.
+  if (ROUNDED) for (const p of chains) {
+    const n = p.length - 1, s1 = starts.get(key(p[n])), s0 = tips.get(key(p[0]));
+    if (s1) {
+      const u = unit(sub(p[n], p[n - 1])), { a, top } = s1, tl = Math.min(FILLET, len(p[n], p[n - 1]) / 2, len(a, top) / 2, s1.c.x - a.x), w = unit(sub(top, a));   // the curl stays within the base
+      if (u.x < -0.5) { s1.inner = { p: { x: a.x + tl, y: a.y }, q: { x: a.x + w.x * tl, y: a.y + w.y * tl } }; p[n] = s1.inner.p; }
+      else if (u.x > 0.5) s1.foot = true;
+    }
+    if (s0) {
+      const u = unit(sub(p[1], p[0])), { a, top } = s0, tl = Math.min(FILLET, len(p[0], p[1]) / 2, len(a, top) / 2), d = unit(sub(top, a));
+      if (u.x > 0.5) { s0.tip = { p: { x: top.x - d.x * tl, y: top.y - d.y * tl }, q: { x: top.x + u.x * tl, y: top.y } }; p[0] = s0.tip.q; }
+      else if (u.x < -0.5) s0.point = true;
+    }
+  }
+  let wedges = '', lines = '';
+  for (const s of sessions) {
+    const { a, c, top, inner, tip } = s, dc = unit(sub(top, c)), d = unit(sub(top, a));
+    // The wedge: base, outer edge, tip, back down its line, each rounded corner a curve with the corner as its handle.
+    let f;
+    if (s.foot) { const k = Math.min(FILLET, (c.x - a.x) * 0.9, len(c, top) / 2); f = M({ x: c.x - k, y: c.y }) + Q(c, { x: c.x + dc.x * k, y: c.y + dc.y * k }); }
+    else f = M(c);
+    if (tip) {   // cut off where the line's curve crosses the outer edge
+      const side = (q) => (top.x - c.x) * (q.y - c.y) - (top.y - c.y) * (q.x - c.x), inside = side(a) > 0, pts = [];
+      for (let k = 0; k <= 16; k++) { const t = k / 16, m = 1 - t, q = { x: m * m * tip.p.x + 2 * m * t * top.x + t * t * tip.q.x, y: m * m * tip.p.y + 2 * m * t * top.y + t * t * tip.q.y }; if ((side(q) > 0) !== inside) break; pts.push(q); }
+      f += pts.reverse().map((q) => 'L' + pt(q)).join('');
+    } else if (s.point) {
+      const k = Math.min(FILLET, len(c, top), len(a, top)) * 0.5;
+      f += 'L' + pt({ x: top.x - dc.x * k, y: top.y - dc.y * k }) + Q(top, { x: top.x - d.x * k, y: top.y - d.y * k });
+    } else f += 'L' + pt(top);
+    wedges += f + 'L' + pt(inner ? inner.q : a) + (inner ? Q(a, inner.p) : '') + 'Z';
+    lines += (inner ? M(inner.p) + Q(a, inner.q) : M(a)) + 'L' + pt(tip ? tip.p : top) + (tip ? Q(top, tip.q) : '');
+  }
+  if (ev.length) {
+    if (ev[0].kind !== 'play') svg.append(svgEl('path', { class: 'tail', d: `M${X(ev[0].to)} ${ev[0].y}V${box.height - 14}` }));
+    svg.append(svgEl('path', { class: 'wedge', d: wedges }), svgEl('path', { class: 'dash', d: chains.map(path).join('') }), svgEl('path', { class: 'line', d: lines }));
+  }
+
+  // Each event: its clock time and icon on the left, the place beside the line, and a row to tap.
+  const dayOf = (t) => new Date(t).toDateString();
+  let lastDay = dayOf(now);
+  svg.append(svgEl('text', { class: 'clock', x: 14, y: box.top + 4 }, 'now'));
+  for (let i = ev.length - 1; i >= 0; i--) {
+    const e = ev[i], x = X(e.to), above = ev[i + 1] ? ev[i + 1].y : box.top, below = i ? ev[i - 1].y : e.y + 60;
+    const half = Math.min(27, (e.y - above) / 2, (below - e.y) / 2);
+    const d = e.to - e.from, jump = e.kind === 'jump';
+    const what = !jump ? (e.kind === 'play' ? 'Played' : 'Paused')
+      : `Jumped ${d < 0 ? 'back' : 'forward'} ${fmt(Math.abs(d))}${e.n > 1 ? ' in ' + e.n + ' skips' : ''}${e.on ? ' and played' : ''}`;
+    const words = `${what} at ${clock(e.when)}. ${fmt(e.to)}${chap(e.to) ? ', ' + chap(e.to) : ''}.`;
+    const g = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-label': words, 'data-when': e.when });
+    g.append(svgEl('title', {}, words), svgEl('rect', { class: 'band', x: 0, y: e.y - half, width: W, height: half * 2, rx: 8 }));
+    g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, GUT + 17, e.y));
+    if (jump && e.on) g.append(icon('play', GUT + 33, e.y));
+    if (!(i && Math.abs(e.to - ev[i - 1].to) < 30)) {   // still where the event below left it: the place is already named there
+      const name = short(chap(e.to), 20), tw = Math.max(fmt(e.to).length * 7.6, name.length * 6.2);
+      // Clear of everything at the event: the line from below, the jump's dashes on this row, and the wedge above it.
+      const fx = X(e.from), dashL = jump && fx < x - 1, dashR = jump && fx > x + 1;
+      const rStart = Math.max(x, e.on ? e.corner.x : x, dashR ? fx : x) + LABEL, lEnd = x - LABEL;
+      const fitsL = !dashL && lEnd - tw >= GUT + 50, fitsR = rStart + tw <= W - 4;
+      const right = e.on || dashR ? !fitsL : fitsR || !fitsL;
+      const lx = right ? Math.min(rStart, W - 4 - tw) : lEnd, anchor = right ? 'start' : 'end';
+      g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, fmt(e.to)), svgEl('text', { class: 'ch', x: lx, y: e.y + 13, 'text-anchor': anchor }, name));
+    }
+    if (sel && sel.when === e.when) g.classList.add('sel');
+    g.addEventListener('click', (k) => { k.stopPropagation(); pick(e); });
+    g.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); pick(e); } });
+    svg.append(g);
+    const day = dayOf(e.when);
+    if (day !== lastDay) svg.append(svgEl('text', { class: 'day', x: 14, y: e.y - 9 }, new Date(e.when).toLocaleDateString([], { weekday: 'short' })));
+    svg.append(svgEl('text', { class: 'clock', x: 14, y: e.y + 3.5 }, clock(e.when)));
+    lastDay = day;
+  }
+  // Now.
+  const hx = head.x, right = hx + 16 + 60 <= W - 4, anchor = right ? 'start' : 'end', lx = hx + (right ? 11 : -11);
+  svg.append(svgEl('circle', { class: 'pulse', cx: hx, cy: head.y, r: 4 }), svgEl('circle', { class: 'head', cx: hx, cy: head.y, r: 4 }),
+    svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)),
+    svgEl('text', { class: 'ch', x: lx, y: head.y + 13, 'text-anchor': anchor }, short(chap(pos), 20)));
+}
+
+// ---------- the drawer ----------
+function render() {
+  if (!cur || !$('histDlg').open) return;
+  draw($('histSvg'), cur.book);
+  placeGo();
+}
+// Two steps back: a tap picks a row (again, or anywhere else, lets it go); Go makes the move.
+function pick(e) {
+  if (sel && sel.when === e.when) { unpick(); return; }
+  sel = { when: e.when, to: e.to };
+  $('histGo').setAttribute('aria-label', 'Go to ' + fmt(e.to));
+  render();
+  $('histGo').focus({ preventScroll: true });
+}
+function unpick() { if (!sel) return; sel = null; render(); }
+// Go floats just outside the drawer, level with the picked row, while that row is in view: to its
+// left on a phone (the drawer is on the right), to its right on the desk (a panel on the left).
+function placeGo() {
+  const go = $('histGo'), row = sel && $('histSvg').querySelector(`.ev[data-when="${sel.when}"] .band`);
+  if (!row) { go.hidden = true; return; }
+  const r = row.getBoundingClientRect(), box = $('histDlg').getBoundingClientRect(), view = $('histScroll').getBoundingClientRect(), y = r.top + r.height / 2;
+  go.hidden = y < view.top + 8 || y > view.bottom - 8;
+  go.style.top = (y - box.top) + 'px';
+}
+$('histGo').addEventListener('click', () => {
+  if (!sel || !cur) return;
+  const t = sel.to;
+  sel = null;
+  seek(t);
+  toast('Moved to ' + fmt(t));
+  render();
+  $('histScroll').scrollTo({ top: 0, behavior: 'smooth' });
+});
+$('histScroll').addEventListener('scroll', placeGo, { passive: true });
+$('histSvg').addEventListener('click', unpick);
+$('histDlg').addEventListener('keydown', (k) => { if (k.key === 'Escape' && sel) { k.preventDefault(); k.stopPropagation(); unpick(); } });
+$('histDlg').addEventListener('close', () => { sel = null; $('histGo').hidden = true; });
+$('histClose').addEventListener('click', () => closeSheet($('histDlg')));
+$('histBtn').hidden = !HISTORY;
+$('histBtn').addEventListener('click', () => {
+  if (!cur) return;
+  tick();
+  sel = null;
+  openSheet($('histDlg'));
+  $('histScroll').scrollTop = 0;
+  requestAnimationFrame(render);   // once the drawer has its width
+});
+addEventListener('resize', () => { if ($('histDlg').open) render(); });
