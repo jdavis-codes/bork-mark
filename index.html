@@ -1012,10 +1012,7 @@
   #histSvg .dash { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: 0.8; }
   #histSvg .tail { stroke: url(#histFade); stroke-width: 2; fill: none; stroke-dasharray: 2 4; }
   #histSvg .head { fill: var(--accent); }
-  /* a soft halo round now that breathes while playing: opacity only, its phase carried across redraws (history.js) */
-  #histSvg .pulse { fill: var(--accent); opacity: 0.18; }
-  #histSvg.playing .pulse { animation: histbreathe 2s ease-in-out infinite alternate; }
-  @keyframes histbreathe { from { opacity: 0.1; } to { opacity: 0.35; } }
+  #histSvg .pulse { fill: var(--accent); opacity: 0.2; }   /* while playing it beats with the dot (history.js) */
   #histSvg .at { fill: var(--fg); font-size: 13px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
   #histSvg .ch { fill: var(--muted); font-size: 11.5px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
   #histSvg .clock, #histSvg .day { fill: var(--muted); font-size: 10.5px; opacity: 0.85; }
@@ -1036,7 +1033,7 @@
   @keyframes histgo { from { opacity: 0; transform: translate(calc(-100% + 6px), -50%) scale(0.85); } }
   html.desk #histDlg.panel #histGo { left: 100%; transform: translate(10px, -50%); animation: none; }
   html.desk #histDlg.panel #histGo svg { transform: scaleX(-1); }
-  @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo, #histSvg.playing .pulse { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo { animation: none; } }
   /* Go to a figure in the audio: the time it is at, and how far that is from here. */
   .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .figgo b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
