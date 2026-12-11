@@ -542,6 +542,15 @@ $('wallSearch').addEventListener('input', (e) => { view.words = e.target.value; 
 // On a phone: the round button opens the field beside the filters (the chosen ones first, in
 // view). The field's own × empties it; left empty (a tap elsewhere), it closes. Escape closes it
 // and forgets what was typed.
+// The filters fade out at an end only while there is more of them beyond it.
+function edgeFades() {
+  const row = $('wallFilters'), more = row.scrollWidth - row.clientWidth - row.scrollLeft;
+  row.style.setProperty('--fl', row.scrollLeft > 2 ? '22px' : '0px');
+  row.style.setProperty('--fr', more > 2 ? '22px' : '0px');
+}
+$('wallFilters').addEventListener('scroll', edgeFades, { passive: true });
+new ResizeObserver(edgeFades).observe($('wallFilters'));
+new MutationObserver(edgeFades).observe($('wallFilters'), { childList: true });
 $('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallFilters').scrollLeft = 0; $('wallSearch').focus(); });
 function closeSearch() {
   if (!$('wall').classList.contains('searching')) return;
