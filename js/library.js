@@ -1,7 +1,7 @@
 // The library screen: one row per book.
 
 import { closeBook, cur, prepareBook } from './player.js';
-import { save, state } from './state.js';
+import { save, settings, state } from './state.js';
 import { store, stored } from './storage.js';
 import { trashBook } from './trash.js';
 import { $, el, fmt, setAttr, setFill, setText, toast } from './ui/dom.js';
@@ -221,6 +221,7 @@ export async function renderLibrary() {
       $('storagePie').style.setProperty('--used', (usage ? Math.max(4, 100 * usage / quota) : 0).toFixed(1) + '%');
       // Beside it, that this is a beta, and which version.
       $('storageVer').textContent = 'beta · ' + (CHANNEL === 'local' ? 'local' : 'v' + VERSION);
+      $('storageVer').hidden = !!settings.hideVersion;
       $('storage').setAttribute('aria-label', size(usage) + ' of ' + size(quota) + ' of storage used. Beta, version ' + VERSION);
       $('storage').hidden = false;
     }
@@ -367,4 +368,14 @@ function endHold() {
   document.documentElement.classList.remove('arranging');
   for (const r of libRows.values()) r.li.classList.remove('lifted');
   held = false;
+}
+
+// A tap on the BorkMark name puts the version away (or brings it back), and that is remembered.
+{
+  const name = document.querySelector('.libhead h1 > span');
+  name.addEventListener('click', () => {
+    settings.hideVersion = !settings.hideVersion;
+    $('storageVer').hidden = settings.hideVersion;
+    save();
+  });
 }
