@@ -59,13 +59,29 @@ if (HISTORY) {
 // The listening and the jumps, oldest first, as plays, pauses and jumps: { kind, at } or
 // { kind: 'jump', from, to, playing }, each with its `when`. A stretch that ended at a jump didn't
 // pause; a place moved without a jump being noted (Back forgets its own) is a jump all the same.
-function history(b) {
-  const items = [];
-  for (const l of b.listens || []) items.push({ kind: 'play', at: l.a, when: l.s }, { kind: 'pause', at: l.b, when: l.e });
-  if (open && open.id === b.id && open.b > open.a) {
-    items.push({ kind: 'play', at: open.a, when: open.s });
-    if (bookPaused()) items.push({ kind: 'pause', at: open.b, when: open.e });
+// Pauses shorter than this, where the book carried on from where it stopped and wasn't moved
+// meanwhile, aren't drawn: the stretches either side show as one. Only the drawing: book.listens
+// keeps every stretch as it was.
+const QUIET = 30 * 60000;
+function stretches(b) {
+  const list = (b.listens || []).slice();
+  let live = false;   // the last stretch is still being listened to
+  if (open && open.id === b.id && open.b > open.a) { list.push(open); live = !bookPaused(); }
+  const moved = (b.jumps || []).map((j) => j.when).filter(Boolean);
+  const out = [];
+  for (const l of list) {
+    const p = out[out.length - 1];
+    if (p && l.s - p.e < QUIET && Math.abs(l.a - p.b) < 15 && !moved.some((w) => w > p.e - 2000 && w < l.s + 2000)) { p.b = l.b; p.e = l.e; }
+    else out.push({ a: l.a, b: l.b, s: l.s, e: l.e });
   }
+  return { list: out, live };
+}
+function history(b) {
+  const items = [], { list, live } = stretches(b);
+  list.forEach((l, i) => {
+    items.push({ kind: 'play', at: l.a, when: l.s });
+    if (!live || i < list.length - 1) items.push({ kind: 'pause', at: l.b, when: l.e });
+  });
   for (const j of b.jumps || []) if (j.when) items.push({ kind: 'jump', from: j.from, to: j.to, when: j.when });
   items.sort((x, y) => x.when - y.when || (x.kind === 'pause' ? -1 : 1));
   const out = [];
