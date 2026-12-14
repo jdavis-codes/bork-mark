@@ -1,7 +1,7 @@
 // Generated sounds: short confirmation tones, and the silent track the book's player plays during a
 // pause (see `hold` in js/player.js).
 
-import { log } from './log.js';
+import { detail, log } from './log.js';
 import { settings } from './state.js';
 import { audio } from './ui/dom.js';
 
@@ -159,15 +159,33 @@ function bookLast() {
 // is made. Asking from the tap is what counts. A tone that was played out here, even muted, ended
 // just after the book had started, and the lock screen was then drawn from it (wrong place and
 // state on first locking, until a pause and play; an iPhone, iOS 18.7, 2026-12-01).
+// A tone not yet loaded can ignore the pause and start once it has loaded, heard over the book at
+// random a moment after play. So it is primed muted, and if it starts all the same it is stopped as
+// soon as it does, before it can play out, and the lock screen is sent the book again (`toneEnded`).
+// `sound` unmutes it and takes it out of `priming`, so a real tone asked for meanwhile is left alone.
+const priming = new Set();
 export function primeSounds() {
   if (fxReady || !settings.sounds) return;
   fxReady = true;
   for (const key of Object.keys(SOUNDS)) {
     const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))))));
     a.preload = 'auto';
+    a.muted = true;
+    priming.add(a);
     const p = a.play();
     a.pause();
-    if (p) p.catch((e) => { if (e.name === 'NotAllowedError') { fxReady = false; log('sound "' + key + '" not allowed: ' + e.message); } });
+    if (p) p.then(() => {
+      if (!priming.delete(a)) return;
+      a.pause();
+      try { a.currentTime = 0; } catch (e) {}
+      a.muted = false;
+      detail('sound "' + key + '" started while being readied; stopped');
+      toneEnded();
+    }, (e) => {
+      if (priming.delete(a)) a.muted = false;
+      if (e.name === 'NotAllowedError') { fxReady = false; log('sound "' + key + '" not allowed: ' + e.message); }
+    });
+    else { priming.delete(a); a.muted = false; }
   }
 }
 // A sound or the loudness changed: make the tones again, and play one to hear it.
@@ -196,6 +214,7 @@ export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
   const a = readySound(key);
   a.muted = false;   // it may still be on its silent first play
+  priming.delete(a);
   try { a.currentTime = 0; } catch (e) {}
   const p = a.play();
   if (p) p.catch((e) => log('sound "' + key + '" did not play: ' + e.name));
