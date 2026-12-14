@@ -89,6 +89,9 @@ export const settings = state.settings = {
 // Finding quotes while locked began as off. It is now on for everyone, once: a copy that had it
 // off had never been asked, and may turn it off again in Settings.
 if (!settings.bgOn) { settings.bgOn = 1; settings.bgQuotes = true; }
+// Keep open while locked (holdOn) is on for everyone, once (2026-12-14): copies that had turned it off
+// lost lock-screen play after a pause. It may be turned off again in Settings.
+if (!settings.holdReset) { settings.holdReset = 1; settings.holdOn = true; }
 if (settings.speechRuntime !== 'library') settings.speechRuntime = 'auto';   // the choices tried while testing (plain, single, older) are gone
 delete settings.keepLoop; delete settings.audioPlayback; delete settings.holdDelay; delete settings.holdSilence;   // switches tried for the lock screen (2026-11-30), gone
 export const byWords = () => settings.markPlace === 'words' && settings.speechModel !== 'moonshine';   // the earlier way of placing a bookmark (listen.js)
