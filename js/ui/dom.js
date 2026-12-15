@@ -5,10 +5,13 @@ export const $ = (id) => document.getElementById(id);
 export const audio = $('audio');
 // The book's place and whether it is paused. They are the player's own, except during a pause that
 // keeps the player going on a silent clip (`hold` in js/player.js), when the place is the one held.
-let held = null;
+// And while the book is being loaded back into its player (after a hold, or loaded afresh), the
+// player says 0:00 until it has the book's length; the place is then the one it is being put back at.
+let held = null, placing = null;
 export function setHeld(t) { held = t; }
+export function setPlacing(t) { placing = t; }
 export const holding = () => held != null;
-export const bookTime = () => (held != null ? held : audio.currentTime);
+export const bookTime = () => (held != null ? held : placing != null ? placing : audio.currentTime);
 export const bookPaused = () => held != null || audio.paused;
 
 // ---------- small helpers ----------
