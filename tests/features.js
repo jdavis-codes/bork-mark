@@ -122,6 +122,23 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
     window.holdInBrowser = false; pause(); seek(from);
     return 'played ' + played + ', held ' + held + ' (' + far + '), moved ' + moved + ', back ' + back + ', whole ' + whole + ', paused ' + a.paused;
   }));
+  // Pause, play and pause again at once (a watch's button pressed twice): the second pause comes while
+  // the book is still being loaded back, and must keep the book's place, not the loading player's 0:00.
+  const twice = await page.evaluate(async () => {
+    const { play, pause, seek } = await import('./js/player.js'), dom = await import('./js/ui/dom.js');
+    const a = dom.audio, until = async (ok) => { for (let k = 0; k < 80 && !ok(); k++) await new Promise((r) => setTimeout(r, 100)); return ok(); };
+    const from = dom.bookTime();
+    window.holdInBrowser = true;
+    seek(50); play(); await until(() => !a.paused && a.currentTime > 50.2);
+    pause(); await until(() => dom.holding() && !a.paused);
+    play(); const loading = a.readyState < 1; pause();
+    const at = Math.floor(dom.bookTime());
+    await new Promise((r) => setTimeout(r, 800));
+    const after = Math.floor(dom.bookTime());
+    window.holdInBrowser = false; play(); await until(() => !dom.holding()); pause(); seek(from);
+    return { ok: at >= 50 && at < 53 && after >= 50 && after < 53, said: 'at ' + at + ', then ' + after + (loading ? ', caught loading' : ', loaded at once') };
+  });
+  check('pause, play and pause at once keeps the place', twice.ok, twice.said);
   // With the bar set to the chapter, the silence is the chapter's length, at the place in the chapter.
   say('hold by chapter', await page.evaluate(async () => {
     const { play, pause, seek } = await import('./js/player.js'), { settings } = await import('./js/state.js'), dom = await import('./js/ui/dom.js');

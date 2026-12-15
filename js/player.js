@@ -17,7 +17,7 @@ import { onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
 import { save, settings, state } from './state.js';
 import { stored } from './storage.js';
-import { $, audio, bookPaused, bookTime, el, fillRange, fmt, holding, setAttr, setHeld, setText, toast } from './ui/dom.js';
+import { $, audio, bookPaused, bookTime, el, fillRange, fmt, holding, setAttr, setHeld, setPlacing, setText, toast } from './ui/dom.js';
 import { setScroll } from './ui/marquee.js';
 import { outline } from './sources/extras.js';
 import { busyWhile } from './ui/busy.js';
@@ -97,8 +97,7 @@ function showBook(book, file, blob, coverAt) {
   renderInfo();
   renderSpeed();
   cur.audioUrl = URL.createObjectURL(blob);
-  audio.src = cur.audioUrl;
-  audio.playbackRate = book.speed || 1;
+  loadBook();
   renderTime(book.position || 0);
   renderMarks(); setMediaSession(); renderFigTab(); renderSearchTab();
 
@@ -122,7 +121,7 @@ export function closeBook() {
   resetFigureTracking();
   wantPlaying = false; clearTimeout(playCheck);
   const at = bookTime();
-  endHold();
+  endHold(); setPlacing(null);
   audio.pause();
   cur.book.position = at || cur.book.position || 0;
   save(true);
@@ -137,8 +136,16 @@ audio.addEventListener('loadedmetadata', () => {
   if (!cur) return;
   const p = cur.book.position || 0;
   if (p > 0 && p < audio.duration - 1) audio.currentTime = p;
+  setPlacing(null);
   updatePositionState();
 });
+// The book into its player; `loadedmetadata` above puts it at its place. Until then `bookTime` is
+// that place, not the player's 0:00: a pause in that moment (a watch's pause pressed twice) once
+// held the book at 0:00 and sent it back to its start (2026-12-14).
+function loadBook() {
+  setPlacing(cur.book.position || 0);
+  audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;
+}
 audio.addEventListener('timeupdate', () => {
   if (!cur || holding() || audio.readyState < 1) return;
   cur.book.position = audio.currentTime;
@@ -228,7 +235,7 @@ export function seek(t, quiet) {
   cur.book.position = t;
   cur.book.posWhen = Date.now();
   if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
-  else try { audio.currentTime = t; } catch (e) {}
+  else { if (audio.readyState < 1) setPlacing(t); try { audio.currentTime = t; } catch (e) {} }   // still loading: `loadedmetadata` takes the new place
   renderTime(t);
 }
 $('scrub').addEventListener('input', () => {
@@ -257,7 +264,7 @@ export function play(tries = 0) {
   if (holding()) {   // the book goes back into its player; `loadedmetadata` above finds the place
     cur.book.position = bookTime();
     endHold();
-    if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }   // still there if the silence had not begun
+    if (audio.getAttribute('src') !== cur.audioUrl) loadBook();   // still there if the silence had not begun
     log('hold: off, the book is back at ' + fmt(cur.book.position));
   }
   primeSounds();
@@ -288,7 +295,7 @@ function unstick() {
 function relaunch(tries) {
   if (tries < 2) {
     log('locked and not playing: the book loaded again (try ' + (tries + 1) + ')');
-    audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1;   // `loadedmetadata` puts it back at its place
+    loadBook();
     play(tries + 1);
   } else {
     log('locked and the book would not start: paused again');
@@ -338,7 +345,8 @@ function holdRespan() {
 // Should the silence run out (a pause in the last moment of a chapter), it starts again at its end.
 audio.addEventListener('ended', () => { if (cur && holding()) { holdPlace(); const p = audio.play(); if (p) p.catch(() => {}); } });
 function hold() {
-  setHeld(audio.currentTime);
+  setHeld(bookTime());
+  setPlacing(null);
   cur.book.position = bookTime();
   // Changing the source of a playing player lets a short glitch through at each pause. Tried against
   // it on an iPhone (2026-12-01) and dropped: pausing first (with the phone locked, iOS then would
@@ -368,7 +376,7 @@ function unhold() {
   cur.book.position = bookTime();
   endHold();
   audio.pause();
-  if (audio.getAttribute('src') !== cur.audioUrl) { audio.src = cur.audioUrl; audio.playbackRate = cur.book.speed || 1; }
+  if (audio.getAttribute('src') !== cur.audioUrl) loadBook();
   log('hold: off, paused at ' + fmt(cur.book.position));
   syncPlayState(); setMediaSession();
 }
