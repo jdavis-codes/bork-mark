@@ -641,6 +641,7 @@
   #wallAllSeen[hidden] { display: none; }
   #wallAllSeen svg { width: 24px; height: 24px; stroke-width: 2.2; }
   html.typing #wallAllSeen { display: none; }
+  #wall.editing #wallAllSeen { display: none; }   /* trimming in a card (a phone): its own bar, with Save, is what floats at the foot */
   #wallSearch { display: none; background: var(--card); }   /* white, as the round button it opens from */
   #wallSearch:focus-visible { outline: none; }   /* open, with its caret, it plainly has the focus */
   .wallrow #wallSearch { flex: 1; min-width: 0; min-height: 38px; padding: 7px 14px; border-radius: 999px; }
