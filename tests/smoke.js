@@ -108,6 +108,7 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   // Trimming from a card, with the Bookmarks sheet's editor.
   await page.click('#wallList .wallcard:nth-child(2) button[aria-label="Trim quote"]'); await page.waitForTimeout(600);
   check('quotes: Trim opens the editor in the card', !!(await page.$('#wallList .wallcard.trimming .passage .w.in')));
+  check('quotes: while trimming, Mark these as seen gives way to Save', await page.evaluate(() => { const b = document.getElementById('wallAllSeen'), was = b.hidden; b.hidden = false; const gone = getComputedStyle(b).display === 'none'; b.hidden = was; return gone; }));
   await page.click('#wallList .wallcard.trimming .trimbar button:not(.primary)'); await page.waitForTimeout(500);
   check('quotes: Cancel closes it', !(await page.$('#wallList .trimming')));
   await page.click('#wallSearchBtn'); await page.fill('#wallSearch', 'nothing like this'); await page.waitForTimeout(100);
