@@ -89,6 +89,20 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   check('quotes: the library offers Books | Quotes', await page.$eval('#libSwitch', (n) => !n.hidden));
   await page.click('#libQuotes'); await page.waitForTimeout(300);
   check('quotes: New holds the new one, and the books give way', /New 1/.test(await page.textContent('.wallpill')) && (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
+  // While the cards move (a quote opened or closed: a view transition), what floats over them stays over them.
+  const over = await page.evaluate(async () => {
+    const root = document.documentElement, seen = document.getElementById('wallAllSeen');
+    if (!document.startViewTransition) return 'no view transitions';
+    const was = seen.hidden;
+    seen.hidden = false;   // shown for two or more new ones; there is one here
+    root.classList.add('wallflip');
+    const t = document.startViewTransition(() => {});
+    await t.ready;
+    const said = getComputedStyle(seen).viewTransitionName + ' ' + getComputedStyle(root, '::view-transition-group(wallseen)').zIndex;
+    await t.finished; root.classList.remove('wallflip'); seen.hidden = was;
+    return said;
+  });
+  check('quotes: Mark these as seen stays over the cards as they move', over === 'wallseen 3' || over === 'no view transitions', over);
   await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
   check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
   // Trimming from a card, with the Bookmarks sheet's editor.

@@ -675,6 +675,19 @@
   html.wallflip::view-transition-image-pair(wallhead), html.wallflip::view-transition-image-pair(wallrow), html.wallflip::view-transition-image-pair(wallfoot) { border-radius: 0; }
   /* the snapshots are layered in the page's order, where the heading comes before the cards: these go on top */
   html.wallflip::view-transition-group(wallhead), html.wallflip::view-transition-group(wallrow), html.wallflip::view-transition-group(wallfoot) { z-index: 2; }
+  /* Everything else that floats over the list goes over the cards too: unnamed, it would be part of the
+     page's own picture, which is drawn under every card while they move (Mark these as seen was, on an
+     iPhone, 2026-12-15). Mark these as seen, and the notices. */
+  html.wallflip #wallAllSeen { view-transition-name: wallseen; }
+  html.wallflip #busy { view-transition-name: wallbusy; }
+  html.wallflip #toast { view-transition-name: walltoast; }
+  html.wallflip::view-transition-group(wallseen), html.wallflip::view-transition-group(wallbusy), html.wallflip::view-transition-group(walltoast) { z-index: 3; }
+  html.wallflip::view-transition-group(wallseen), html.wallflip::view-transition-group(wallbusy), html.wallflip::view-transition-group(walltoast),
+  html.wallflip::view-transition-old(wallseen), html.wallflip::view-transition-new(wallseen), html.wallflip::view-transition-old(wallbusy),
+  html.wallflip::view-transition-new(wallbusy), html.wallflip::view-transition-old(walltoast), html.wallflip::view-transition-new(walltoast) { animation: none; }
+  html.wallflip::view-transition-old(wallseen), html.wallflip::view-transition-new(wallseen), html.wallflip::view-transition-old(wallbusy),
+  html.wallflip::view-transition-new(wallbusy), html.wallflip::view-transition-old(walltoast), html.wallflip::view-transition-new(walltoast) { opacity: 1; mix-blend-mode: normal; }   /* as the heading's, below */
+  html.wallflip::view-transition-image-pair(wallseen), html.wallflip::view-transition-image-pair(wallbusy), html.wallflip::view-transition-image-pair(walltoast) { overflow: visible; border-radius: 0; }   /* not cut to a card's corners: their own shadows show */
   html.wallflip::view-transition-image-pair(root) { border-radius: 0; }
   html.wallflip::view-transition-old(*), html.wallflip::view-transition-new(*) { width: auto; height: auto; object-fit: none; object-position: left top; animation-duration: 0.4s; animation-timing-function: ease-in-out; }
   @keyframes wallopen { from { clip-path: inset(0 calc(100% - 38px) 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
