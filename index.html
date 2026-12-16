@@ -515,6 +515,11 @@
      picture for each picture or table; a click goes there */
   .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px)) + var(--dx, 0px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
   .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
+  @media (hover: hover) and (pointer: fine) {
+    /* A bookmark directly under the playhead must still receive the pointer. */
+    #libTrack .dot { pointer-events: none; }
+    :is(.desk, .desklib) .deskticks .tick.bm:is(:hover, :focus-visible) { z-index: 3; }
+  }
   .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
   .deskticks .tick .pin svg { overflow: visible; }
   .deskticks .tick .pin path { stroke: var(--cut, var(--card)); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }   /* about 2px outside the shape, once scaled */
