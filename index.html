@@ -261,7 +261,7 @@
   .followhead b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .followhead span { flex: none; font-variant-numeric: tabular-nums; }
   .followtext { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; padding: 0 12px 40vh 0; position: relative; scrollbar-width: thin; }
-  .followtext p { margin: 0 0 1em; max-width: 64ch; font-family: Georgia, "Iowan Old Style", serif; font-size: 1.14rem; line-height: 1.75; }
+  .followtext :where(.readblock, .passage) > p { margin: 0 0 1em; max-width: 64ch; font-family: Georgia, "Iowan Old Style", serif; font-size: 1.14rem; line-height: 1.75; }
   .followtext .sent { cursor: pointer; border-radius: 4px; transition: color 0.4s, background-color 0.4s; }
   .followtext .sent:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
   /* Selectable, unlike the rest of the app: Safari draws no highlight (the quotes', follow.js) on text that can't be selected */
@@ -413,7 +413,7 @@
   html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
   html.desk .followtext { margin-top: 0; padding-top: 18px; }   /* so nothing is under the fade before it is scrolled */
   html.desk .deskquotes { padding-top: 14px; }
-  html.desk .followtext p { max-width: 62ch; }
+  html.desk .followtext :where(.readblock, .passage) > p { max-width: 62ch; }
   /* the bar */
   /* the bar, as a music app's: what is playing on the left (a click opens About this book), the
      buttons centred over the timeline with the times at its ends, the tabs and Bookmark on the right */
@@ -540,16 +540,23 @@
   .extracard .exlist button { width: 100%; padding: 3px 6px; margin-left: -6px; border: none; border-radius: 6px; background: none; color: var(--fg); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .extracard .exlist button:hover { background: var(--soft); }
   .extracard .exlist .muted { padding: 3px 0; }
-  .deskcard.callout { position: absolute; left: 0; right: 0; margin: 0; gap: 6px; padding: 9px 12px 6px; cursor: default; }
+  /* The card and the inline bookmark share a top. Measure both icon centers from it,
+     including the card's border, so the alignment is independent of the book font. */
+  .followtext {
+    --callout-inset: 9px;
+    --callout-head: max(22px, 1.25rem);
+    --pin-center: calc(1px + var(--callout-inset) + var(--callout-head) / 2);
+  }
+  .deskcard.callout { position: absolute; left: 0; right: 0; margin: 0; gap: 6px; padding: var(--callout-inset) 12px 6px; cursor: default; }
   .deskcard.callout.picked { border-color: color-mix(in srgb, var(--fg) 35%, var(--line)); }
   .calltop span.avatar { background: var(--who, var(--soft)); color: #fff; }
-  .calltop { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.82rem; }
+  .calltop { display: flex; align-items: center; height: var(--callout-head); gap: 7px; min-width: 0; font-size: 0.82rem; }
   .calltop .who { flex: none; font-weight: 650; }
   .calltop .when { margin-left: auto; color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .calltop .avatar { width: 22px; height: 22px; flex: none; font-size: 0.7rem; }
   .callicon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); }
   .callicon .pin { margin: 0; width: 8px; height: 11px; }
-  .callnote { margin: 0; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .callnote { margin: 2px 0; font-size: 0.9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .callacts { display: flex; align-items: center; gap: 2px; margin: 0 -6px 0 0; }
   .callacts .grow { flex: 1; }
   .callacts button { border: none; padding: 5px; border-radius: 8px; line-height: 0; background: none; color: var(--muted); }
@@ -568,9 +575,10 @@
   /* The quotes in the text (follow.js): each whole quote lit in its reader's colour (highlights made
      there, deepening where quotes overlap), a bookmark over the word it was made at, and the start
      and end of the quote whose card is pointed at or picked. */
-  /* the bookmarks, part of the text: the height of its letters, before the word each was made at */
-  .followtext .textpin { position: relative; white-space: pre; }
-  .followtext .textpin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.6em; height: 0.92em; transform: translate(-55%, -54%); background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+  /* Inline padding raises the top of the bookmark box without changing line spacing.
+     Keep the spaces inline so the text highlight runs through the bookmark. */
+  .followtext .textpin { position: relative; white-space: pre; padding-top: calc(var(--pin-center) - 0.52em); }
+  .followtext .textpin::after { content: ""; position: absolute; left: 50%; top: var(--pin-center); width: 0.6em; height: 0.92em; transform: translate(-55%, -50%); background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 3 12 18'%3E%3Cpath d='M7 4h10v16l-5-4-5 4z'/%3E%3C/svg%3E") center / contain no-repeat; }
   .qmark { position: absolute; left: 0; top: 0; pointer-events: none; }
   .qmark.key { width: 0; }
   .qmark.key .pin { position: absolute; top: -9px; left: -4px; width: 8px; height: 11px; margin: 0; color: inherit; }
@@ -1642,7 +1650,7 @@
   /* Keep the print numbers inside the scroller, centered in the gutter. The rule sits
      above the first line of each page at --pgy, measured from the paragraph in follow.js. */
   .followtext { margin-left: calc(-1 * var(--page-gutter)); padding-left: var(--page-gutter); }
-  .followtext p { position: relative; }
+  .followtext .readblock > p { position: relative; }
   .followtext .pgbreak::after {
     content: ""; position: absolute; left: calc(-1 * var(--page-gutter)); width: calc(var(--page-gutter) + 18px); top: var(--pgy, 0px); height: 1px; pointer-events: none;
     background: linear-gradient(to right, color-mix(in srgb, var(--muted) 26%, transparent) var(--page-gutter), transparent);
