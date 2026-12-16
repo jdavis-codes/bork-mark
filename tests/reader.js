@@ -15,10 +15,12 @@ const { open, addBook, check, done } = require('./lib');
       canvas.width = 200; canvas.height = 280;
       await store('write', cur.book.id, 'img-0', await new Promise((resolve) => canvas.toBlob(resolve)));
       const words = 'The bridge over the river leads to a small stone house with a red door. ';
-      cur.text = buildBook(Array.from({ length: 400 }, (_, i) => 'Paragraph ' + i + '. ' + words.repeat(1 + i % 4)).join('\n\n'));
+      const caption = 'Figure 2.3: The river';
+      cur.text = buildBook(Array.from({ length: 400 }, (_, i) =>
+        i === 198 ? caption : 'Paragraph ' + i + '. ' + words.repeat(1 + i % 4)).join('\n\n'));
       const at = cur.text.text.indexOf('Paragraph 200.');
-      cur.meta.pages = [{ at, label: '121' }];
-      cur.meta.figures = [{ at: cur.text.text.indexOf('Paragraph 198.'), kind: 'image', img: 0, cap: 'The river' },
+      cur.meta.pages = [{ at: cur.text.text.indexOf('Paragraph 199.'), label: '120' }, { at, label: '121' }];
+      cur.meta.figures = [{ at: cur.text.text.indexOf(caption), kind: 'image', img: 0, cap: caption },
         { at, kind: 'table', cap: 'River distances', rows: [['Bank', 'Miles'], ['West', '20']] }];
       const k = cur.text.starts.indexOf(at);
       cur.book.anchors = [[0, 0], [90, at]];
@@ -64,6 +66,12 @@ const { open, addBook, check, done } = require('./lib');
     await seek(90);
     await page.waitForSelector('#followText .deskmargin .callout[data-id="m"]');
     await page.waitForSelector('#followText .textfig img');
+    check('page rule sits between the visible caption and the next paragraph', await area.evaluate((box) => {
+      const mark = box.querySelector('.pgbreak[data-page="120"]'), para = mark.closest('p');
+      const top = para.getBoundingClientRect().top, bottom = box.querySelector('.textfig figcaption').getBoundingClientRect().bottom;
+      const rule = top + parseFloat(getComputedStyle(mark, '::after').top);
+      return para.previousElementSibling?.classList.contains('figecho') && bottom < rule && rule < top && Math.abs(rule - (top + bottom) / 2) < 1;
+    }));
     check('seek restores text, page, picture, table and quote', (await visible()).includes(200) &&
       await area.locator('.pgbreak[data-page="121"]').count() === 1 && await area.locator('.textfig').count() === 2 &&
       await area.locator('.textpin').count() === 1 && await area.locator('.now').count() === 1);
