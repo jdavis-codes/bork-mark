@@ -89,22 +89,39 @@ const { ENGINE, BASE, OUT, open, addBook, saved, check, done } = require('./lib'
   check('quotes: the library offers Books | Quotes', await page.$eval('#libSwitch', (n) => !n.hidden));
   await page.click('#libQuotes'); await page.waitForTimeout(300);
   check('quotes: New holds the new one, and the books give way', /New 1/.test(await page.textContent('.wallpill')) && (await page.$$('#wallList .wallcard.new')).length === 1 && (await page.$$('#wallList .wallcard')).length === 1 && await page.$eval('#books', (n) => n.hidden));
-  // While the cards move (a quote opened or closed: a view transition), what floats over them stays over them.
-  const over = await page.evaluate(async () => {
-    const root = document.documentElement, seen = document.getElementById('wallAllSeen');
-    if (!document.startViewTransition) return 'no view transitions';
-    const was = seen.hidden;
-    seen.hidden = false;   // shown for two or more new ones; there is one here
-    root.classList.add('wallflip');
-    const t = document.startViewTransition(() => {});
-    await t.ready;
-    const said = getComputedStyle(seen).viewTransitionName + ' ' + getComputedStyle(root, '::view-transition-group(wallseen)').zIndex;
-    await t.finished; root.classList.remove('wallflip'); seen.hidden = was;
-    return said;
-  });
-  check('quotes: Mark these as seen stays over the cards as they move', over === 'wallseen 3' || over === 'no view transitions', over);
   await page.click('.wallpill:has-text("All")'); await page.waitForTimeout(200);
   check('quotes: All holds every bookmark', (await page.$$('#wallList .wallcard')).length === 4);
+  // Expand a long quote with the floating action visible. Hit-test actual
+  // controls during the resize, including the sticky filter row.
+  check('quotes: pinned controls stay live over expanding cards', await page.evaluate(async () => {
+    const seen = document.getElementById('wallAllSeen'), was = seen.hidden;
+    const quote = document.querySelector('#wallList .wallcard:nth-child(2) .quote');
+    const extra = document.createTextNode(' More text.'.repeat(120));
+    quote.append(extra);
+    seen.hidden = false;
+    const onTop = (el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    };
+    quote.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const live = onTop(seen) && onTop(document.getElementById('wallSearchBtn')) && !document.activeViewTransition;
+    quote.click();
+    extra.remove();
+    seen.hidden = was;
+    return live;
+  }));
+  await page.click('#wallList .wallcard:nth-child(2) button[aria-label="Add a note"]');
+  const field = page.locator('#wallList .noteedit textarea');
+  check('quotes: the focused editor replaces the action bar', await field.evaluate((n) =>
+    n === document.activeElement && !n.closest('.wallcard').querySelector('.wallfoot')));
+  await field.fill('A first thought');
+  await page.click('#wallList .noteedit button.primary');
+  await page.click('#wallList .marknote');
+  await field.fill('Discard this change');
+  await field.press('Escape');
+  check('quotes: cancel keeps the saved note and restores actions', await page.$eval('#wallList .marknote', (n) =>
+    n.textContent === 'A first thought' && !!n.closest('.wallcard').querySelector('.wallfoot')));
   // Trimming from a card, with the Bookmarks sheet's editor.
   await page.click('#wallList .wallcard:nth-child(2) button[aria-label="Trim quote"]'); await page.waitForTimeout(600);
   check('quotes: Trim opens the editor in the card', !!(await page.$('#wallList .wallcard.trimming .passage .w.in')));

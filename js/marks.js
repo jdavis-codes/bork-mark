@@ -8,6 +8,8 @@ import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, sheetHost, startTrim, trim, trimEditor } from './trim.js';
 import { $, bookTime, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { dismissCard, resizeCard } from './ui/motion.js';
+import { GLYPH, iconButton, noteEditor } from './ui/quote-card.js';
 import { showMenu, TICK } from './ui/menu.js';
 import { closeSheet } from './ui/sheets.js';
 import { openFigure, showPdfPage } from './viewer.js';
@@ -57,23 +59,6 @@ export const expanded = new Set();
 const STATUS = {
   pending: 'Waiting to find the quote', working: 'Finding the quote…', transcribed: 'Heard, no book text yet',
   nomatch: 'Not in the book text', error: 'Could not find the quote',
-};
-const GLYPH = {
-  play: 'M7 5v14l11-7z',
-  trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
-  share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
-  note: 'M5 5h14v10h-8l-4 4v-4H5z',
-  audio: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H6a2 2 0 0 1-2-2zM20 14h-3v6h1a2 2 0 0 0 2-2z',
-  book: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 8h6',
-  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
-  table: 'M4 6h16v12H4zM4 10h16M4 14h16M10 6v12',
-  picture: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17',
-};
-const iconButton = (glyph, label, cls) => {
-  const b = el('button', cls || '');
-  b.type = 'button'; b.setAttribute('aria-label', label); b.append(icon(GLYPH[glyph]));
-  return b;
 };
 const SENTENCE_END = /[.!?…]+["”’)\]]*\s+/g;
 // The text before the bookmark point, split where its last sentence begins.
@@ -263,7 +248,7 @@ $('marksSearchBtn').addEventListener('click', () => {
 $('marksSearchInput').addEventListener('input', (e) => setFilter(e.target.value));
 $('marksSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('marksSearchCancel').click(); } });
 $('marksSearchCancel').addEventListener('click', () => { $('marksSearchInput').value = ''; $('marksDlg').classList.remove('searching'); setFilter(''); });
-$('marksDlg').addEventListener('close', () => { noting = null; if (filter) $('marksSearchCancel').click(); });
+$('marksDlg').addEventListener('close', () => { notes.reset(); if (filter) $('marksSearchCancel').click(); });
 // Opens the sheet at one bookmark (from the timeline's preview, timeline.js), where it can be trimmed
 // and noted: any search cleared, enough drawn to reach it, scrolled to and lit for a moment.
 export function showMark(id) {
@@ -355,12 +340,11 @@ export function easeCard(id, change, settle) {
     const r = card.getBoundingClientRect();
     if (r.top < under) sheet.scrollBy({ top: r.top - under - 10, behavior: calm.matches ? 'auto' : 'smooth' });
   }
-  if (from == null || calm.matches || Math.abs(to - from) < 2) return;
-  card.style.height = from + 'px'; card.style.overflow = 'hidden';
-  card.getBoundingClientRect();                       // start the transition from here
-  card.style.transition = 'height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1)';
-  card.style.height = to + 'px';
-  setTimeout(() => { card.style.height = ''; card.style.overflow = ''; card.style.transition = ''; if (trim) paintTrim(); }, 280);
+  // This list is in normal flow, so only height changes here.
+  if (from != null) {
+    const animation = resizeCard(card, { height: from }, { height: to });
+    if (animation) animation.onfinish = () => { if (trim) paintTrim(); };
+  }
 }
 // Deleting: the card fades and folds away, and the ones below slide up into
 // its place. If it was the only one under its chapter heading, the heading goes with it.
@@ -369,12 +353,7 @@ function removeCard(b, m) {
   const card = cardFor(m.id);
   if (!card || calm.matches) { finish(); return; }
   const group = card.parentNode, gone = group.querySelectorAll('.mark').length === 1 && b.marks.length > 1 ? group : card;
-  gone.style.height = gone.getBoundingClientRect().height + 'px'; gone.style.overflow = 'hidden';
-  gone.getBoundingClientRect();
-  gone.style.transition = 'height 0.28s cubic-bezier(0.3, 0.7, 0.3, 1), padding 0.28s, margin 0.28s, border-width 0.28s, opacity 0.18s, transform 0.28s';
-  gone.style.height = '0px'; gone.style.paddingTop = '0px'; gone.style.paddingBottom = '0px'; gone.style.marginBottom = '0px'; gone.style.borderWidth = '0px';
-  gone.style.opacity = '0'; gone.style.transform = 'translateX(-16px)';
-  setTimeout(finish, 290);
+  dismissCard(gone, finish, { fold: true });
 }
 
 function playPill(m) {
@@ -401,41 +380,7 @@ function copyButton(b, m) {
   return copy;
 }
 
-// ---- notes ----
-// A bookmark can carry a note in one's own words, under its quote. It travels with the bookmark
-// (exchange.js), so in a shared book the others read it. One note is edited at a time.
-let noting = null;   // the id of the bookmark whose note is being written
-function noteBox(m) {
-  if (noting !== m.id) {
-    if (!m.note) return null;
-    const note = el('p', 'marknote', m.note);
-    note.setAttribute('role', 'button'); note.tabIndex = 0; note.setAttribute('aria-label', 'Edit note: ' + m.note);
-    const edit = () => easeCard(m.id, () => { noting = m.id; renderMarks(); focusNote(); });
-    note.addEventListener('click', edit);
-    note.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(); } });
-    return note;
-  }
-  const box = el('div', 'noteedit'), field = el('textarea', 'textfield'), row = el('div', 'row'), keep = el('button', 'small primary', 'Save'), drop = el('button', 'small', 'Cancel');
-  field.value = m.note || ''; field.rows = 3; field.placeholder = 'Your note'; field.setAttribute('aria-label', 'Note on this bookmark'); field.maxLength = 2000;
-  const finish = (kept) => easeCard(m.id, () => {
-    if (kept) { const text = field.value.trim(); if (text) m.note = text; else delete m.note; save(true); }
-    noting = null; renderMarks();
-  });
-  keep.type = drop.type = 'button';
-  keep.addEventListener('click', () => finish(true)); drop.addEventListener('click', () => finish(false));
-  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
-  row.append(keep, drop); box.append(field, row);
-  return box;
-}
-function focusNote() {
-  const field = document.querySelector('#marks .noteedit textarea');
-  if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
-}
-function noteButton(m) {
-  const b = iconButton('note', m.note ? 'Edit note' : 'Add a note');
-  b.addEventListener('click', () => easeCard(m.id, () => { noting = noting === m.id ? null : m.id; renderMarks(); focusNote(); }));
-  return b;
-}
+const notes = noteEditor('marks', renderMarks, easeCard);
 
 // Another reader's bookmark, in a shared book: their name, the quote and their note. It can be
 // played from and copied, not changed.
@@ -502,7 +447,7 @@ function markCard(b, m, showChapter) {
     card.append(foot);
     return card;
   }
-  const copy = copyButton(b, m), note = noteBox(m);
+  const copy = copyButton(b, m), note = notes.content(m);
   const share = navigator.share ? iconButton('share', 'Share quote') : null;   // the system share sheet: Are.na, Notes, Messages…
   if (share) share.addEventListener('click', () => {
     navigator.share({ text: shareText(b, m) }).catch((e) => { if (e.name !== 'AbortError') toast('Could not share', 'warn'); });
@@ -511,8 +456,9 @@ function markCard(b, m, showChapter) {
   if (m.status !== 'done') {   // heard, but not matched to book text
     card.append(el('p', 'quote heard', '“' + (m.transcript || '') + '”'));
     if (note) card.append(note);
+    if (notes.editing(m)) return card;
     chips.append(sourceChip(false));
-    acts.append(noteButton(m));
+    acts.append(notes.button(m));
     if (share) acts.append(share);
     acts.append(copy, remove); foot.append(chips, acts);
     card.append(foot);
@@ -537,6 +483,7 @@ function markCard(b, m, showChapter) {
   quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   card.append(quote);
   if (note) card.append(note);
+  if (notes.editing(m)) return card;
 
   chips.append(sourceChip(true));
   if (m.page) {
@@ -559,7 +506,7 @@ function markCard(b, m, showChapter) {
     cut.addEventListener('click', () => startTrim(m));
     acts.append(cut);
   }
-  acts.append(noteButton(m));
+  acts.append(notes.button(m));
   if (share) acts.append(share);
   acts.append(copy, remove);
   foot.append(chips, acts);
