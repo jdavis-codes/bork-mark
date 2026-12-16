@@ -236,6 +236,8 @@ export function seek(t, quiet) {
   cur.book.posWhen = Date.now();
   if (holding()) { setHeld(t); holdRespan(); updatePositionState(); forgetTrackPosition(); }   // the player has the silent track: the place is kept for when the book is back
   else { if (audio.readyState < 1) setPlacing(t); try { audio.currentTime = t; } catch (e) {} }   // still loading: `loadedmetadata` takes the new place
+  // Explicit jumps resume the reader. The audio element also seeks internally when restoring a hold.
+  document.dispatchEvent(new CustomEvent('bookseek'));
   renderTime(t);
 }
 $('scrub').addEventListener('input', () => {

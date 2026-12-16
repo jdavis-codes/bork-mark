@@ -6,12 +6,10 @@ import { detail } from './log.js';
 import { chapterAt, cur, seek } from './player.js';
 import { settings } from './state.js';
 import { paintTrim, startTrim, trim, trimEditor } from './trim.js';
-import { keyOf, pageLabel, quoteRange } from './quotes.js';
-import { pageOf } from './sources/pdf.js';
-import { locate } from './text/book.js';
+import { keyOf, quoteRange } from './quotes.js';
+import { createReader } from './desk/reader.js';
+import { drawPassage } from './desk/passage.js';
 import { $, audio, bookPaused, bookTime, calm, el, fmt, setText } from './ui/dom.js';
-import { stored } from './storage.js';
-import { figureName, figureTable, openFigure } from './viewer.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
 // and the places heard for pictures), plus what this panel hears for itself: one place every
@@ -36,12 +34,24 @@ function guess(t) {
 const hasText = () => !!(cur && (cur.text || cur.book.hasText));
 export const following = () => !!(wide.matches && hasText() && !$('player').hidden);
 function sync() {
-  if (cur !== mine) { mine = cur; heard = []; checks = []; lastHeard = null; nextTry = 0; soon = true; shown = null; $('followText').textContent = ''; renderChecks(); }
+  if (cur !== mine || (shown && (!cur.text || shown.text !== cur.text.text))) {
+    mine = cur; heard = []; checks = []; lastHeard = null; nextTry = 0; soon = true;
+    clearReader(); browsing = false; place = null; renderChecks();
+  }
   const on = following();
   document.documentElement.classList.toggle('follow', on);
   if (!on || !cur.text || editing()) return;
   const sig = marksSig();
-  if (sig !== drawnMarks) { drawnMarks = sig; shown = null; }   // a bookmark added, trimmed or arrived: draw the passage again
+  if (!shown) {
+    shown = createReader(box, cur.text.text, drawBlock);
+    if (browsing && place) { shown.restore(place); markQuotes(); }
+    else browsing = false;
+  } else if (sig !== drawnMarks || shown.pages !== cur.pageSrc || shown.figures !== cur.meta.figures) {
+    if (shown.scroll(true)) { shown.restore(place); markQuotes(); }
+  }
+  drawnMarks = sig;
+  shown.pages = cur.pageSrc;
+  shown.figures = cur.meta.figures;
   render();
 }
 wide.addEventListener('change', sync);
@@ -51,157 +61,38 @@ setInterval(sync, 1000);   // the text arrives a moment after the book opens, an
 // …and at once when the player opens or closes, before it is drawn (a mutation is handled before the paint)
 new MutationObserver(sync).observe($('player'), { attributes: true, attributeFilter: ['hidden'] });
 
-// The passage on screen: whole paragraphs from about WINDOW_BACK characters before the reading to
-// WINDOW_ON after, each sentence its own span. It is rebuilt only when the reading nears an end of it.
-const WINDOW_BACK = 2500, WINDOW_ON = 4500;
-let shown = null;             // { a, z, sents: [{ a, b, node }], now }
-const SENTENCE = /[^.!?…]*(?:[.!?…]+["”’)\]]*(?:\d{1,3}(?=\s))?|$)\s*/g;
-function build(at) {
-  const text = cur.text.text, box = $('followText');
-  const a = text.lastIndexOf('\n', Math.max(0, at - WINDOW_BACK)) + 1;
-  let z = text.indexOf('\n', Math.min(text.length, at + WINDOW_ON));
-  if (z < 0) z = text.length;
-  const sents = [], frag = document.createDocumentFragment();
-  // the bookmarks in it, as part of the text: one before the word each was made at (or moved to), in its reader's colour
+// Audio chooses a sentence. The viewport chooses which blocks of the book to keep drawn.
+const box = $('followText');
+let shown = null, browsing = false, current = null, place = null;
+function clearReader() {
+  if (shown) shown.dispose();
+  shown = current = null;
+  spots = []; outside = {}; chapterTops = [];
+  if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
+}
+function drawBlock(block) {
   const keys = new Map();
   for (const x of quoteMarks()) {
     const k = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
-    if (k >= a && k < z && !keys.has(k)) keys.set(k, readerColor(x.s));
+    if (k >= block.a && k < block.z && !keys.has(k)) keys.set(k, readerColor(x.s));
   }
-  const pages = pageBreaks(a, z);
-  // Headings: the text is plain, but the contents say where each entry begins; the lines there that
-  // are its name, or a number ("1", "Not Fade Away" for "1. Not Fade Away"), are its heading.
-  const fold = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const heads = (cur.meta && cur.meta.toc || []).filter((x) => x.at >= a - 200 && x.at < z).map((x) => ({ at: x.at, name: fold(x.label || ''), label: x.label || '' }));
-  // the book's pictures and tables, each between the paragraphs where the book had it
-  for (const u of figUrls.splice(0)) URL.revokeObjectURL(u);
-  const figs = ((cur.meta && cur.meta.figures) || []).map((f, i) => ({ f, i })).filter(({ f }) => f.at >= a && f.at <= z);
-  let nextFig = 0;
-  const figsUpTo = (at) => { while (nextFig < figs.length && figs[nextFig].f.at <= at) { frag.append(figureNode(figs[nextFig].f, figs[nextFig].i)); nextFig++; } };
-  let heading = null;
-  let p = a;
-  while (p < z) {
-    figsUpTo(p);
-    let e = text.indexOf('\n', p);
-    if (e < 0 || e > z) e = z;
-    const starts = heads.find((h) => Math.abs(h.at - p) < 3);
-    heading = starts || heading;
-    const line = fold(text.slice(p, e));
-    const isHead = !!heading && e - p <= 90 && !!line && (/^(\d{1,3}|[ivxlc]+)$/.test(line) || heading.name.includes(line) || line.includes(heading.name));
-    if (!isHead) heading = null;   // the heading is over at the first line that isn't part of it
-    const para = el('p', isHead ? 'head' : '');
-    // a line that only repeats a picture's caption or a table's cells (the book's text has them as
-    // text too): the figure itself is shown, so the line is not (still there, for places in the text)
-    if (!isHead && echoes(text.slice(p, e), figs, p)) para.classList.add('figecho');
-    if (isHead && starts) para.dataset.toc = starts.label;   // where a chapter starts: its extras go beside it (desk/layout.js)
-    SENTENCE.lastIndex = 0;
-    const chunk = text.slice(p, e);
-    for (let m; (m = SENTENCE.exec(chunk)) && m[0];) {
-      const s = { a: p + m.index, b: p + m.index + m[0].length, node: el('span', 'sent') };
-      let from = 0;
-      const here = [...keys].filter(([k]) => k >= s.a && k < s.b).map(([k, colour]) => ({ k, colour }))
-        .concat(pages.filter((g) => g.at >= s.a && g.at < s.b).map((g) => ({ k: g.at, page: g.label })))
-        .sort((x, y) => x.k - y.k);
-      for (const { k, colour, page } of here) {
-        let mark;
-        if (page) {   // a print page starts here: its number in the gutter, a hairline at the word (no text of its own, so places in the sentence don't move)
-          mark = el('span', 'pgbreak');
-          mark.dataset.page = page; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'page ' + page);
-          if (k === p) mark.classList.add('atstart');   // its rule goes in the gap above the paragraph
-        } else {   // spaces (text, so a quote's highlight covers it as it does the words) with the bookmark drawn on them
-          mark = el('span', 'textpin', '\u2002\u2009');
-          mark.style.color = colour; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', 'bookmarked here');
-        }
-        s.node.append(document.createTextNode(m[0].slice(from, k - s.a)), mark);
-        from = k - s.a;
-      }
-      s.node.append(document.createTextNode(m[0].slice(from)));
-      s.node.addEventListener('click', () => playFrom(s.a));
-      sents.push(s); para.append(s.node);
-    }
-    if (para.childNodes.length) frag.append(para);
-    p = e + 1;
-  }
-  figsUpTo(z);
-  box.replaceChildren(frag);
-  shown = { a, z, sents, now: -1 };
+  return drawPassage(block, keys, playFrom, pictureReady);
+}
+function pictureReady(open, img) {
+  const top = open.getBoundingClientRect().top, view = box.getBoundingClientRect();
+  const beforeReading = !browsing && current && top <= current.node.getBoundingClientRect().top;
+  const end = box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+  open.append(img);
+  if (beforeReading) box.scrollTop = topOf(current.node) - box.clientHeight * 0.3;
+  else if (end) box.scrollTop = box.scrollHeight;
+  else if (top < view.top) box.scrollTop += open.offsetHeight;
   markQuotes();
 }
-// A picture (read from the device as the passage is drawn) or a table, its name under it; a click
-// opens it large (the viewer, a lightbox on a wide screen). A picture arriving moves the text under
-// it, so the quotes beside the text are placed again.
-// Where the print edition's pages start in the passage: from the EPUB's own list of pages, or
-// else found from the page scan (each page's first words looked for in the book's text, once a
-// book; the scan's words are machine-read, so a page that can't be placed has no mark).
-let pagesFor = null, pageAt = new Map();
-function pageBreaks(a, z) {
-  const listed = (cur.meta && cur.meta.pages) || [];
-  // (a page list's labels can be words: "page 60." is shown as 60)
-  const bare = (l) => String(l).replace(/^\s*(?:page|p\.)\s*/i, '').replace(/[.\s]+$/, '');
-  if (listed.length) return listed.filter((g) => g.at >= a && g.at < z && g.label).map((g) => ({ at: g.at, label: bare(g.label) }));
-  const src = cur.pageSrc;
-  if (!src || !src.index) return [];
-  if (pagesFor !== cur.book.id) { pagesFor = cur.book.id; pageAt = new Map(); }
-  const t = cur.text.text, first = pageOf(src.index, t.slice(Math.max(0, a - 500), a), t.slice(a, a + 400));
-  const last = pageOf(src.index, t.slice(Math.max(0, z - 500), z), t.slice(z, z + 400));
-  if (first == null || last == null) return [];
-  const out = [], scan = src.index.book, wordAt = (c) => { let lo = 0, hi = scan.starts.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (scan.starts[mid] < c) lo = mid + 1; else hi = mid; } return lo; };
-  for (let p = first + 1; p <= Math.min(last + 1, src.count - 1); p++) {
-    if (!pageAt.has(p)) {
-      const w = wordAt(src.index.starts[p]), words = scan.words.slice(Math.max(0, w - 30), w + 30);
-      const loc = words.length >= 12 ? locate(cur.text, words, Math.min(30, w)) : null;
-      pageAt.set(p, loc && loc.found ? cur.text.starts[Math.min(loc.split, cur.text.starts.length - 1)] : null);
-    }
-    const at = pageAt.get(p), label = pageLabel(cur.book, src, p);
-    if (at != null && at >= a && at < z && label) out.push({ at, label });
-  }
-  return out;
-}
-let figUrls = [];
-const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-function echoes(line, figs, p) {
-  const s = squash(line);
-  if (s.length < 4) return false;
-  const near = figs.filter(({ f }) => Math.abs(f.at - p) < 600).map(({ f, i }) => (f.cap || '') + figureName(f, i) + (f.rows ? f.rows.flat().join('') : '')).join('');   // the name shown under it too, when it came from the text
-  return !!near && squash(near).includes(s);
-}
-function figureNode(f, i) {
-  const fig = el('figure', 'textfig' + (f.kind === 'table' ? ' table' : ''));
-  fig.contentEditable = 'false';
-  const open = el('button', 'figopen');
-  open.type = 'button'; open.setAttribute('aria-label', 'Open ' + figureName(f, i));
-  open.addEventListener('click', () => openFigure(i));
-  if (f.kind === 'table') open.append(figureTable(f));
-  else {
-    const book = cur.book.id;
-    stored(book, 'img-' + f.img).then((file) => {
-      if (!file || !cur || cur.book.id !== book || !fig.isConnected) return;
-      const img = el('img'), url = URL.createObjectURL(file);
-      figUrls.push(url);
-      img.alt = f.cap || ''; img.decoding = 'async';
-      img.addEventListener('load', () => { if (shown && fig.isConnected && !editing()) markQuotes(); }, { once: true });
-      img.src = url;
-      open.append(img);
-    });
-  }
-  fig.append(open);
-  if (f.cap || f.kind !== 'table') fig.append(el('figcaption', '', figureName(f, i)));
-  return fig;
-}
 function render() {
-  const t = bookTime(), at = guess(t);
-  // (near an end it can move, that is: at the book's start or end it is as far as it goes, and is kept)
-  if (!shown || (at < shown.a + 400 && shown.a > 0) || (at > shown.z - 800 && shown.z < cur.text.text.length)) build(at);
-  let i = shown.sents.findIndex((s) => at < s.b);
-  if (i < 0) i = shown.sents.length - 1;
-  if (i !== shown.now) {
-    shown.sents.forEach((s, k) => { s.node.classList.toggle('read', k < i); s.node.classList.toggle('now', k === i); });
-    shown.now = i;
-    if (!handScrolled()) {
-      const box = $('followText'), top = topOf(shown.sents[i].node);
-      box.scrollTo({ top: Math.max(0, top - box.clientHeight * 0.3), behavior: Math.abs(top - box.scrollTop) > box.clientHeight * 2 ? 'auto' : 'smooth' });
-    }
-  }
+  const t = bookTime(), at = Math.max(0, Math.min(cur.text.text.length - 1, guess(t)));
+  if (!browsing && shown.show(at)) markQuotes();
+  shown.at = at;
+  light();
   const c = chapterAt(cur.book, t);
   setText($('followChapter'), c.count > 1 ? c.title : cur.book.title);
   // Until a place near here has been heard, the guess can be minutes out (front matter, a
@@ -209,24 +100,63 @@ function render() {
   const near = places().some((p) => Math.abs(p.t - t) < 600), ago = lastHeard == null ? null : t - lastHeard;
   $('followText').classList.toggle('unsure', !near);
   setText($('followState'), listening ? 'Listening for the place…' : !near ? 'Finding the place…' : ago != null && ago >= 0 && ago < 120 ? 'Heard ' + Math.round(ago) + ' s ago' : 'Guessed from the pace');
-  // Back to where it's reading: an arrow up or down to it
-  const back = $('followBack'), node = shown.sents[shown.now] && shown.sents[shown.now].node;
-  // (not offered while that sentence is on screen: there is nowhere to go back to)
-  const box = $('followText'), top = node ? topOf(node) : 0, seen = node && top + node.offsetHeight > box.scrollTop && top < box.scrollTop + box.clientHeight;
-  back.hidden = !handScrolled() || !!seen;
-  if (!back.hidden && node) back.classList.toggle('up', top < box.scrollTop);
 }
-// How far down the scrolled text a sentence starts. Measured, not offsetTop: paragraphs are
-// positioned (for the page numbers), so offsetTop is only the place within its paragraph.
-const topOf = (node) => { const box = $('followText'); return (node.getClientRects()[0] || node.getBoundingClientRect()).top - box.getBoundingClientRect().top + box.scrollTop; };
-// A wheel or a drag in the text stops it scrolling by itself for a while; Back brings it back.
-let handAt = 0;
-const handScrolled = () => Date.now() - handAt < 8000;
-for (const type of ['wheel', 'touchmove']) $('followText').addEventListener(type, () => { handAt = Date.now(); }, { passive: true });
-// Scrolling the quotes beside the text (desk/layout.js) scrolls the text, as one.
-export function scrollText(dy) { handAt = Date.now(); $('followText').scrollTop += dy; }
-export function scrollTextTo(top) { handAt = Date.now(); $('followText').scrollTo({ top: Math.max(0, top), behavior: calm.matches ? 'auto' : 'smooth' }); }
-$('followBack').addEventListener('click', () => { handAt = 0; if (shown) shown.now = -1; render(); });
+// Only the actual sentence gets the underline, even while browsing far from playback.
+function light() {
+  const { sents, at } = shown;
+  const here = at >= shown.a && at < shown.z;
+  const now = here ? sents.find((s) => at < s.b) || sents.at(-1) : null;
+  if (now !== current || shown.lit !== sents || shown.ahead !== (at < shown.a)) {
+    for (const s of sents) {
+      s.node.classList.toggle('read', s.b <= at && s !== now);
+      s.node.classList.toggle('now', s === now);
+    }
+    shown.lit = sents; shown.ahead = at < shown.a;
+    if (!browsing && now && now !== current && now.node.getClientRects().length) {
+      const top = topOf(now.node);
+      box.scrollTo({ top: Math.max(0, top - box.clientHeight * 0.3), behavior: calm.matches || Math.abs(top - box.scrollTop) > box.clientHeight * 2 ? 'auto' : 'smooth' });
+    }
+    current = now;
+  }
+  const back = $('followBack');
+  if (!browsing) { back.hidden = true; return; }
+  const rect = now && now.node.getBoundingClientRect(), view = box.getBoundingClientRect();
+  back.hidden = !!(rect && rect.bottom > view.top && rect.top < view.bottom);
+  if (!back.hidden) back.classList.toggle('up', rect ? rect.top < view.top : at < shown.a);
+}
+const topOf = (node) => (node.getClientRects()[0] || node.getBoundingClientRect()).top - box.getBoundingClientRect().top + box.scrollTop;
+
+// Reading ahead never seeks or times out. Back, a sentence click or a player seek rejoins the audio.
+const active = () => shown && cur === mine && following() && cur.text && !editing();
+function browse() { if (active()) browsing = true; }
+for (const type of ['wheel', 'touchmove']) box.addEventListener(type, browse, { passive: true });
+box.addEventListener('pointerdown', (e) => { if (e.target === box) browse(); });
+box.addEventListener('keydown', (e) => {
+  if (editing() || e.target !== box || !['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) return;
+  browse();
+  // A browser's animated End can stop at the old estimate before the last block is measured.
+  if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault();
+    box.scrollTop = e.key === 'Home' ? 0 : box.scrollHeight;
+  }
+});
+box.addEventListener('scroll', () => {
+  if (!active()) return;
+  if (shown.scroll()) {
+    // A scrollbar drag can land beyond the mounted text without a wheel or touch event.
+    if (shown.at < shown.a || shown.at >= shown.z) browse();
+    markQuotes();
+  }
+  light();
+  if (browsing) place = shown.remember();
+}, { passive: true });
+export function scrollTextTo(top) { browse(); box.scrollTo({ top: Math.max(0, top), behavior: calm.matches ? 'auto' : 'smooth' }); }
+function resume() {
+  browsing = false; current = place = null;
+  if (active()) render();
+}
+$('followBack').addEventListener('click', resume);
+document.addEventListener('bookseek', resume);
 
 // ---------- the quotes in it ----------
 // Each bookmark's quote in the passage (one's own and, in a shared book, the others') is lit, by the
@@ -234,14 +164,15 @@ $('followBack').addEventListener('click', () => { handAt = 0; if (shown) shown.n
 // Where each starts is kept for the desk's margin (desk/layout.js), which puts its card beside it.
 let spots = [], drawnMarks = '';   // spots: { m, own, s, top } in the passage, top in the text's own scrolled coordinates
 export const quoteSpots = () => spots;
-export const passageRange = () => (shown ? [shown.a, shown.z] : null);
+let outside = {};
+export const outsideQuotes = () => outside;
 export function quoteMarks() {
   if (!cur) return [];
   const list = cur.book.marks.filter((m) => m.status === 'done' && m.loc).map((m) => ({ m, own: true }));
   for (const s of cur.shared || []) for (const m of s.marks || []) if (m.status === 'done' && m.loc) list.push({ m, own: false, s });
   return list;
 }
-const marksSig = () => quoteMarks().map(({ m }) => m.id + ':' + (m.trim || '') + ':' + (m.pin || '') + ':' + (m.edited || '') + ':' + (m.before || '').length + ':' + (m.after || '').length).join('|');
+const marksSig = () => cur.book.pageFirst + '|' + quoteMarks().map(({ m }) => m.id + ':' + m.loc + ':' + (m.trim || '') + ':' + (m.pin || '') + ':' + (m.edited || '') + ':' + (m.before || '').length + ':' + (m.after || '').length).join('|');
 // The text node and offset for character p of the book, in the passage.
 // (a sentence's text can be in several pieces, around the bookmarks in it)
 function charAt(p) {
@@ -292,7 +223,7 @@ function paintName(colour, layer, tone) {
   return name;
 }
 // the accent is another colour in the dark theme: paint the quotes again
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (shown && following() && !editing()) markQuotes(); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (active()) markQuotes(); });
 let selected = null, pointed = null;   // the quote picked (a click on its card) and the one pointed at: its start and end are marked
 export function selectQuote(id, hover, keep) {   // a click picks it, or lets it go if it was picked; keep: picks it either way
   if (hover) pointed = id; else { selected = keep || selected !== id ? id : null; pointed = null; }
@@ -305,7 +236,7 @@ export const headSpots = () => chapterTops;
 function markQuotes() {
   const box = $('followText');
   box.querySelectorAll('.qmark').forEach((n) => n.remove());
-  spots = [];
+  spots = []; outside = {};
   read.clear();
   if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
   chapterTops = [];
@@ -313,9 +244,16 @@ function markQuotes() {
   const base = box.getBoundingClientRect(), st = box.scrollTop, first = shown.sents[0].a, last = shown.sents[shown.sents.length - 1].b;
   const at = (rect) => ({ x: rect.left - base.left, right: rect.right - base.left, y: rect.top - base.top + st, h: rect.height });
   const layers = new Map(), toned = new Map();   // colour -> [ends of the quotes on each layer]; colour -> quotes so far
+  const pins = new Map([...box.querySelectorAll('.textpin')].map((n) => [Number(n.dataset.at), n]));
   const groups = new Map();   // highlight name -> ranges
-  const inView = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter(({ r }) => r && r[1] > first && r[0] < last).sort((p, q) => p.r[0] - q.r[0]);
-  for (const { x, r } of inView) {
+  // Count from the start of the book so a quote keeps its shade when a preceding block
+  // leaves. Save the two neighbours here too, instead of searching the book on every scroll.
+  const ordered = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter(({ r }) => r).sort((p, q) => p.r[0] - q.r[0]);
+  for (const { x, r } of ordered) {
+    if (r[0] >= last) { outside.next = x; break; }
+    const colour = readerColor(x.s), tone = toned.get(colour) || 0;
+    toned.set(colour, tone + 1);
+    if (r[1] <= first) { outside.prev = x; continue; }
     const a = charAt(Math.max(r[0], first)), b = charAt(Math.min(r[1], last)), range = document.createRange();
     try { range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset); } catch (e) { continue; }
     // its first and last letters' boxes, not every line's (a long quote has many, and measuring them
@@ -324,7 +262,7 @@ function markQuotes() {
     let rects = [letter(Math.max(r[0], first)), letter(Math.min(r[1], last) - 1)];
     if (!rects[0] || !rects[1]) rects = [...range.getClientRects()].filter((q) => q.width > 0);
     if (!rects.length) continue;
-    const colour = readerColor(x.s), ends = layers.get(colour) || [];
+    const ends = layers.get(colour) || [];
     // at most LAYERS deep: each layer of each colour is a rule in the page's style, which every element
     // pays for (hundreds, with many quotes overlapping, made every change to the page slow), and a
     // fifth overlap would hardly show deeper anyway; deeper ones share the layer that ends first
@@ -332,20 +270,11 @@ function markQuotes() {
     if (layer < 0 && ends.length < LAYERS) { layer = ends.length; ends.push(0); }
     if (layer < 0) layer = ends.indexOf(Math.min(...ends));
     ends[layer] = r[1]; layers.set(colour, ends);
-    // one reader's quotes alternate between two shades, in the order they come, so where one ends and
-    // the next begins (quotes side by side) shows
-    const tone = toned.get(colour) || 0; toned.set(colour, tone + 1);
     const name = paintName(colour, layer, tone % 2);
     groups.set(name, (groups.get(name) || []).concat(range));
     // its card is level with its bookmark (the word it was made at), or with its start when that is not in the passage
-    let top = rects[0].top;
-    const key = cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)];
-    if (key >= first && key < last) {
-      const k = charAt(key), kr = document.createRange();
-      kr.setStart(k.node, k.offset); kr.setEnd(k.node, Math.min(k.node.length, k.offset + 1));
-      const q = kr.getClientRects()[0];
-      if (q) top = q.top;
-    }
+    const pin = pins.get(cur.text.starts[Math.min(keyOf(x.m), cur.text.starts.length - 1)]);
+    const top = (pin && pin.getClientRects()[0] || rects[0]).top;
     spots.push({ ...x, colour, top: top - base.top + st, start: r[0] >= first ? at(rects[0]) : null, end: r[1] <= last ? at(rects[rects.length - 1]) : null });
   }
   // each page's rule and number, at the boundary above the line it starts on, from the top of the
@@ -378,7 +307,11 @@ function drawEnds() {
   if (x.start) edge('start', x.start.x, x.start);
   if (x.end) edge('end', x.end.right, x.end);
 }
-window.addEventListener('resize', () => { if (shown && following() && !editing()) markQuotes(); });
+new ResizeObserver(() => {
+  if (!active()) return;
+  if (browsing) shown.restore(place); else current = null;
+  shown.scroll(); markQuotes(); render();
+}).observe(box);
 
 // ---------- editing a quote in it ----------
 // The desk's Edit on a quote's card trims it here, in the text itself: the passage stays as it was
@@ -389,8 +322,8 @@ const followHost = {
   redraw: () => {
     if (trim && trim.host === followHost) { $('followText').replaceChildren(trimEditor()); paintTrim(); return; }
     document.documentElement.classList.remove('editing');
-    shown = null; drawnMarks = ''; handAt = 0;
-    if (following() && cur.text) render();
+    clearReader();
+    sync();
   },
   ease: (id, change) => change(),
   frame: () => $('followText').getBoundingClientRect(),
@@ -401,6 +334,7 @@ const editing = () => !!(trim && trim.host === followHost);
 export function editInText(m) {
   if (!cur || !cur.text) return;
   const box = $('followText'), spot = spots.find((x) => x.m.id === m.id), was = spot ? spot.top - box.scrollTop : box.clientHeight * 0.3;
+  if (browsing) place = shown.remember();
   document.documentElement.classList.add('editing');
   if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);   // the editor shows the quote its own way
   startTrim(m, cur.text, followHost);
@@ -420,8 +354,7 @@ export function editTop() {
 function playFrom(at) {
   const list = places(), t = list.length ? timeAt(at, list) : cur.book.duration * at / (cur.text.text.length || 1);   // nothing known yet: a steady pace
   seek(Math.max(0, t - 0.5));
-  handAt = 0; soon = true; nextTry = 0;
-  if (shown) shown.now = -1;
+  soon = true; nextTry = 0;
 }
 
 // ---------- keeping in step ----------
@@ -443,7 +376,6 @@ async function maybeListen() {
   checks.push({ t, off, secs, cold });
   if (checks.length > 40) checks.shift();
   detail('follow: heard ' + fmt(t) + ', the guess was ' + Math.abs(Math.round(off)) + ' characters ' + (off > 0 ? 'ahead' : 'behind') + ' (' + secs.toFixed(1) + ' s)');
-  if (shown) shown.now = -1;
   renderChecks();
 }
 // How far off each guess was, as bars (taller is further off; ahead above the line, behind below),

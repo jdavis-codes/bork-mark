@@ -27,6 +27,12 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `worker/` | The Cloudflare Worker that passes feedback on to GitHub (see [The worker](#the-worker)); not part of the published site |
 | `buttons.html`, `tests.html`, `stream.html` | Test pages: media buttons; alignment and which audio formats the browser plays; playing straight from a Drive folder |
 
+## Desktop reader
+
+The text beside the player scrolls through the whole book. `js/desk/reader.js` splits it at paragraph boundaries. It keeps the visible blocks and a block on either side, with empty blocks holding the space of the rest. Heights are estimated until measured. `js/desk/passage.js` draws each block, using the original book offsets for sentences, pages, pictures and bookmarks. `js/follow.js` tracks the audio and highlights the current sentence. Scrolling by hand leaves playback alone until Back or a seek resumes following. The quote margin in `js/desk/layout.js` shares the text's scroll container.
+
+Run `tests/run.sh reader` to check long books in Chromium and WebKit.
+
 ## The worker
 
 The app has no server, with one exception: `worker/`, a small Cloudflare Worker. It exists to hold a secret that the app cannot, because everything in the app is public. So far it does one thing: **feedback**. Settings, Feedback sends a message to the worker, and the worker writes it as an issue on GitHub, so nobody needs a GitHub account to send one. Until the worker's address is set in the app, Settings only links to GitHub's own new-issue page.
