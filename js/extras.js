@@ -13,7 +13,7 @@ import { store, stored } from './storage.js';
 import { busy } from './ui/busy.js';
 import { $, bookTime, el, toast } from './ui/dom.js';
 import { closeSheet, openSheet } from './ui/sheets.js';
-import { showViewer } from './viewer.js';
+import { showPages } from './viewer.js';
 
 // Reads an extras PDF and keeps it, with the list of what was found in it.
 export async function storeExtras(book, file, onProgress) {
@@ -70,7 +70,7 @@ function groups(entries) {
 }
 
 // While the sheet is open the PDF stays open, so pages draw quickly.
-let pdf = null, opening = null, thumbs = null, urls = [], showing = 0;
+let pdf = null, opening = null, thumbs = null, urls = [];
 // Which list the sheet shows. It opens on the extras when a book has them; list or grid is remembered per book.
 let source = null, grid = { book: false, extras: false }, forBook = null;
 function openPdfOnce() {
@@ -196,21 +196,13 @@ function setView(from, asGrid) {
 }
 
 // One page, large, with the entries on it named and buttons to the pages either side.
-async function showPage(n, label) {
-  const mine = cur, total = mine.extras.count;
-  n = Math.max(1, Math.min(total, n));
-  showing = n;
-  const here = mine.extras.entries.filter((e) => e.page === n && e.kind !== 'chapter').map((e) => e.label);
-  const prev = el('button', 'small', '‹ Previous'), next = el('button', 'small', 'Next ›'), where = el('span', 'muted', 'Page ' + n + ' of ' + total);
-  prev.disabled = n === 1; next.disabled = n === total;
-  prev.addEventListener('click', () => showPage(n - 1));
-  next.addEventListener('click', () => showPage(n + 1));
-  showViewer(label || here.join(', ') || 'Extras', el('p', 'muted', 'Drawing the page…'), null, [prev, where, next]);
-  $('viewTools').classList.add('pager');
-  try {
+function showPage(first, label) {
+  const { count, entries } = cur.extras;
+  return showPages(first, count, async (n) => {
+    const here = entries.filter((e) => e.page === n && e.kind !== 'chapter').map((e) => e.label);
+    const title = (n === first && label) || here.join(', ') || 'Extras';
     const doc = await openPdfOnce();
     const canvas = await doc.draw(n, 1500);
-    if (showing !== n || cur !== mine || !$('viewDlg').open) return;
     canvas.className = 'figimg';
     // Tap to enlarge a page too small to read, and again to fit it back.
     const frame = el('div', 'pagezoom');
@@ -219,10 +211,8 @@ async function showPage(n, label) {
       const big = frame.classList.toggle('big');
       if (big) frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
     });
-    $('viewBody').replaceChildren(frame);
-  } catch (err) {
-    if (showing === n && $('viewDlg').open) $('viewBody').replaceChildren(el('p', 'warn', 'Could not draw that page: ' + ((err && err.message) || err)));
-  }
+    return { node: frame, title, where: 'Page ' + n + ' of ' + count };
+  });
 }
 
 // Where each list should open: the figure coming up or the chapter being listened to.
@@ -296,7 +286,6 @@ async function drawThumb(n) {
     if (!$('figsDlg').open && !$('viewDlg').open && pdf) { pdf.close(); pdf = null; }
   }
 }
-$('viewDlg').addEventListener('close', () => { showing = 0; $('viewTools').classList.remove('pager'); });
 
 // Extras in place of the book's (from About this book, or the sharer's from a shared folder).
 export async function useExtras(mine, f, say = () => {}) {

@@ -238,6 +238,32 @@ const { BASE, FIX, open, addBook, check, done } = require('./lib');
   await page.click('#addGo'); await page.waitForSelector('#player:not([hidden])', { timeout: 60000 }); await page.waitForTimeout(500);
   const pdfCover = await page.evaluate(() => document.getElementById('cover').getAttribute('src'));
   check('a page scan gives a cover when the audio has none', !!pdfCover, String(pdfCover));
+  // Give this scan a book whose first two print pages fall on a single PDF sheet.
+  await page.evaluate(async () => {
+    const { cur } = await import('./js/player.js'), { openFigure } = await import('./js/viewer.js');
+    cur.text = cur.pageSrc.index.book;
+    cur.meta.pages = [{ at: 0, label: '64' }, { at: cur.text.text.indexOf('Table'), label: '65' }];
+    cur.meta.figures = [{ at: cur.text.text.indexOf('Figure'), kind: 'table', cap: 'Sales', rows: [['Region', 'Sales']] }];
+    await openFigure(0);
+    const body = document.getElementById('viewBody');
+    window.blankPages = 0;
+    new MutationObserver(() => {
+      if (!body.querySelector('table,canvas')) window.blankPages++;
+    }).observe(body, { childList: true });
+  });
+  await page.click('#viewTools button:last-child');
+  await page.waitForSelector('#viewBody canvas');
+  check('the book’s page range and PDF position are distinct', await text('#viewTitle') === 'Book pages 64–65' &&
+    await text('#viewTools .muted') === 'PDF page 1 of 4');
+  await page.evaluate(() => {
+    const next = document.querySelector('#viewTools button:last-child');
+    next.click(); next.click();
+  });
+  await page.waitForFunction(() => document.querySelector('#viewTools .muted').textContent === 'PDF page 3 of 4');
+  await page.click('#viewTools button:first-child');
+  await page.waitForFunction(() => document.querySelector('#viewTools .muted').textContent === 'PDF page 2 of 4');
+  check('switching to the scan and turning pages keeps an image in place', await page.evaluate(() => !window.blankPages));
+  await page.click('#viewClose');
   // A cover picked in About this book is shown; a second one replaces it.
   await page.goto(BASE); await page.click('#addBtn');
   await page.setInputFiles('#addAudio', FIX + '/plain.m4a');
