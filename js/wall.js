@@ -11,6 +11,8 @@ import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, startTrim, trim, trimEditor } from './trim.js';
 import { bookTextFor, letTextGo } from './book-files.js';
 import { $, calm, el, fmt, icon, toast } from './ui/dom.js';
+import { dismissCard, resizeCard } from './ui/motion.js';
+import { GLYPH, iconButton, noteEditor } from './ui/quote-card.js';
 import { showMenu } from './ui/menu.js';
 
 // A bookmark is new from the moment it is made with the Bookmark button or the headphones
@@ -24,21 +26,6 @@ export function markSeen(m) {
   save(true);
 }
 export const newCount = () => state.books.reduce((n, b) => n + b.marks.filter(isNew).length, 0);
-
-const GLYPH = {
-  play: 'M7 5v14l11-7z',
-  seen: 'M5 12.5l4.5 4.5L19 7.5',
-  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
-  trim: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 8.1L20 20M8.1 15.9L20 4',
-  share: 'M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
-  note: 'M5 5h14v10h-8l-4 4v-4H5z',
-};
-const iconButton = (glyph, label, cls) => {
-  const b = el('button', cls || '');
-  b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(GLYPH[glyph]));
-  return b;
-};
 
 // What the wall shows: `show` is new | all, `book` a book's id or '' for every book, `words` what
 // is typed in its search field. The view itself (books | quotes) is kept in settings.libView.
@@ -110,6 +97,7 @@ window.addEventListener('resize', placeBusy);
 // The library calls this whenever it is drawn. With Quotes chosen on a phone, the book list and
 // the add button give way to the wall. The New filter says how many are new.
 export function renderWall() {
+  stopMoving();
   const any = state.books.some((b) => b.marks.length), quotes = any && (wide.matches || wallShown()), n = newCount();
   $('libSwitch').hidden = !any || wide.matches;
   $('libBooks').setAttribute('aria-pressed', String(!quotes));
@@ -121,7 +109,7 @@ export function renderWall() {
   const up = roomy.matches;
   if (up) $('wall').classList.remove('searching');
   if (up && $('wallSearch').parentNode !== $('libSearchSlot')) $('libSearchSlot').append($('wallSearch'));
-  if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallSearchBtn').after($('wallSearch'));
+  if (!up && $('wallSearch').parentNode === $('libSearchSlot')) $('wallFind').append($('wallSearch'));
   $('libSearchSlot').hidden = !(quotes && up);
   placeBusy();
   if (!trim || (trim.host !== wallHost && trim.host !== editHost)) letTextGo();
@@ -161,7 +149,7 @@ export function renderWall() {
 const PAGE = 60;
 let limit = PAGE, viewKey = '', pending = [];
 function more() {
-  if (limit >= pending.length || $('wall').hidden || $('wall').classList.contains('editing')) return;
+  if (moving.length || limit >= pending.length || $('wall').hidden || $('wall').classList.contains('editing')) return;
   const list = $('wallList'), next = pending.slice(limit, limit + PAGE).map(({ b, m }) => card(b, m));
   limit += PAGE;
   list.append(...next);
@@ -181,12 +169,10 @@ window.addEventListener('scroll', () => { if (limit < pending.length && !$('wall
 // New and All, then a chip for each book that has bookmarks (with its count in the current one).
 function renderFilters(n) {
   const row = $('wallFilters');
-  let key = 0;
   row.textContent = '';
   const pill = (label, on, run) => {
     const p = el('button', 'wallpill', label);
     p.type = 'button'; p.setAttribute('aria-pressed', String(on));
-    p.style.setProperty('--vt', 'wallpill-' + (key++));   // its name for closing the search (closeSearch, html.wallvt), and only then
     p.addEventListener('click', run);
     row.append(p);
     return p;
@@ -234,10 +220,10 @@ function quoteOf(m) {
 // own masonry is not in iOS yet.)
 const MIN = 324, GAP = 12;
 const held = new Map();   // an opened quote's place: id → { col, y }
-let placing = false, listWidth = 0;
+let placing = false, listWidth = 0, moving = [];
 function layout() {
   const list = $('wallList'), cards = [...list.querySelectorAll('.wallcard')];
-  if (placing || $('wall').classList.contains('editing')) return;
+  if (placing || moving.length || $('wall').classList.contains('editing')) return;
   if (!cards.length) { list.style.height = ''; return; }
   placing = true;
   const W = list.clientWidth, cols = Math.max(1, Math.floor((W + GAP) / (MIN + GAP))), cw = (W - GAP * (cols - 1)) / cols;
@@ -294,7 +280,7 @@ function layout() {
 let queued = 0;
 const relayout = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; layout(); }); };
 // a card's height, or the list's width (its height is set here, and is no reason to lay it out again)
-const sizer = new ResizeObserver((seen) => { if (seen.some((e) => e.target !== $('wallList') || e.target.clientWidth !== listWidth)) relayout(); });
+const sizer = new ResizeObserver((seen) => { if (!moving.length && seen.some((e) => e.target !== $('wallList') || e.target.clientWidth !== listWidth)) relayout(); });
 function tile() {
   sizer.disconnect();
   sizer.observe($('wallList'));
@@ -302,25 +288,36 @@ function tile() {
   layout();
 }
 
-// A change to the wall's layout (a quote opened or closed, trimming begun or ended, a note) as a
-// view transition. The cards in view are named for it by their bookmark, before and again after the
-// change (which may draw them afresh), so each moves from where it was to where it is; the change is
-// laid out inside it, so it is the new layout that is captured. `after` runs once it has finished.
-// The heading, the filters and the mini player have names of their own (html.wallflip), so they stay
-// over the cards as they move.
+function stopMoving() {
+  for (const animation of moving) animation.cancel();
+  moving = [];
+}
+
+// Measure before and after one synchronous layout. Only the visible cards
+// move. The sticky filters, fades and fixed bars stay in their own layers.
 function flip(change, after) {
-  const list = $('wallList'), name = (c) => 'wc-' + c.dataset.id.replace(/[^\w-]/g, '');
-  const near = (c) => { const r = c.getBoundingClientRect(); return r.height > 0 && r.bottom > -200 && r.top < innerHeight + 200; };
-  if (!document.startViewTransition || calm.matches) { change(); layout(); if (after) after(); return; }
-  const before = new Set();
-  for (const c of list.querySelectorAll('.wallcard')) if (near(c)) { before.add(c.dataset.id); c.style.viewTransitionName = name(c); }
-  document.documentElement.classList.add('wallflip');
-  document.startViewTransition(() => {
-    change(); layout();
-    for (const c of list.querySelectorAll('.wallcard')) if (before.has(c.dataset.id) || near(c)) c.style.viewTransitionName = name(c);
-  }).finished.finally(() => {
-    for (const c of list.querySelectorAll('.wallcard')) c.style.viewTransitionName = '';
-    document.documentElement.classList.remove('wallflip');
+  const cards = () => $('wallList').querySelectorAll('.wallcard');
+  const near = (r) => r.height && r.bottom > -200 && r.top < innerHeight + 200;
+  const before = new Map();
+  if (!calm.matches) for (const c of cards()) before.set(c.dataset.id, c.getBoundingClientRect());
+  stopMoving();
+  change();
+  layout();
+  const moves = [];
+  if (before.size) for (const c of cards()) {
+    const from = before.get(c.dataset.id), to = c.getBoundingClientRect();
+    if (from && from.height && to.height && (near(from) || near(to))) moves.push({ c, from, to });
+  }
+  const batch = moves.map(({ c, from, to }) => resizeCard(c, from, to)).filter(Boolean);
+  moving = batch;
+  if (!batch.length) { if (after) after(); return; }
+  Promise.allSettled(batch.map((a) => a.finished)).then(() => {
+    if (moving !== batch) return;
+    moving = [];
+    // The observer ignores intermediate sizes. Pick up any real changes
+    // (e.g. a resize or a cover loading) that happened during the animation.
+    layout();
+    soonMore();
     if (after) after();
   });
 }
@@ -362,8 +359,9 @@ function card(b, m) {
     quote.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
   box.append(quote);
-  const note = noteBox(b, m);
+  const note = notes.content(m);
   if (note) box.append(note);
+  if (notes.editing(m)) return box;
 
   const foot = el('div', 'wallfoot'), acts = el('div', 'acts');
   if (isNew(m)) {
@@ -378,11 +376,7 @@ function card(b, m) {
     cut.addEventListener('click', () => trimFrom(b, m));
     acts.append(cut);
   }
-  if (said(m)) {
-    const add = iconButton('note', m.note ? 'Edit note' : 'Add a note');
-    add.addEventListener('click', () => easeWall(m.id, () => { noting = noting === m.id ? null : m.id; renderWall(); focusNote(); }));
-    acts.append(add);
-  }
+  if (said(m)) acts.append(notes.button(m));
   if (said(m) && navigator.share) {   // the system share sheet: Are.na, Notes, Messages…
     const share = iconButton('share', 'Share quote');
     share.addEventListener('click', () => navigator.share({ text: shareText(b, m) }).catch((e) => { if (e.name !== 'AbortError') toast('Could not share', 'warn'); }));
@@ -398,7 +392,7 @@ function card(b, m) {
   }
   const remove = iconButton('trash', 'Delete bookmark');
   remove.addEventListener('click', () => settle(box, () => {
-    endTrim(m); if (noting === m.id) noting = null;
+    endTrim(m);
     b.marks = b.marks.filter((x) => x !== m);
     trashMark(b, m);
     toast('Moved to Recently deleted');
@@ -416,7 +410,7 @@ const opened = new Set();   // quotes shown in full
 async function trimFrom(b, m) {
   const text = await bookTextFor(b, !m.loc);
   if (!text) { toast(cur && cur.book === b ? 'Book text still loading' : 'Open this book once to trim its quotes', 'warn'); return; }
-  noting = null;
+  notes.reset();
   if (wide.matches) { openEdit(b, m, text); return; }
   document.documentElement.style.setProperty('--libfoot', ($('libFoot').hidden ? 0 : Math.round($('libFoot').getBoundingClientRect().height)) + 'px');
   startTrim(m, text, wallHost);
@@ -430,7 +424,7 @@ const wallHost = {
   scroll: (dy) => window.scrollBy(0, dy),
 };
 const cardOf = (id) => Array.from(document.querySelectorAll('#wallList .wallcard')).find((n) => n.dataset.id === id);
-// Runs `change` (which redraws) as the wall's other changes are made, a view transition (flip):
+// Runs `change` (which redraws) with the same motion as other changes to the wall:
 // trimming begun or ended, a note opened. After an edit (done), the card is brought into view under
 // the heading, as part of the change, and lights up briefly once it has arrived.
 function easeWall(id, change, done) {
@@ -490,43 +484,15 @@ $('editDlg').addEventListener('close', () => { if (trim && trim.host === editHos
 $('editClose').addEventListener('click', () => { endTrim(); closeEdit(); });
 $('editDlg').addEventListener('click', (e) => { if (e.target === $('editDlg')) { endTrim(); closeEdit(); } });
 
-// A note in one's own words, under the quote: tap it to edit, as in the Bookmarks sheet.
-let noting = null;   // the id of the bookmark whose note is being written
-function noteBox(b, m) {
-  if (noting !== m.id) {
-    if (!m.note) return null;
-    const note = el('p', 'marknote', m.note);
-    note.setAttribute('role', 'button'); note.tabIndex = 0; note.setAttribute('aria-label', 'Edit note: ' + m.note);
-    const edit = () => easeWall(m.id, () => { endTrim(); noting = m.id; renderWall(); focusNote(); });
-    note.addEventListener('click', edit);
-    note.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); edit(); } });
-    return note;
-  }
-  const box = el('div', 'noteedit'), field = el('textarea', 'textfield'), row = el('div', 'row'), keep = el('button', 'small primary', 'Save'), drop = el('button', 'small', 'Cancel');
-  field.value = m.note || ''; field.rows = 3; field.placeholder = 'Your note'; field.setAttribute('aria-label', 'Note on this bookmark'); field.maxLength = 2000;
-  const finish = (kept) => easeWall(m.id, () => {
-    if (kept) { const text = field.value.trim(); if (text) m.note = text; else delete m.note; save(true); }
-    noting = null; renderWall();
-  });
-  keep.type = drop.type = 'button';
-  keep.addEventListener('click', () => finish(true)); drop.addEventListener('click', () => finish(false));
-  field.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
-  row.append(keep, drop); box.append(field, row);
-  return box;
-}
-function focusNote() {
-  const field = document.querySelector('#wallList .noteedit textarea');
-  if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
-}
+const notes = noteEditor('wallList', renderWall, easeWall);
 
 // Does `change`, then redraws. A card that leaves the list (seen, under New; or deleted) fades
 // and folds away first.
 function settle(box, change, gone) {
   change();
   const leaves = gone || view.show === 'new';
-  if (!leaves || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { renderWall(); return; }
-  box.classList.add('leaving');
-  setTimeout(renderWall, 220);
+  if (leaves) dismissCard(box, () => flip(renderWall));
+  else renderWall();
 }
 
 // Opens the book (its cover growing from the card's) and plays from just before the bookmark.
@@ -554,15 +520,9 @@ new MutationObserver(edgeFades).observe($('wallFilters'), { childList: true });
 $('wallSearchBtn').addEventListener('click', () => { $('wall').classList.add('searching'); $('wallFilters').scrollLeft = 0; $('wallSearch').focus(); });
 function closeSearch() {
   if (!$('wall').classList.contains('searching')) return;
-  const close = () => {
-    $('wall').classList.remove('searching');
-    if (!view.words) return;
-    $('wallSearch').value = ''; view.words = ''; renderWall();
-  };
-  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { close(); return; }
-  const root = document.documentElement;
-  root.classList.add('wallvt');
-  document.startViewTransition(close).finished.finally(() => root.classList.remove('wallvt'));
+  $('wall').classList.remove('searching');
+  if (!view.words) return;
+  $('wallSearch').value = ''; view.words = ''; renderWall();
 }
 $('wallSearch').addEventListener('blur', () => { if (!$('wallSearch').value && !roomy.matches) closeSearch(); });
 $('wallSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roomy.matches) closeSearch(); });
