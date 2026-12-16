@@ -247,7 +247,7 @@
 
   /* The text beside the player (js/follow.js), a trial for wide screens: the player keeps a column
      on the left and the passage being read fills the rest. */
-  #follow { display: none; }
+  #follow { display: none; --page-gutter: 44px; }
   #deskSettings { display: none; }   /* Settings' section for a wide screen */
   @media (min-width: 1000px) {
     #deskSettings { display: grid; }   /* as the other sections (.sheet section) */
@@ -406,7 +406,7 @@
   html.desk.follow .coverwrap, html.desk.follow #title, html.desk.follow #author { display: none; }
   html.desk.follow #follow {
     display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / 5; min-height: 0; position: relative;
-    padding: calc(18px + env(safe-area-inset-top)) 32px 0; border: none;   /* the text runs to the bar, and is cut by it; its heading level with the others; the left 32px is the page numbers' gutter (.followtext) */
+    padding: calc(18px + env(safe-area-inset-top)) 32px 0 var(--page-gutter); border: none;
   }
   /* where the text and the quotes go under their headings, they fade out rather than stop at a line */
   html.desk .followtext, html.desk .deskquotes { -webkit-mask-image: linear-gradient(transparent, #000 24px); mask-image: linear-gradient(transparent, #000 24px); }
@@ -1631,20 +1631,17 @@
   @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
   /* the book's pictures and tables in the text beside the player (follow.js) */
   .followtext p.figecho { display: none; }
-  /* Print pages (follow.js), in the gutter left of the text (the text's panel's own 32px, never over
-     the contents): where a page starts, a hairline at the boundary above that line (between two lines,
-     or in the gap between paragraphs), from the column's wall a little way in under the text, and the page's
-     number just above it in the middle of the gutter, as a book's page number sits over its rule.
-     Nothing in the text itself. --pgy, from the paragraph's top, is measured in follow.js. */
-  html.desk .followtext { margin-left: -32px; padding-left: 32px; }   /* the gutter, inside the scroller so it scrolls with the text */
+  /* Keep the print numbers inside the scroller, aligned to the text edge. The rule sits
+     above the first line of each page at --pgy, measured from the paragraph in follow.js. */
+  .followtext { margin-left: calc(-1 * var(--page-gutter)); padding-left: var(--page-gutter); }
   .followtext p { position: relative; }
   .followtext .pgbreak::after {
-    content: ""; position: absolute; left: -32px; width: 50px; top: var(--pgy, 0px); height: 1px; pointer-events: none;   /* from the column's wall */
-    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, transparent) 64%, transparent);   /* fading out under the text */
+    content: ""; position: absolute; left: calc(-1 * var(--page-gutter)); width: calc(var(--page-gutter) + 18px); top: var(--pgy, 0px); height: 1px; pointer-events: none;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--muted) 26%, transparent) 12px var(--page-gutter), transparent);
   }
   .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
-    content: attr(data-page); position: absolute; left: -16px; top: calc(var(--pgy, 0px) - 15px); height: 12px; transform: translateX(-50%);
-    display: flex; align-items: flex-end; pointer-events: none;
+    content: attr(data-page); position: absolute; right: calc(100% + 10px); top: calc(var(--pgy, 0px) - 15px); height: 12px;
+    display: flex; align-items: flex-end; white-space: nowrap; pointer-events: none;
     font: 500 0.64rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
   .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
