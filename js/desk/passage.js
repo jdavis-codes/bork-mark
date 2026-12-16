@@ -9,6 +9,13 @@ import { stored } from '../storage.js';
 import { figureName, figureTable, openFigure } from '../viewer.js';
 
 const SENTENCE = /[^.!?…]*(?:[.!?…]+["”’)\]]*(?:\d{1,3}(?=\s))?|$)\s*/g;
+// A figure on a boundary belongs to the following block. Include nearby figures on
+// both sides when checking for captions repeated in the text.
+function figuresIn(a, z) {
+  const near = (cur.meta.figures || []).map((f, i) => ({ f, i })).filter(({ f }) => f.at >= a - 600 && f.at < z + 600);
+  const figs = near.filter(({ f }) => f.at >= a && (f.at < z || z === cur.text.text.length));
+  return { near, figs };
+}
 export function drawPassage({ a, z, node, urls }, keys, playFrom, pictureReady) {
   const text = cur.text.text;
   const sents = [], frag = document.createDocumentFragment();
@@ -17,10 +24,7 @@ export function drawPassage({ a, z, node, urls }, keys, playFrom, pictureReady) 
   // are its name, or a number ("1", "Not Fade Away" for "1. Not Fade Away"), are its heading.
   const fold = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const heads = (cur.meta && cur.meta.toc || []).filter((x) => x.at >= a - 200 && x.at < z).map((x) => ({ at: x.at, name: fold(x.label || ''), label: x.label || '' }));
-  // A figure on a boundary belongs to the following block. Include nearby figures on
-  // both sides when checking for captions repeated in the text.
-  const near = (cur.meta.figures || []).map((f, i) => ({ f, i })).filter(({ f }) => f.at >= a - 600 && f.at < z + 600);
-  const figs = near.filter(({ f }) => f.at >= a && (f.at < z || z === text.length));
+  const { near, figs } = figuresIn(a, z);
   let nextFig = 0;
   const figsUpTo = (at) => { while (nextFig < figs.length && figs[nextFig].f.at <= at) { frag.append(figureNode(figs[nextFig].f, figs[nextFig].i, urls, pictureReady)); nextFig++; } };
   let heading = null;
@@ -72,6 +76,33 @@ export function drawPassage({ a, z, node, urls }, keys, playFrom, pictureReady) 
   node.append(frag);
   return sents;
 }
+// The editor has its own word spans and may reach beyond the mounted blocks.
+// Move loaded pictures across, including on pin drops, and fetch only missing ones.
+export function insertEditorFigures(passage, box, urls, pictureReady) {
+  const words = passage.words;
+  if (!words.length || !cur.meta.figures.length) return;
+  const text = cur.text.text;
+  let a = words[0].a, z = words.at(-1).b;
+  while (a && /\s/.test(text[a - 1])) a--;
+  while (z < text.length && /\s/.test(text[z])) z++;
+  const { figs } = figuresIn(a, z);
+  const loaded = new Map([...box.querySelectorAll('.textfig')].map((fig) => [Number(fig.dataset.figure), fig]));
+  const paras = [...passage.querySelectorAll(':scope > p')];
+  let j = 0;
+  for (const { f, i } of figs) {
+    while (j < paras.length && Number(paras[j].querySelector('.w').dataset.a) < f.at) j++;
+    const fig = loaded.get(i) || figureNode(f, i, urls, pictureReady);
+    const p = paras[j];
+    if (p) p.before(fig); else passage.append(fig);
+    // The printed caption is itself quotable. Keep its selectable words, once.
+    const caption = fig.querySelector('figcaption');
+    if (caption) {
+      const name = figureName(f, i);
+      if (p && squash(p.textContent) === squash(name)) { caption.replaceChildren(p); j++; }
+      else caption.textContent = name;
+    }
+  }
+}
 // Where the print edition's pages start in the passage: from the EPUB's own list of pages, or
 // else found from the page scan (each page's first words looked for in the book's text, once a
 // book; the scan's words are machine-read, so a page that can't be placed has no mark).
@@ -114,6 +145,7 @@ function echoes(line, figs, p) {
 // it, so the quotes beside the text are placed again.
 function figureNode(f, i, urls, pictureReady) {
   const fig = el('figure', 'textfig' + (f.kind === 'table' ? ' table' : ''));
+  fig.dataset.figure = i;
   fig.contentEditable = 'false';
   const open = el('button', 'figopen');
   open.type = 'button'; open.setAttribute('aria-label', 'Open ' + figureName(f, i));

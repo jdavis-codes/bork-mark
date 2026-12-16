@@ -18,8 +18,8 @@ export function createReader(box, text, draw) {
     a = z;
   }
   box.replaceChildren(...blocks.map((b) => b.node));
-  const reader = { text, show, scroll, remember, restore, dispose, sents: [] };
-  let live = [], visible = [];
+  const reader = { text, show, scroll, remember, restore, dispose, sents: [], visible: [] };
+  let live = [];
   function indexAt(before) {
     let lo = 0, hi = blocks.length;
     while (lo + 1 < hi) {
@@ -57,7 +57,8 @@ export function createReader(box, text, draw) {
     reader.a = live[0].a;
     reader.z = live.at(-1).z;
     reader.sents = live.flatMap((b) => b.sents);
-    visible = reader.sents.filter((s) => !s.node.parentElement.classList.contains('figecho'));
+    // Keep repeated captions for quote offsets, but never scroll to a hidden line.
+    reader.visible = reader.sents.filter((s) => !s.node.parentElement.classList.contains('figecho'));
     return true;
   }
   // A seek can jump straight into any block without walking the ones in between.
@@ -84,6 +85,7 @@ export function createReader(box, text, draw) {
   // A change of width, new pins or the trim editor can reflow even the block on screen.
   // Keep a place in the book and its distance from the top, independent of block heights.
   function remember() {
+    const { visible } = reader;
     const top = box.getBoundingClientRect().top;
     let lo = 0, hi = visible.length;
     while (lo < hi) {
