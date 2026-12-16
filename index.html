@@ -434,14 +434,10 @@
   html.desk #playBtn svg { width: 22px; height: 22px; }
   html.desk #chapterBtn { display: none; }
   /* The timeline (timeline.js): see .scrubwrap; here it is smaller, in the bar. */
-  html.desk .scrubwrap { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); --cut: var(--card); --half: 7px; --gap: 9px; --line-w: 4px; }
+  html.desk .scrubwrap { grid-column: 2; grid-row: 6; margin: 0 84px calc(8px + env(safe-area-inset-bottom)); --cut: var(--card); }
   html.desk #scrub { margin: 0; }
   html.desk .times { z-index: 3; }
-  #libTrack { --at: calc(7px + var(--f, 0) * (100% - 14px)); }
   #libTrack .dot { --dot-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
-  #libTrack::before, #libTrack::after { content: ""; position: absolute; top: 14px; height: 4px; border-radius: 2px; }
-  #libTrack::after { left: 2px; width: max(0px, calc(var(--at) - 9px - 2px)); background: var(--accent); }
-  #libTrack::before { left: calc(var(--at) + 9px); right: 2px; background: var(--line); }
   html.desk .times { grid-column: 2; grid-row: 6; align-self: start; display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 32px; pointer-events: none; }
   html.desk #overall { display: none; }
   html.desk #tabbar { grid-column: 3; grid-row: 5 / 7; align-self: center; justify-self: start; margin: 0 0 env(safe-area-inset-bottom) 0; }
@@ -516,8 +512,6 @@
   .deskticks .tick { position: absolute; z-index: 1; top: 16px; left: calc(var(--half, 7px) + var(--x) * (100% - 2 * var(--half, 7px)) + var(--dx, 0px)); transform: translate(-50%, -50%); display: grid; place-items: center; padding: 0; border: none; border-radius: 3px; background: none; box-shadow: none; line-height: 0; color: var(--muted); pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
   .deskticks .tick:hover { transform: translate(-50%, -50%) scale(1.25); }
   @media (hover: hover) and (pointer: fine) {
-    /* A bookmark directly under the playhead must still receive the pointer. */
-    #libTrack .dot { pointer-events: none; }
     :is(.desk, .desklib) .deskticks .tick.bm:is(:hover, :focus-visible) { z-index: 3; }
   }
   .deskticks .tick .pin { width: 10px; height: 14px; margin: 0; color: inherit; }
@@ -895,24 +889,33 @@
      (#deskTicks, its --f copied from the slider's), so a bookmark never cuts across the handle.
      --half is half the slider's own handle (Chromium put its handle a few pixels off where it says
      it is, so the dot is drawn from the same place as the lines). */
-  .scrubwrap { position: relative; margin-top: 18px; --cut: var(--bg); --half: 13px; --gap: 14px; --line-w: 6px; }
+  .scrubwrap { position: relative; margin-top: 18px; --cut: var(--bg); }
   #scrub { position: relative; z-index: 1; display: block; }
   #scrub::-webkit-slider-runnable-track { background: transparent; }
   #scrub::-moz-range-track, #scrub::-moz-range-progress { background: transparent; }
   #scrub::-webkit-slider-thumb { opacity: 0; box-shadow: none; }
   #scrub::-moz-range-thumb { opacity: 0; }
-  #deskTicks { position: absolute; inset: 0; pointer-events: none; z-index: 2; --at: calc(var(--half) + var(--f, 0) * (100% - 2 * var(--half))); }
-  #deskTicks::before, #deskTicks::after { content: ""; position: absolute; top: calc(16px - var(--line-w) / 2); height: var(--line-w); border-radius: calc(var(--line-w) / 2); }
-  #deskTicks::after { left: 2px; width: max(0px, calc(var(--at) - var(--gap) - 2px)); background: var(--accent); }
-  #deskTicks::before { left: calc(var(--at) + var(--gap)); right: 2px; background: var(--line); }
-  .deskticks .dot {
-    position: absolute; z-index: 2; top: 16px; left: var(--at); width: 10px; height: 10px; margin: -5px 0 0 -5px;
-    border-radius: 50%; background: var(--accent); transition: transform 0.12s;
-    /* The first shadow sits above the solid cutout, which masks overlapping timeline icons. */
-    box-shadow: var(--dot-shadow, 0 1px 3px rgba(0, 0, 0, 0.3)), 0 0 0 4px var(--cut, var(--card));
+  #deskTicks { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  /* Animate the dot and both rounded ends together, leaving playback and seeking instantaneous. */
+  @property --dot-scale { syntax: '<number>'; inherits: true; initial-value: 1; }
+  .deskticks {
+    --half: 7px; --line-w: 4px; --dot-radius: 5px; --cutout: 4px;
+    --at: calc(var(--half) + var(--f, 0) * (100% - 2 * var(--half)));
+    --gap: calc((var(--dot-radius) + var(--cutout)) * var(--dot-scale, 1));
   }
-  html:not(.desk) #deskTicks .dot { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
-  #deskTicks.ondot .dot { transform: scale(1.3); }   /* the pointer on it, or dragging it */
+  html:not(.desk) #deskTicks { --half: 13px; --line-w: 6px; --dot-radius: 10px; }
+  @media (prefers-reduced-motion: no-preference) { .deskticks { transition: --dot-scale 0.12s; } }
+  .deskticks.ondot { --dot-scale: 1.3; }
+  .deskticks::before, .deskticks::after { content: ""; position: absolute; top: calc(16px - var(--line-w) / 2); height: var(--line-w); border-radius: calc(var(--line-w) / 2); }
+  .deskticks::after { left: 2px; width: max(0px, calc(var(--at) - var(--gap) - 2px)); background: var(--accent); }
+  .deskticks::before { left: calc(var(--at) + var(--gap)); right: 2px; background: var(--line); }
+  .deskticks .dot {
+    pointer-events: none;   /* a bookmark directly underneath must still receive the pointer */
+    position: absolute; z-index: 2; top: 16px; left: var(--at); width: calc(2 * var(--dot-radius)); height: calc(2 * var(--dot-radius));
+    border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%) scale(var(--dot-scale, 1));
+    /* The first shadow sits above the solid cutout, which masks overlapping timeline icons. */
+    box-shadow: var(--dot-shadow, 0 1px 3px rgba(0, 0, 0, 0.3)), 0 0 0 var(--cutout) var(--cut, var(--card));
+  }
   html:not(.desk) #deskTicks .tick.bm { padding: 8px 6px; }   /* on a phone, bigger targets, for the tap that shows what each is */
   html:not(.desk) #deskTicks .tick.fig { padding: 6px; background: none; }
   html:not(.desk) #deskTicks .tick.fig svg { background: var(--cut); border-radius: 4px; }
