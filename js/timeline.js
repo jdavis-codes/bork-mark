@@ -15,7 +15,8 @@ import { showMark } from './marks.js';
 import { $, audio, bookTime, el, fmt, icon } from './ui/dom.js';
 import { log } from './log.js';
 
-const PICTURE = 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17';
+// Fill the same visible height as the bookmark within the 24-unit icon box.
+const PICTURE = 'M2 2.5h20v19H2zM2 17l6-6 5 5 4-4 5 5';
 const track = $('deskTicks');
 
 // Every bookmark of the open book: one's own (s null) and, in a shared book, the others' (s their entry).

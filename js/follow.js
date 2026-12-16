@@ -281,14 +281,24 @@ function markQuotes() {
   // paragraph (where they are placed from): half a line above the middle of the letter after its
   // mark, or, when the page starts with the paragraph, in the middle of the gap above it
   for (const n of box.querySelectorAll('.pgbreak')) {
-    const t = n.nextSibling, para = n.closest('p');
-    if (!t || t.nodeType !== 3 || !t.length || !para) continue;
-    const lr = document.createRange(); lr.setStart(t, 0); lr.setEnd(t, 1);
-    const c = lr.getClientRects()[0], cs = getComputedStyle(para);
-    if (!c) continue;
-    const top = para.getBoundingClientRect().top, above = para.previousElementSibling;
-    const y = !n.classList.contains('atstart') ? c.top + c.height / 2 - parseFloat(cs.lineHeight) / 2 - top
-      : above ? (above.getBoundingClientRect().bottom - top) / 2 : -parseFloat(cs.marginBottom) / 2;   // the gap's middle, whatever is above (a heading, a picture)
+    const para = n.closest('p');
+    if (!para || !para.getClientRects().length) continue;
+    const top = para.getBoundingClientRect().top;
+    let y;
+    if (n.classList.contains('atstart')) {
+      // Duplicate captions and table rows stay in the text but have no layout box.
+      // Measure the gap from the last visible sibling, never a hidden paragraph's zero rect.
+      let above = para.previousElementSibling;
+      while (above && !above.getClientRects().length) above = above.previousElementSibling;
+      y = above ? (above.getBoundingClientRect().bottom - top) / 2 : -parseFloat(getComputedStyle(para).marginBottom) / 2;
+    } else {
+      const t = n.nextSibling;
+      if (!t || t.nodeType !== 3 || !t.length) continue;
+      const lr = document.createRange(); lr.setStart(t, 0); lr.setEnd(t, 1);
+      const c = lr.getClientRects()[0];
+      if (!c) continue;
+      y = c.top + c.height / 2 - parseFloat(getComputedStyle(para).lineHeight) / 2 - top;
+    }
     n.style.setProperty('--pgy', y.toFixed(1) + 'px');
   }
   chapterTops = [...box.querySelectorAll('p.head[data-toc]')].map((p) => ({ label: p.dataset.toc, top: p.getBoundingClientRect().top - base.top + st }));
