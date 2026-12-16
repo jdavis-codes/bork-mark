@@ -33,18 +33,29 @@ function fill() {
 }
 document.addEventListener('input', (e) => { if (e.target.id === 'scrub') fill(); });   // after dom.js has set the slider's own
 
-// The handle grows under the pointer, and while it is dragged, not whenever the pointer is over the line.
-let dragging = false;
-const onDot = (e) => {
-  const d = track.querySelector('.dot');
-  if (!d) return;
-  const r = d.getBoundingClientRect();
-  track.classList.toggle('ondot', dragging || (e.pointerType === 'mouse' && Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 12));
-};
-$('scrub').addEventListener('pointermove', onDot);
-$('scrub').addEventListener('pointerdown', (e) => { dragging = true; onDot(e); });
-for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (dragging) { dragging = false; track.classList.remove('ondot'); } });
-$('scrub').addEventListener('pointerleave', () => { if (!dragging) track.classList.remove('ondot'); });
+// Use the unscaled circle for hover. Its shadow, cutout and animation never enlarge the target.
+function bindDot(input, ticks = input) {
+  let dragging = false;
+  input.addEventListener('pointermove', (e) => {
+    if (dragging || e.pointerType !== 'mouse') return;
+    const dot = ticks.querySelector('.dot');
+    if (!dot) return;
+    const r = dot.getBoundingClientRect();
+    const distance = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    ticks.classList.toggle('ondot', e.target === input && distance <= dot.offsetWidth / 2);
+  });
+  input.addEventListener('pointerleave', () => { if (!dragging) ticks.classList.remove('ondot'); });
+  input.addEventListener('pointerdown', (e) => {
+    if (e.target !== input) return;
+    dragging = true;
+    ticks.classList.add('ondot');
+  });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => {
+    if (dragging) { dragging = false; ticks.classList.remove('ondot'); }
+  });
+}
+bindDot($('scrub'), track);
+bindDot($('libTrack'));
 
 // What is in the chapter being read, on its line: a click on one goes to it (with a mouse; on a
 // phone the line is the slider's, and they are only shown). Bookmarks that would overlap are drawn
