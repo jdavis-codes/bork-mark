@@ -6,8 +6,8 @@
 import { coverUrl, hueOf } from '../library.js';
 import { chapterAt, chapterOutline, cur, play, seek } from '../player.js';
 import { avatar, splitAfter, splitBefore } from '../marks.js';
-import { quoteRange, shareText } from '../quotes.js';
-import { editInText, editTop, headSpots, passageRange, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
+import { shareText } from '../quotes.js';
+import { editInText, editTop, headSpots, outsideQuotes, quoteMarks, quoteSpots, readerColor, scrollTextTo, selectQuote, selectedQuote } from '../follow.js';
 import { cancelTrim, pinIcon, saveTrim } from '../trim.js';
 import { openEdit } from '../wall.js';
 import { chapterName } from '../chapter-names.js';
@@ -157,9 +157,9 @@ document.addEventListener('followedit', (e) => {
 $('followText').addEventListener('scroll', () => { if (inMargin()) neighbours(); }, { passive: true });   // scroll events come once a frame
 let lastTop = 0, down = true;   // which way the text last scrolled: the pinned quotes move with it as they come and go
 function neighbours() {
-  const text = $('followText'), view = text.getBoundingClientRect(), range = passageRange();
+  const text = $('followText'), view = text.getBoundingClientRect(), outside = outsideQuotes();
   if (text.scrollTop !== lastTop) { down = text.scrollTop > lastTop; lastTop = text.scrollTop; }
-  if (!inMargin() || document.documentElement.classList.contains('editing') || !range || !cur.text) { hideNear(); return; }
+  if (!inMargin() || document.documentElement.classList.contains('editing') || !cur || !cur.text) { hideNear(); return; }
   const spots = [...quoteSpots()].sort((a, b) => a.top - b.top), cardOf = (id) => text.querySelector('.deskmargin .callout[data-id="' + id + '"]');
   // A card counts as above (or below) once it is past the pinned one's slot, and a pinned one shows
   // only while no card is in its slot: so a card coming into view or leaving it never passes under one.
@@ -174,10 +174,8 @@ function neighbours() {
     if (r.top < prevR.bottom && r.bottom > view.top) prevClear = false;
     if (r.bottom > nextR.top && r.top < view.bottom) nextClear = false;
   }
-  // beyond the passage
-  const around = quoteMarks().map((x) => ({ x, r: quoteRange(x.m, cur.text) })).filter((y) => y.r);
-  if (!above) { const b = around.filter((y) => y.r[1] <= range[0]).sort((p, q) => q.r[0] - p.r[0])[0]; if (b) above = { ...b.x, away: true }; }
-  if (!below) { const a = around.filter((y) => y.r[0] >= range[1]).sort((p, q) => p.r[0] - q.r[0])[0]; if (a) below = { ...a.x, away: true }; }
+  if (!above) above = outside.prev;
+  if (!below) below = outside.next;
   near($('qPrev'), prevClear ? above : null, true); near($('qNext'), nextClear ? below : null, false);
 }
 function hideNear() { for (const id of ['qPrev', 'qNext']) $(id).classList.remove('shown'); }

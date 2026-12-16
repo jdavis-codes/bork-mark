@@ -265,7 +265,8 @@
   .followtext .sent { cursor: pointer; border-radius: 4px; transition: color 0.4s, background-color 0.4s; }
   .followtext .sent:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
   /* Selectable, unlike the rest of the app: Safari draws no highlight (the quotes', follow.js) on text that can't be selected */
-  .followtext { -webkit-user-select: text; user-select: text; }
+  .followtext { -webkit-user-select: text; user-select: text; overflow-anchor: none; }
+  .readblock { display: flow-root; }
   .followtext .sent.read { color: var(--muted); }
   /* a contents entry's heading (follow.js): the short lines where it begins */
   .followtext p.head { font-family: inherit; font-size: 1.05rem; font-weight: 700; line-height: 1.35; margin: 1.6em 0 0.6em; }
@@ -2221,7 +2222,7 @@
   </aside>
   <aside id="follow" aria-label="The text being read">
     <div class="followhead"><b id="followChapter"></b><span id="followState" class="muted"></span></div>
-    <div id="followText" class="followtext"></div>
+    <div id="followText" class="followtext" tabindex="0" role="region" aria-label="Book text"></div>
     <button id="followBack" type="button" class="backnow" aria-label="Back to where it’s reading" title="Back to where it’s reading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <div class="followfoot"><span id="followSum" class="muted"></span><div id="followChecks" class="followchecks" aria-hidden="true"></div></div>
   </aside>

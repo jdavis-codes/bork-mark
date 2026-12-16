@@ -1,0 +1,104 @@
+// Desktop reading: one scrollbar for a long book, independent of the audio.
+const { open, addBook, check, done } = require('./lib');
+
+(async () => {
+  const { browser, page } = await open({ touch: false });
+  try {
+    await page.setViewportSize({ width: 1440, height: 840 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await addBook(page, 'book.m4b', 'book.txt');
+    await page.waitForSelector('#followText .sent.now');
+    await page.evaluate(async () => {
+      const { cur } = await import('./js/player.js'), { buildBook } = await import('./js/text/book.js');
+      const { store } = await import('./js/storage.js');
+      const canvas = document.createElement('canvas');
+      canvas.width = 200; canvas.height = 280;
+      await store('write', cur.book.id, 'img-0', await new Promise((resolve) => canvas.toBlob(resolve)));
+      const words = 'The bridge over the river leads to a small stone house with a red door. ';
+      cur.text = buildBook(Array.from({ length: 400 }, (_, i) => 'Paragraph ' + i + '. ' + words.repeat(1 + i % 4)).join('\n\n'));
+      const at = cur.text.text.indexOf('Paragraph 200.');
+      cur.meta.pages = [{ at, label: '121' }];
+      cur.meta.figures = [{ at: cur.text.text.indexOf('Paragraph 198.'), kind: 'image', img: 0, cap: 'The river' },
+        { at, kind: 'table', cap: 'River distances', rows: [['Bank', 'Miles'], ['West', '20']] }];
+      const k = cur.text.starts.indexOf(at);
+      cur.book.anchors = [[0, 0], [90, at]];
+      cur.book.marks = [{ id: 'm', created: Date.now(), status: 'done', t: 90, loc: [k - 5, k, k + 5],
+        before: cur.text.text.slice(at - 23, at), after: cur.text.text.slice(at, at + 70), note: 'Beside the river' }];
+    });
+    await page.waitForFunction(() => document.querySelector('#followText .now')?.textContent.includes('Paragraph 0.'));
+    const area = page.locator('#followText');
+    const visible = () => area.evaluate((box) => {
+      const view = box.getBoundingClientRect();
+      return [...box.querySelectorAll('.readblock p')].filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom;
+      }).map((n) => Number(n.textContent.match(/Paragraph (\d+)/)?.[1]));
+    });
+    const seek = (n) => page.evaluate(async (t) => (await import('./js/player.js')).seek(t), n);
+    const tick = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const move = async (n) => { await area.evaluate((box, dy) => { box.scrollTop += dy; }, n); await tick(); };
+    await area.evaluate((box) => box.dispatchEvent(new WheelEvent('wheel', { deltaY: 450 })));
+    const walk = async (dir) => {
+      let previous = await visible();
+      for (let i = 0; i < 26; i++) {
+        await move(dir * 450);
+        const next = await visible();
+        if (!next.some((n) => previous.includes(n))) return false;
+        previous = next;
+      }
+      return previous.length > 0;
+    };
+    check('forward across blocks with no missing paragraphs', await walk(1) && (await visible())[0] > 45);
+    check('distant reading leaves audio alone and releases old sentences', await page.evaluate(() =>
+      document.querySelector('audio#audio').currentTime < 1 && !document.querySelector('#followText .now') &&
+      document.querySelectorAll('#followText p').length < 100 && !!document.querySelector('#followBack.up:not([hidden])')));
+    check('back across blocks to the beginning', await walk(-1) && (await visible()).includes(0));
+    await area.focus();
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => document.querySelector('#followText').textContent.includes('Paragraph 399.'));
+    await tick();
+    check('End reaches the last paragraph', (await visible()).includes(399));
+    await page.click('#followBack');
+    await tick();
+    check('Back remounts the reading without seeking', (await visible()).includes(0) && await page.isHidden('#followBack'));
+    await seek(90);
+    await page.waitForSelector('#followText .deskmargin .callout[data-id="m"]');
+    await page.waitForSelector('#followText .textfig img');
+    check('seek restores text, page, picture, table and quote', (await visible()).includes(200) &&
+      await area.locator('.pgbreak[data-page="121"]').count() === 1 && await area.locator('.textfig').count() === 2 &&
+      await area.locator('.textpin').count() === 1 && await area.locator('.now').count() === 1);
+    check('loading a picture above the sentence holds its position', await area.evaluate((box) => {
+      const y = box.querySelector('.sent.now').getBoundingClientRect().top - box.getBoundingClientRect().top;
+      return Math.abs(y - box.clientHeight * 0.3) < 2;
+    }));
+    await area.focus();
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => document.querySelector('#followText').scrollTop === 0);
+    await tick();
+    check('Back points down when reading behind playback', await page.isVisible('#followBack:not(.up)'));
+    await seek(90);
+    await tick();
+    check('seeking explicitly resumes following', (await visible()).includes(200) && await page.isHidden('#followBack'));
+    // Let audio tracking move on while the user is reading a quote elsewhere in the book.
+    await area.evaluate((box) => box.dispatchEvent(new WheelEvent('wheel', { deltaY: 60 })));
+    await move(60);
+    await page.evaluate(() => { document.getElementById('audio').currentTime = 0; });
+    await page.waitForSelector('#followBack.up:not([hidden])');
+    check('an audio update leaves manual reading in place', (await visible()).includes(200));
+    await page.click('#followText button[aria-label="Edit the quote, in the text"]');
+    await page.click('#followText .calledit button:not(.primary)');
+    await tick();
+    check('leaving the editor restores the same passage', (await visible()).includes(200));
+    await page.setViewportSize({ width: 1140, height: 790 });
+    await tick();
+    check('resizing retains the quote and aligns the margin', (await visible()).includes(200) &&
+      await area.evaluate((box) => Math.abs(box.querySelector('.textpin').getBoundingClientRect().top - box.querySelector('.callout').getBoundingClientRect().top) < 5));
+    await page.click('#qList');
+    await tick();
+    check('switching to the list keeps the book scrollable', (await visible()).includes(200) && !await area.locator('.deskmargin').count());
+    await page.click('#followBack');
+    await tick();
+    check('the list view returns to playback too', (await visible()).includes(0));
+    done(page);
+  } finally { await browser.close(); }
+})();

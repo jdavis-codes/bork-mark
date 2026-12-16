@@ -4,7 +4,8 @@
 #   lint     eslint over app.js and js/                                ~5 s
 #   quick    lint; smoke and gestures in Chromium; smoke and the
 #            keyboard in WebKit (Safari's engine)                       ~2 min
-#   full     quick, then upgrade, features and shared in both, and crash ~5 min
+#   full     quick, then upgrade, features, reader, shared and crash ~5 min
+#   reader   continuous desktop reading in Chromium and WebKit
 #   upgrade  a profile from the released version opened on this one, in
 #            both: nothing lost; and a lost record heals itself         ~1.5 min
 #   shared   only the shared-books suite, in both (Google Drive is
@@ -70,12 +71,13 @@ lint() {
 case "$LEVEL" in
   lint) lint ;;
   quick) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard ;;
-  full) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; upgrade; suite features; webkit features; suite crash; suite shared; webkit shared ;;
+  full) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; upgrade; suite features; webkit features; suite reader; webkit reader; suite crash; suite shared; webkit shared ;;
+  reader) serve "$ROOT" 8765; suite reader; webkit reader ;;
   upgrade) upgrade ;;
   shared) serve "$ROOT" 8765; suite shared; webkit shared ;;
-  webkit) serve "$ROOT" 8765; webkit smoke; webkit keyboard; webkit features; webkit shared ;;
+  webkit) serve "$ROOT" 8765; webkit smoke; webkit keyboard; webkit features; webkit reader; webkit shared ;;
   speech) serve "$ROOT" 8765; suite speech; webkit speech ;;
-  all) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; suite features; webkit features; suite shared; webkit shared; suite crash; suite speech; webkit speech ;;
+  all) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; suite features; webkit features; suite reader; webkit reader; suite shared; webkit shared; suite crash; suite speech; webkit speech ;;
   compare)
     REF=${2:?usage: run.sh compare <git ref>}
     OLD=$(mktemp -d)
