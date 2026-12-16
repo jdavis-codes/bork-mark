@@ -247,7 +247,7 @@
 
   /* The text beside the player (js/follow.js), a trial for wide screens: the player keeps a column
      on the left and the passage being read fills the rest. */
-  #follow { display: none; --page-gutter: 44px; }
+  #follow { display: none; --page-gutter: var(--desk-gutter, 44px); }
   #deskSettings { display: none; }   /* Settings' section for a wide screen */
   @media (min-width: 1000px) {
     #deskSettings { display: grid; }   /* as the other sections (.sheet section) */
@@ -359,6 +359,7 @@
      always is), so nothing beside it moves; the contents fade and the panel fades in over them, down
      to the bottom bar (html.paneled, panels.js). Not modal: the player stays in use beside it. Both
      side columns grow a little with the window, so a panel has room and the text keeps its share. */
+  html.desk { --desk-gutter: 58px; }   /* same clearance beside the text as the inset quote cards */
   html.desk, html.desklib { --panel-w: clamp(280px, 26vw, 360px); --rail-w: clamp(280px, 26vw, 352px); }   /* the library's bar has the same columns */
   #deskSide > * { transition: opacity 0.12s; }
   html.desk.paneled #deskSide > * { opacity: 0; pointer-events: none; }
@@ -522,7 +523,7 @@
   html.desk .followhead { height: 32px; align-items: center; font-size: 0.86rem; }
   html.desk .followhead b { font-weight: 650; }
   html.desk #followState { display: none; }   /* how the place was found: not worth a word on a wide screen */
-  html.desk.follow:not(.qlist) .followtext { padding-right: var(--rail-w); }
+  html.desk.follow:not(.qlist) .followtext { padding-right: calc(var(--rail-w) + var(--desk-gutter) - 46px); }
   html.desk.follow:not(.qlist) #followBack { left: calc((100% - var(--rail-w)) / 2); }
   html.desk.follow:not(.qlist) #deskRail { z-index: 3; pointer-events: none; }
   html.desk.follow:not(.qlist) #deskRail > * { pointer-events: auto; }
@@ -1026,7 +1027,7 @@
   #histScroll { -webkit-mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 42px), transparent); }
   #histSvg { margin-bottom: 24px; }   /* the last row clear of the fade once scrolled to the end */
   /* the desk: a panel on the left, Go to its right; the see-through part lets clicks and scrolling through to the page */
-  html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + 84px); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
+  html.desk #histDlg.panel { --dw: var(--panel-w); width: calc(var(--panel-w) + var(--desk-gutter)); padding: env(safe-area-inset-top) 0 0; background: transparent; border: none; overflow: visible; pointer-events: none; }
   html.desk #histDlg.panel::before { left: 0; right: auto; border-left: none; border-right: 1px solid var(--line); }
   html.desk #histDlg.panel .sheethd, html.desk #histDlg.panel #histBody { margin: 0 auto 0 0; pointer-events: auto; }
   html.desk #histDlg.panel #histScroll { scrollbar-width: none; }
@@ -1048,18 +1049,25 @@
   #histSvg .ico { color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   #histSvg .ev { cursor: pointer; outline: none; }
   #histSvg .ev .band { fill: var(--soft); opacity: 0; transition: opacity 0.15s; }
-  #histSvg .ev.sel .band, #histSvg .ev:focus-visible .band { opacity: 0.8; }   /* a hint see-through: the lines show faintly under it */
-  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover .band { opacity: 0.55; } }
-  #histSvg .ev.sel .at { font-weight: 700; }
-  /* on a picked row the labels' outline takes the row's colour, so it doesn't show */
-  #histSvg .ev.sel :is(.at, .ch), #histSvg .ev:focus-visible :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 80%, var(--card)); }
-  @media (hover: hover) and (pointer: fine) { #histSvg .ev:hover:not(.sel) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 55%, var(--card)); } }
+  #histSvg .ev :is(.at, .ch) { transition: stroke 0.15s; }
+  /* Match the label outlines to the shade. Selection and keyboard focus win over hover. */
+  @media (hover: hover) and (pointer: fine) {
+    #histSvg .ev:hover .band { opacity: 0.55; }
+    #histSvg .ev:hover :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 55%, var(--card)); }
+  }
+  #histSvg .ev[aria-pressed="true"] .at { font-weight: 700; }
+  #histSvg .ev:is([aria-pressed="true"], :focus-visible) .band { opacity: 0.8; }
+  #histSvg .ev:is([aria-pressed="true"], :focus-visible) :is(.at, .ch) { stroke: color-mix(in srgb, var(--soft) 80%, var(--card)); }
   #histGo { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 11px 6px; border: none; border-radius: 16px; line-height: 1.1; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); transform: translate(calc(-100% - 8px), -50%); animation: histgo 0.18s ease-out; }
   #histGo[hidden] { display: none; }
   #histGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   @keyframes histgo { from { opacity: 0; transform: translate(calc(-100% + 6px), -50%) scale(0.85); } }
-  html.desk #histDlg.panel #histGo { left: 100%; transform: translate(10px, -50%); animation: none; }
-  html.desk #histDlg.panel #histGo svg { transform: scaleX(-1); }
+  html.desk #histDlg.panel #histGo {
+    left: calc(100% + var(--desk-gutter) / 2); transform: translate(-50%, -50%); animation: none;
+    width: 42px; height: 44px; padding: 0; justify-content: center; gap: 1px; font-size: 0.875rem;
+    border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  }
+  html.desk #histDlg.panel #histGo svg { width: 18px; height: 18px; transform: scaleX(-1); }
   @media (prefers-reduced-motion: reduce) { #histDlg:not(.panel)[open], #histDlg:not(.panel).closing, #histGo { animation: none; } }
   /* Go to a figure in the audio: the time it is at, and how far that is from here. */
   .figgo { flex: none; display: grid; justify-items: end; gap: 1px; padding: 6px 4px 6px 8px; border: none; border-radius: 10px; background: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }

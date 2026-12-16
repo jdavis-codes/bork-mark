@@ -99,6 +99,36 @@ const { open, addBook, check, done } = require('./lib');
     await page.click('#followBack');
     await tick();
     check('the list view returns to playback too', (await visible()).includes(0));
+    // A live history redraw between mouse down and up must leave the same button under the pointer.
+    await page.evaluate(async () => {
+      const { cur } = await import('./js/player.js');
+      cur.book.jumps = [{ from: 130, to: 78, when: Date.now() - 200000 }];
+    });
+    await page.click('[aria-label="Playback history"]:visible');
+    const row = page.locator('#histSvg .ev').first(), band = row.locator('.band');
+    await row.locator('.clock').hover({ force: true });
+    const hit = await band.elementHandle();
+    check('clock and labels share one hit area with an accessible name and no popup', await row.evaluate((el) => {
+      const b = el.querySelector('.band');
+      return el.getAttribute('aria-label').includes('Jumped back') && !el.querySelector('title') &&
+        [...el.querySelectorAll('text, .ico')].every((label) => {
+          const r = label.getBoundingClientRect();
+          return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b;
+        });
+    }));
+    const hover = await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
+    if (hover) await page.waitForFunction((b) => getComputedStyle(b).opacity === '0.55', hit);
+    await page.mouse.down();
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await page.mouse.up();
+    await page.waitForSelector('#histGo');
+    await page.waitForFunction((b) => getComputedStyle(b).opacity === '0.8', hit);
+    check('selection stays shaded across a redraw and takes precedence over hover', await hit.evaluate((b) => b.isConnected && !!b.closest('[aria-pressed="true"]')));
+    check('Go sits centered between history and the book', await page.evaluate(() => {
+      const go = document.querySelector('#histGo').getBoundingClientRect();
+      const gap = go.left - document.querySelector('#histBody').getBoundingClientRect().right;
+      return gap > 0 && Math.abs(document.querySelector('#followText p').getBoundingClientRect().left - go.right - gap) < 1;
+    }));
     done(page);
   } finally { await browser.close(); }
 })();
