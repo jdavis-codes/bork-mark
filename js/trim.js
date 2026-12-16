@@ -130,8 +130,12 @@ export function trimEditor() {
       const a = x.a + m.index, b = a + m[0].trimEnd().length, w = el('span', 'w', m[0]);
       w.dataset.a = a; w.dataset.b = b;
       words.push({ node: w, a, b });
-      if (!pinned && a >= trim.point) { sent.append(keyPin(passage)); pinned = true; }
-      sent.append(w);
+      if (!pinned && a >= trim.point) {
+        // The pin must wrap with its word, even when only the icon fits on this line.
+        const pair = el('span', 'pinword');
+        pair.append(keyPin(passage), w); sent.append(pair);
+        pinned = true;
+      } else sent.append(w);
     }
     p.append(sent, document.createTextNode(' '));
   });
@@ -141,7 +145,7 @@ export function trimEditor() {
     if (e.target.closest('.keypin')) return;
     const w = e.target.closest('.w') || (passage.nearest && !e.target.closest('.handle') && passage.nearest(e));
     if (!w) return;
-    tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
+    tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.closest('.sent').dataset.i));
     paintTrim();
     if (passage.preview) passage.preview(e);
   });
@@ -205,42 +209,99 @@ function movePin(w) {
   layoutTrim();
   trim.host.redraw();
 }
-// Dragging it: it lifts (as it does under a mouse, to say it can be moved), and a copy follows the
-// pointer word by word, held at the same height and the same distance before each word as the mark
-// sits before its own, so nothing jumps. The mark itself stays put meanwhile, so the text doesn't
-// shift under the finger; on letting go it moves there.
+// The word spans include trailing whitespace. Use just their ink for the handles and pin.
+function letters(w, range = document.createRange()) {
+  const t = w.node.firstChild;
+  range.setStart(t, 0); range.setEnd(t, w.b - w.a);
+  return range.getClientRects();
+}
+
+// A pin goes in a gap between words. Measure the letters without their trailing
+// spaces once per drag. All coordinates stay relative to the passage as it scrolls.
+function pinLines(passage, pin) {
+  const box = passage.getBoundingClientRect(), origin = pin.getBoundingClientRect();
+  const lines = [], range = document.createRange(), marked = pin.nextElementSibling;
+  let line, home, right;
+  for (const word of passage.words) {
+    const rects = letters(word, range), r = rects[0];
+    if (!r) continue;
+    const y = r.top + r.height / 2 - box.top;
+    const first = !line || Math.abs(y - line.y) > r.height / 2;
+    if (first) { line = { y, gaps: [] }; lines.push(line); }
+    const own = word.node === marked;
+    const x = own ? origin.left + origin.width / 2 : first ? r.left - 2 : (right + r.left) / 2;
+    const gap = { word, x: x - box.left, line };
+    line.gaps.push(gap);
+    if (own) home = gap;
+    right = rects[rects.length - 1].right;
+  }
+  return { lines, home };
+}
+
+// Hold the last stop until the pointer reaches the next gap, in either direction.
+// Crossing a line starts fresh at its closest gap, with a small dead zone between lines.
+function pinGap(lines, current, x, y) {
+  const slack = 3;
+  let line = current.line;
+  for (const row of lines) {
+    if (Math.abs(row.y - y) < Math.abs(line.y - y)) line = row;
+    if (row.y >= y) break;
+  }
+  if (Math.abs(line.y - y) + 2 * slack < Math.abs(current.line.y - y)) {
+    return line.gaps.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a);
+  }
+  // Only consider stops the pointer has reached, allowing a few pixels of tolerance.
+  const left = Math.min(current.x, x - slack), right = Math.max(current.x, x + slack);
+  let best = current;
+  for (const gap of current.line.gaps) {
+    if (gap.x >= left && gap.x <= right && Math.abs(gap.x - x) < Math.abs(best.x - x)) best = gap;
+  }
+  return best;
+}
+
 function dragPin(e, pin, passage) {
+  if (e.button !== 0 || !e.isPrimary) return;
   e.preventDefault(); e.stopPropagation();
+  const { lines, home } = pinLines(passage, pin);
+  if (!home) return;
   pin.setPointerCapture(e.pointerId);
-  const b0 = passage.getBoundingClientRect(), lift = parseFloat((getComputedStyle(pin).translate || '').split(' ')[1]) || 0;
-  const r0 = pin.getBoundingClientRect(), pr = { left: r0.left, top: r0.top - lift };   // where it rests, not where hover lifted it
-  const own = pin.nextElementSibling && pin.nextElementSibling.classList.contains('w') ? pin.nextElementSibling.getBoundingClientRect() : pr;
-  const dx = own.left - pr.left, dy = pr.top - own.top;   // where the mark sits from the word it marks
   const ghost = pinIcon();
   ghost.classList.add('pinghost');
-  ghost.style.transform = 'translate(' + (pr.left - b0.left) + 'px, ' + (pr.top - b0.top) + 'px)';
+  ghost.setAttribute('aria-hidden', 'true');
   passage.append(ghost); passage.classList.add('pinning'); document.documentElement.classList.add('grabbing');
-  requestAnimationFrame(() => ghost.classList.add('up'));
-  let target = null;
-  const follow = (ev) => {
-    // with a finger, the word just above it (the finger hides the one under it)
-    const w = passage.nearest && ev.pointerType === 'mouse' ? passage.nearest(ev) : document.elementsFromPoint(ev.clientX, ev.clientY - (ev.pointerType === 'touch' ? 28 : 0)).find((n) => n.classList && n.classList.contains('w') && passage.contains(n));
-    if (!w) return;
-    const next = passage.words.find((x) => x.node === w);
-    if (next === target) return;
-    target = next;
-    const r = w.getBoundingClientRect(), b = passage.getBoundingClientRect();
-    ghost.style.transform = 'translate(' + (r.left - dx - b.left) + 'px, ' + (r.top + dy - b.top) + 'px)';
+  let target = home, frame = 0, latest = e;
+  const place = (gap) => {
+    // A wrap should never send the pin flying across the intervening text.
+    ghost.classList.toggle('glide', gap.line === target.line);
+    ghost.style.transform = 'translate(' + gap.x + 'px, ' + gap.line.y + 'px)';
+    target = gap;
   };
-  const move = (ev) => follow(ev);
-  const stop = () => {
-    pin.removeEventListener('pointermove', move); pin.removeEventListener('pointerup', stop); pin.removeEventListener('pointercancel', stop);
+  place(home);
+  const follow = () => {
+    frame = 0;
+    const r = passage.getBoundingClientRect();
+    const gap = pinGap(lines, target, latest.clientX - r.left, latest.clientY - r.top - (e.pointerType === 'touch' ? 28 : 0));
+    if (gap !== target) place(gap);
+  };
+  const move = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (latest === e && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+    latest = ev;
+    if (!frame) frame = requestAnimationFrame(follow);
+  };
+  const stop = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    pin.removeEventListener('pointermove', move); pin.removeEventListener('pointerup', stop);
+    pin.removeEventListener('pointercancel', stop); pin.removeEventListener('lostpointercapture', stop);
+    if (frame) cancelAnimationFrame(frame);
+    if (ev.type === 'pointerup' && latest !== e) { latest = ev; follow(); }
     ghost.remove(); passage.classList.remove('pinning'); document.documentElement.classList.remove('grabbing');
     passage.dataset.justDragged = '1';   // the click that ends the drag is not a tap on a word
     setTimeout(() => { delete passage.dataset.justDragged; }, 400);
-    if (target && trim && target.a !== trim.point) movePin(target);
+    if (ev.type === 'pointerup' && target !== home && trim && passage.isConnected) movePin(target.word);
   };
-  pin.addEventListener('pointermove', move); pin.addEventListener('pointerup', stop); pin.addEventListener('pointercancel', stop);
+  pin.addEventListener('pointermove', move); pin.addEventListener('pointerup', stop);
+  pin.addEventListener('pointercancel', stop); pin.addEventListener('lostpointercapture', stop);
 }
 
 // ---------- with a mouse ----------
@@ -255,19 +316,17 @@ function withMouse(passage) {
   const hint = el('span', 'trimhint');
   hint.setAttribute('aria-hidden', 'true');
   passage.append(hint);
-  let shown = '', spots = null, wide = 0;
+  let shown = '', spots = null, wide = 0, tall = 0;
   // The word nearest the pointer, so there are no gaps: between lines, paragraphs and sentences
   // the pointer still points at a word, the one on the nearest line, nearest along it. Where the
   // words sit is measured once (relative to the passage, so scrolling doesn't change it).
-  const measure = () => {
-    const box = passage.getBoundingClientRect();
-    wide = box.width;
+  const measure = (box) => {
+    wide = box.width; tall = box.height;
     spots = passage.words.map((x) => { const r = x.node.getBoundingClientRect(); return { x, l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top }; });
   };
-  window.addEventListener('resize', () => { spots = null; });
   passage.nearest = (e) => {
-    let box = passage.getBoundingClientRect();
-    if (!spots || !spots.length || Math.abs(box.width - wide) > 0.5) { measure(); box = passage.getBoundingClientRect(); }   // again after a resize, or a dialog's opening scale
+    const box = passage.getBoundingClientRect();
+    if (!spots || Math.abs(box.width - wide) > 0.5 || Math.abs(box.height - tall) > 0.5) measure(box);
     const px = e.clientX - box.left, py = e.clientY - box.top;
     let best = null, score = Infinity;
     for (const s of spots) {
@@ -287,12 +346,13 @@ function withMouse(passage) {
     }
   };
   passage.preview = (e) => {
+    if (passage.classList.contains('pinning')) return;
     if (!trim || passage.querySelector('.handle.dragging')) { clear(); return; }
     near(e);
     if (e.target.closest && e.target.closest('.handle, .keypin')) { clear(); return; }
     const w = passage.nearest(e);
     if (!w) { clear(); return; }
-    const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.parentNode.dataset.i));
+    const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.closest('.sent').dataset.i));
     const key = a + ' ' + b + ' ' + trim.a + ' ' + trim.b;
     if (key === shown) return;
     clear(); shown = key;
@@ -306,9 +366,7 @@ function withMouse(passage) {
     if (!first) return;
     // The mark sits at the edge that moves: before the new first word, or after the new last one.
     const atStart = a !== trim.a, x = atStart ? first : last, box = passage.getBoundingClientRect();
-    const r = document.createRange(), t = x.node.firstChild;
-    r.setStart(t, 0); r.setEnd(t, x.b - x.a);
-    const rects = r.getClientRects(), line = atStart ? rects[0] : rects[rects.length - 1];
+    const rects = letters(x), line = atStart ? rects[0] : rects[rects.length - 1];
     if (!line) return;
     hint.replaceChildren(icon(adds ? PLUS : SCISSORS));
     hint.classList.toggle('cutting', !adds);
@@ -362,7 +420,7 @@ export function paintTrim() {
   }
   if (first) {
     // measured on the letters alone, so the end handle sits right after the last one
-    const box = passage.getBoundingClientRect(), letters = (w) => { const r = document.createRange(), t = w.node.firstChild; r.setStart(t, 0); r.setEnd(t, w.b - w.a); return r.getClientRects(); };
+    const box = passage.getBoundingClientRect();
     const head = letters(first)[0], tails = letters(last), tail = tails[tails.length - 1];
     const place = (h, x, rect) => {
       h.style.transform = 'translate(' + (x - box.left) + 'px, ' + (rect.top - box.top) + 'px)';

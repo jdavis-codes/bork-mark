@@ -86,6 +86,40 @@ const { open, addBook, check, done } = require('./lib');
     await page.waitForSelector('#followBack.up:not([hidden])');
     check('an audio update leaves manual reading in place', (await visible()).includes(200));
     await page.click('#followText button[aria-label="Edit the quote, in the text"]');
+    // Approach the same gap from either side. The pin should wait for the pointer
+    // and the words should stay put until the drop, even on a long word.
+    const pin = area.locator('.keypin');
+    const drag = await pin.evaluate((node) => {
+      const r = node.getBoundingClientRect(), words = node.closest('.passage').words;
+      const i = words.findIndex((w) => w.node === node.nextElementSibling);
+      const next = words[i + 1], rect = next.node.getClientRects()[0];
+      const range = document.createRange();
+      range.selectNodeContents(words[i].node.firstChild);
+      range.setEnd(words[i].node.firstChild, words[i].b - words[i].a);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, at: next.a,
+        gap: (range.getClientRects()[0].right + rect.left) / 2, left: rect.left };
+    });
+    const slide = async (x) => {
+      await page.mouse.move(x, drag.y);
+      await tick();
+      return area.locator('.pinghost svg').evaluate((n) => {
+        const r = n.getBoundingClientRect();
+        return r.left + r.width / 2;
+      });
+    };
+    await page.mouse.move(drag.x, drag.y);
+    await page.mouse.down();
+    const halfway = (drag.x + drag.gap) / 2;
+    check('pin waits for the next gap going right', Math.abs(await slide(halfway) - drag.x) < 1 &&
+      Math.abs(await slide(drag.gap) - drag.gap) < 1);
+    check('reversing over a word keeps the last gap until the pointer reaches the previous one',
+      Math.abs(await slide(halfway) - drag.gap) < 1 && Math.abs(await slide(drag.x) - drag.x) < 1);
+    await slide(drag.gap);
+    check('dragging leaves the text in place', await area.locator('.w[data-a="' + drag.at + '"]').evaluate((n) => n.getClientRects()[0].left) === drag.left);
+    await page.mouse.up();
+    check('drop puts the bookmark before the previewed word and keeps the editor controls',
+      await pin.evaluate((n) => Number(n.nextElementSibling.dataset.a)) === drag.at &&
+      await area.locator('.calledit .primary').isVisible() && !await area.locator('.pinghost').count());
     await page.click('#followText .calledit button:not(.primary)');
     await tick();
     check('leaving the editor restores the same passage', (await visible()).includes(200));

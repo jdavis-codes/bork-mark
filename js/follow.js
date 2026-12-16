@@ -320,7 +320,18 @@ new ResizeObserver(() => {
 // and Save are on the quote's card (desk/layout.js), which a 'followedit' event tells to change.
 const followHost = {
   redraw: () => {
-    if (trim && trim.host === followHost) { $('followText').replaceChildren(trimEditor()); paintTrim(); return; }
+    if (trim && trim.host === followHost) {
+      // Moving the pin can bring more sentences into the editor. Keep the drop line
+      // in view and restore the margin controls with the new editor's word count.
+      const target = '.trimmer .w[data-a="' + trim.point + '"]';
+      const was = box.querySelector(target)?.getBoundingClientRect().top;
+      box.replaceChildren(trimEditor());
+      paintTrim();
+      const word = box.querySelector(target);
+      if (was != null && word) box.scrollTop += word.getBoundingClientRect().top - was;
+      document.dispatchEvent(new CustomEvent('followedit', { detail: trim.m }));
+      return;
+    }
     document.documentElement.classList.remove('editing');
     clearReader();
     sync();
@@ -341,8 +352,6 @@ export function editInText(m) {
   if (!editing()) { document.documentElement.classList.remove('editing'); return; }
   const firstIn = box.querySelector('.w.in');   // the quote where it was on screen
   if (firstIn) box.scrollTop += firstIn.getBoundingClientRect().top - box.getBoundingClientRect().top - was;
-  paintTrim();
-  document.dispatchEvent(new CustomEvent('followedit', { detail: m }));
 }
 // Where the quote being edited starts, in the text's scrolled coordinates, for its card.
 export function editTop() {
