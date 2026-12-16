@@ -142,7 +142,7 @@ export function trimEditor() {
   holdToDrag(passage);
   passage.addEventListener('click', (e) => {
     if (passage.dataset.justDragged) { delete passage.dataset.justDragged; return; }
-    if (e.target.closest('.keypin')) return;
+    if (e.target.closest('.keypin, .figopen')) return;
     const w = e.target.closest('.w') || (passage.nearest && !e.target.closest('.handle') && passage.nearest(e));
     if (!w) return;
     tapWord(Number(w.dataset.a), Number(w.dataset.b), Number(w.closest('.sent').dataset.i));
@@ -349,7 +349,7 @@ function withMouse(passage) {
     if (passage.classList.contains('pinning')) return;
     if (!trim || passage.querySelector('.handle.dragging')) { clear(); return; }
     near(e);
-    if (e.target.closest && e.target.closest('.handle, .keypin')) { clear(); return; }
+    if (e.target.closest && e.target.closest('.handle, .keypin, .figopen')) { clear(); return; }
     const w = passage.nearest(e);
     if (!w) { clear(); return; }
     const [a, b] = tapped(Number(w.dataset.a), Number(w.dataset.b), Number(w.closest('.sent').dataset.i));

@@ -8,7 +8,7 @@ import { settings } from './state.js';
 import { paintTrim, startTrim, trim, trimEditor } from './trim.js';
 import { keyOf, quoteRange } from './quotes.js';
 import { createReader } from './desk/reader.js';
-import { drawPassage } from './desk/passage.js';
+import { drawPassage, insertEditorFigures } from './desk/passage.js';
 import { $, audio, bookPaused, bookTime, calm, el, fmt, setText } from './ui/dom.js';
 
 // Where the reading is comes from the anchors (figures.js: every bookmark that found its quote,
@@ -63,9 +63,11 @@ new MutationObserver(sync).observe($('player'), { attributes: true, attributeFil
 
 // Audio chooses a sentence. The viewport chooses which blocks of the book to keep drawn.
 const box = $('followText');
+const editorUrls = [];
 let shown = null, browsing = false, current = null, place = null;
 function clearReader() {
   if (shown) shown.dispose();
+  for (const url of editorUrls.splice(0)) URL.revokeObjectURL(url);
   shown = current = null;
   spots = []; outside = {}; chapterTops = [];
   if (window.CSS && CSS.highlights) for (const name of painted) CSS.highlights.delete(name);
@@ -79,6 +81,14 @@ function drawBlock(block) {
   return drawPassage(block, keys, playFrom, pictureReady);
 }
 function pictureReady(open, img) {
+  if (editing()) {
+    const before = editTop();
+    open.append(img);
+    box.scrollTop += editTop() - before;
+    paintTrim();
+    document.dispatchEvent(new CustomEvent('followedit', { detail: trim.m }));
+    return;
+  }
   const top = open.getBoundingClientRect().top, view = box.getBoundingClientRect();
   const beforeReading = !browsing && current && top <= current.node.getBoundingClientRect().top;
   const end = box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
@@ -89,7 +99,7 @@ function pictureReady(open, img) {
   markQuotes();
 }
 function render() {
-  const t = bookTime(), at = Math.max(0, Math.min(cur.text.text.length - 1, guess(t)));
+  const t = bookTime() || cur.book.position || 0, at = Math.max(0, Math.min(cur.text.text.length - 1, guess(t)));
   if (!browsing && shown.show(at)) markQuotes();
   shown.at = at;
   light();
@@ -103,7 +113,7 @@ function render() {
 }
 // Only the actual sentence gets the underline, even while browsing far from playback.
 function light() {
-  const { sents, at } = shown;
+  const { visible: sents, at } = shown;
   const here = at >= shown.a && at < shown.z;
   const now = here ? sents.find((s) => at < s.b) || sents.at(-1) : null;
   if (now !== current || shown.lit !== sents || shown.ahead !== (at < shown.a)) {
@@ -111,11 +121,14 @@ function light() {
       s.node.classList.toggle('read', s.b <= at && s !== now);
       s.node.classList.toggle('now', s === now);
     }
-    shown.lit = sents; shown.ahead = at < shown.a;
-    if (!browsing && now && now !== current && now.node.getClientRects().length) {
+    if (!browsing && now && now !== current) {
+      // Wait for the player to have a layout before recording the initial position.
+      if (!now.node.getClientRects().length) return;
       const top = topOf(now.node);
-      box.scrollTo({ top: Math.max(0, top - box.clientHeight * 0.3), behavior: calm.matches || Math.abs(top - box.scrollTop) > box.clientHeight * 2 ? 'auto' : 'smooth' });
+      const instant = !shown.lit || calm.matches || Math.abs(top - box.scrollTop) > box.clientHeight * 2;
+      box.scrollTo({ top: Math.max(0, top - box.clientHeight * 0.3), behavior: instant ? 'auto' : 'smooth' });
     }
+    shown.lit = sents; shown.ahead = at < shown.a;
     current = now;
   }
   const back = $('followBack');
@@ -335,7 +348,9 @@ const followHost = {
       // in view and restore the margin controls with the new editor's word count.
       const target = '.trimmer .w[data-a="' + trim.point + '"]';
       const was = box.querySelector(target)?.getBoundingClientRect().top;
-      box.replaceChildren(trimEditor());
+      const editor = trimEditor();
+      insertEditorFigures(editor.querySelector('.passage'), box, editorUrls, pictureReady);
+      box.replaceChildren(editor);
       paintTrim();
       const word = box.querySelector(target);
       if (was != null && word) box.scrollTop += word.getBoundingClientRect().top - was;

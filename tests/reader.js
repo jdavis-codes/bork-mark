@@ -93,7 +93,19 @@ const { open, addBook, check, done } = require('./lib');
     await page.evaluate(() => { document.getElementById('audio').currentTime = 0; });
     await page.waitForSelector('#followBack.up:not([hidden])');
     check('an audio update leaves manual reading in place', (await visible()).includes(200));
+    const picture = await area.locator('.textfig img').elementHandle();
     await page.click('#followText button[aria-label="Edit the quote, in the text"]');
+    check('editing retains the loaded picture, its editable caption and the table', await picture.evaluate((img) => {
+      const p = img.closest('.passage');
+      return img.isConnected && img.offsetHeight > 0 && p.querySelector('.textfig table') &&
+        p.querySelector('figcaption .w') && p.textContent.split('Figure 2.3: The river').length === 2;
+    }));
+    const selection = () => area.locator('.w.in').evaluateAll((words) => words.map((w) => w.dataset.a).join());
+    const before = await selection();
+    await picture.evaluate((img) => img.click());
+    await page.waitForSelector('#viewDlg[open] img');
+    await page.click('#viewClose');
+    check('opening a picture leaves the quote intact', await selection() === before);
     // Approach the same gap from either side. The pin should wait for the pointer
     // and the words should stay put until the drop, even on a long word.
     const pin = area.locator('.keypin');
@@ -128,6 +140,7 @@ const { open, addBook, check, done } = require('./lib');
     check('drop puts the bookmark before the previewed word and keeps the editor controls',
       await pin.evaluate((n) => Number(n.nextElementSibling.dataset.a)) === drag.at &&
       await area.locator('.calledit .primary').isVisible() && !await area.locator('.pinghost').count());
+    check('moving the pin reuses the picture', await picture.evaluate((img) => img.isConnected && img.offsetHeight > 0));
     await page.click('#followText .calledit button:not(.primary)');
     await tick();
     check('leaving the editor restores the same passage', (await visible()).includes(200));
@@ -171,6 +184,27 @@ const { open, addBook, check, done } = require('./lib');
       const gap = go.left - document.querySelector('#histBody').getBoundingClientRect().right;
       return gap > 0 && Math.abs(document.querySelector('#followText p').getBoundingClientRect().left - go.right - gap) < 1;
     }));
+    // Cold start with the book paused in the library, including a time mapped
+    // to the caption hidden underneath its figure.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(async () => {
+      const { cur } = await import('./js/player.js'), { store } = await import('./js/storage.js');
+      cur.book.anchors.push([70, cur.text.text.indexOf('Figure 2.3')]);
+      await store('write', cur.book.id, 'text', new Blob([cur.text.text]));
+      await store('write', cur.book.id, 'meta', new Blob([JSON.stringify(cur.meta)]));
+    });
+    for (const [time, paragraph] of [[90, 200], [70, 199]]) {
+      await seek(time);
+      await page.evaluate(async () => (await import('./js/state.js')).save(true));
+      await page.reload();
+      await page.waitForFunction(async () => !!(await import('./js/player.js')).cur?.text);
+      await page.click('[aria-label="Open the player"]:visible');
+      await page.waitForSelector('#followText .textfig img');
+      await tick();
+      check('reopening at ' + time + 's follows the saved position', (await visible()).includes(paragraph) &&
+        await area.locator('.sent.now').isVisible() && await page.isHidden('#followBack') &&
+        await page.$eval('audio#audio', (audio, t) => audio.paused && Math.abs(audio.currentTime - t) < 0.1, time));
+    }
     done(page);
   } finally { await browser.close(); }
 })();
