@@ -1631,17 +1631,17 @@
   @media (prefers-reduced-motion: reduce) { html.desk #viewDlg { animation: none; } }
   /* the book's pictures and tables in the text beside the player (follow.js) */
   .followtext p.figecho { display: none; }
-  /* Keep the print numbers inside the scroller, aligned to the text edge. The rule sits
+  /* Keep the print numbers inside the scroller, centered in the gutter. The rule sits
      above the first line of each page at --pgy, measured from the paragraph in follow.js. */
   .followtext { margin-left: calc(-1 * var(--page-gutter)); padding-left: var(--page-gutter); }
   .followtext p { position: relative; }
   .followtext .pgbreak::after {
     content: ""; position: absolute; left: calc(-1 * var(--page-gutter)); width: calc(var(--page-gutter) + 18px); top: var(--pgy, 0px); height: 1px; pointer-events: none;
-    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--muted) 26%, transparent) 12px var(--page-gutter), transparent);
+    background: linear-gradient(to right, color-mix(in srgb, var(--muted) 26%, transparent) var(--page-gutter), transparent);
   }
   .followtext .pgbreak::before, .followtext .pgbreak > .pgprobe {
-    content: attr(data-page); position: absolute; right: calc(100% + 10px); top: calc(var(--pgy, 0px) - 15px); height: 12px;
-    display: flex; align-items: flex-end; white-space: nowrap; pointer-events: none;
+    content: attr(data-page); position: absolute; right: 100%; width: var(--page-gutter); top: calc(var(--pgy, 0px) - 15px); height: 12px;
+    display: flex; justify-content: center; align-items: flex-end; white-space: nowrap; pointer-events: none;
     font: 500 0.64rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
   .followtext .textfig { margin: 0.4em 0 1.4em; max-width: 62ch; -webkit-user-select: none; user-select: none; }
