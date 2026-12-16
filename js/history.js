@@ -179,9 +179,20 @@ function wrap(text, w) {
   return out.length ? out : [''];
 }
 
-let sel = null;   // the picked row: { when, to }
-function draw(svg, b) {
-  const now = Date.now(), pos = bookTime(), W = Math.round(svg.getBoundingClientRect().width) || 300, GUT = 60;
+let sel = null;   // the picked row
+// Keep the button and its shaded hit area mounted across live redraws, even during a click.
+// The clock, icons and labels are ink only. The button carries their full description.
+function eventRow(key) {
+  const row = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-pressed': 'false', 'data-key': key });
+  row.append(svgEl('rect', { class: 'band', x: 6, rx: 8 }), svgEl('g', { 'pointer-events': 'none', 'aria-hidden': 'true' }));
+  row.addEventListener('click', (k) => { k.stopPropagation(); pick(row); });
+  row.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); pick(row); } });
+  return row;
+}
+const plot = svgEl('g', { 'pointer-events': 'none' });
+$('histSvg').append(plot);
+function draw(root, b) {
+  const now = Date.now(), pos = bookTime(), W = Math.round(root.getBoundingClientRect().width) || 300, GUT = 60;
   // The gutter (each event's clock time, then its icon) is on the side the drawer opens from, next to
   // the player and Go: the left on a phone, the right on the desk. The book still runs left to right.
   const mirror = $('histDlg').classList.contains('panel');
@@ -192,20 +203,20 @@ function draw(svg, b) {
   const dur = b.duration || 1, X = (t) => x0 + clamp(t / dur, 0, 1) * (x1 - x0);
   const chap = (t) => String(chapterAt(b, t).title || '');
   const ev = trail(history(b)), box = place(ev, now);
-  face = getComputedStyle(svg).fontFamily || 'system-ui';
-  svg.replaceChildren();
-  svg.setAttribute('viewBox', `0 0 ${W} ${box.height}`); svg.setAttribute('height', box.height);
-  svg.classList.toggle('playing', !bookPaused());
+  face = getComputedStyle(root).fontFamily || 'system-ui';
+  plot.replaceChildren();
+  root.setAttribute('viewBox', `0 0 ${W} ${box.height}`); root.setAttribute('height', box.height);
+  root.classList.toggle('playing', !bookPaused());
   const defs = svgEl('defs', {});
   defs.innerHTML = `<linearGradient id="histAge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${box.height}"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0.5"/></linearGradient>` +
     `<linearGradient id="histFade" gradientUnits="userSpaceOnUse" x1="0" y1="${box.height - 64}" x2="0" y2="${box.height - 14}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:0.5"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>`;
-  svg.append(defs);
+  plot.append(defs);
   const head = { x: X(pos), y: box.top };
-  if (!ev.length) svg.append(svgEl('text', { class: 'none', x: lo, y: box.top + 44 }, 'Your listening and jumps will show here.'));
+  if (!ev.length) plot.append(svgEl('text', { class: 'none', x: lo, y: box.top + 44 }, 'Your listening and jumps will show here.'));
 
   // The line runs from each event's place to the next: solid while listening (a session's wedge),
   // dashed while not (a wait straight up, a jump across its row).
-  for (const e of ev) svg.append(svgEl('line', { class: 'grid', x1: gx(GUT + (e.kind === 'jump' && e.on ? 44 : 28)), x2: gx(W), y1: e.y, y2: e.y }));   // a faint rule from each clock time and its icon
+  for (const e of ev) plot.append(svgEl('line', { class: 'grid', x1: gx(GUT + (e.kind === 'jump' && e.on ? 44 : 28)), x2: gx(W), y1: e.y, y2: e.y }));   // a faint rule from each clock time and its icon
   const sessions = [], chains = [], tips = new Map(), starts = new Map(), key = (p) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
   let chain = null;
   const dash = (p, q) => { if (len(p, q) < 0.5) return; if (chain && key(chain[chain.length - 1]) === key(p)) chain.push(q); else chains.push(chain = [p, q]); };
@@ -259,14 +270,16 @@ function draw(svg, b) {
     lines += (inner ? M(inner.p) + Q(a, inner.q) : M(a)) + 'L' + pt(tip ? tip.p : top) + (tip ? Q(top, tip.q) : '');
   }
   if (ev.length) {
-    if (ev[0].kind !== 'play') svg.append(svgEl('path', { class: 'tail', d: `M${X(ev[0].to)} ${ev[0].y}V${box.height - 14}` }));
-    svg.append(svgEl('path', { class: 'wedge', d: wedges }), svgEl('path', { class: 'dash', d: chains.map(path).join('') }), svgEl('path', { class: 'line', d: lines }));
+    if (ev[0].kind !== 'play') plot.append(svgEl('path', { class: 'tail', d: `M${X(ev[0].to)} ${ev[0].y}V${box.height - 14}` }));
+    plot.append(svgEl('path', { class: 'wedge', d: wedges }), svgEl('path', { class: 'dash', d: chains.map(path).join('') }), svgEl('path', { class: 'line', d: lines }));
   }
 
-  // Each event: its clock time and icon on the left, the place beside the line, and a row to tap.
+  // Update the rows newest first, preserving focus and hover when the plot changes.
+  const old = new Map([...root.querySelectorAll('.ev')].map((row) => [row.dataset.key, row]));
+  let previous = plot;
   const dayOf = (t) => new Date(t).toDateString();
   let lastDay = dayOf(now);
-  svg.append(svgEl('text', { class: 'clock', ...clockAt, y: box.top + 4 }, 'now'));
+  plot.append(svgEl('text', { class: 'clock', ...clockAt, y: box.top + 4 }, 'now'));
   for (let i = ev.length - 1; i >= 0; i--) {
     const e = ev[i], x = X(e.to), above = ev[i + 1] ? ev[i + 1].y : box.top, below = i ? ev[i - 1].y : e.y + 60;
     const half = Math.min(27, (e.y - above) / 2, (below - e.y) / 2);
@@ -274,8 +287,18 @@ function draw(svg, b) {
     const what = !jump ? (e.kind === 'play' ? 'Played' : 'Paused')
       : `Jumped ${d < 0 ? 'back' : 'forward'} ${fmt(Math.abs(d))}${e.n > 1 ? ' in ' + e.n + ' skips' : ''}${e.on ? ' and played' : ''}`;
     const words = `${what} at ${clock(e.when)}. ${fmt(e.to)}${chap(e.to) ? ', ' + chap(e.to) : ''}.`;
-    const g = svgEl('g', { class: 'ev', role: 'button', tabindex: 0, 'aria-label': words, 'data-when': e.when, 'data-y': e.y });
-    g.append(svgEl('title', {}, words), svgEl('rect', { class: 'band', x: 6, y: e.y - half, width: W - 12, height: half * 2, rx: 8 }));
+    const id = e.kind + '-' + e.when, row = old.get(id) || eventRow(id);
+    old.delete(id);
+    if (previous.nextElementSibling !== row) previous.after(row);
+    previous = row;
+    row.setAttribute('aria-label', words);
+    row.dataset.to = e.to;
+    row.dataset.y = e.y;
+    const band = row.firstElementChild, g = row.lastElementChild;
+    band.setAttribute('y', e.y - half);
+    band.setAttribute('width', W - 12);
+    band.setAttribute('height', half * 2);
+    g.replaceChildren();
     const pair = jump && e.on, first = mirror && pair ? W - GUT - 33 : gx(GUT + 17);   // read left to right on either side
     g.append(icon(jump ? (d < 0 ? 'back' : 'fwd') : e.kind, first, e.y));
     if (pair) g.append(icon('play', first + 16, e.y));
@@ -297,15 +320,13 @@ function draw(svg, b) {
       lines.forEach((l, k) => ch.append(svgEl('tspan', { x: lx, dy: k ? 14 : 0 }, l)));
       g.append(svgEl('text', { class: 'at', x: lx, y: e.y - 3, 'text-anchor': anchor }, time), ch);
     }
-    if (sel && sel.when === e.when) g.classList.add('sel');
-    g.addEventListener('click', (k) => { k.stopPropagation(); pick(e); });
-    g.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); pick(e); } });
-    svg.append(g);
     const day = dayOf(e.when);
-    if (day !== lastDay) svg.append(svgEl('text', { class: 'day', ...clockAt, y: e.y - 9 }, new Date(e.when).toLocaleDateString([], { weekday: 'short' })));
-    svg.append(svgEl('text', { class: 'clock', ...clockAt, y: e.y + 3.5 }, clock(e.when)));
+    if (day !== lastDay) g.append(svgEl('text', { class: 'day', ...clockAt, y: e.y - 9 }, new Date(e.when).toLocaleDateString([], { weekday: 'short' })));
+    g.append(svgEl('text', { class: 'clock', ...clockAt, y: e.y + 3.5 }, clock(e.when)));
     lastDay = day;
   }
+  old.forEach((row) => row.remove());
+  if (sel && !sel.isConnected) unpick();
   // Now: its place beside it, the name whole, kept inside the drawer as the events' are.
   const hx = head.x, roomR = hi - hx - 11, roomL = hx - 11 - lo, full = chap(pos);
   const right = measure(full, 11.5) <= roomR || roomR >= roomL, anchor = right ? 'start' : 'end';
@@ -321,7 +342,7 @@ function draw(svg, b) {
     const beat = (el, name, values) => el.append(svgEl('animate', { attributeName: name, values, dur: '1.8s', begin: '0s', repeatCount: 'indefinite', calcMode: 'spline', keyTimes: '0;0.5;1', keySplines: '0.45 0 0.55 1;0.45 0 0.55 1' }));
     beat(halo, 'r', '7;10;7'); beat(halo, 'opacity', '0.28;0.1;0.28');
   }
-  svg.append(halo, dot,
+  plot.append(halo, dot,
     svgEl('text', { class: 'at', x: lx, y: head.y - 1, 'text-anchor': anchor }, fmt(pos)), ch);
 }
 
@@ -332,25 +353,32 @@ function render() {
   placeGo();
 }
 // Two steps back: a tap picks a row (again, or anywhere else, lets it go); Go makes the move.
-function pick(e) {
-  if (sel && sel.when === e.when) { unpick(); return; }
-  sel = { when: e.when, to: e.to };
-  $('histGo').setAttribute('aria-label', 'Go to ' + fmt(e.to));
-  render();
+function pick(row) {
+  const again = sel === row;
+  unpick();
+  if (again) return;
+  sel = row;
+  sel.setAttribute('aria-pressed', 'true');
+  placeGo();
   $('histGo').focus({ preventScroll: true });
 }
-function unpick() { if (!sel) return; sel = null; render(); }
-// Go sits just outside the drawer, level with the picked row: to its left on a phone (the drawer is on
-// the right), to its right on the desk. It is in the scrolled content, so it moves with the row by itself.
+function unpick() {
+  if (sel) sel.setAttribute('aria-pressed', 'false');
+  sel = null;
+  $('histGo').hidden = true;
+}
+// Go sits just outside the drawer, level with the picked row. It scrolls with the row.
 function placeGo() {
-  const go = $('histGo'), row = sel && $('histSvg').querySelector(`.ev[data-when="${sel.when}"]`);
-  go.hidden = !row;
-  if (row) go.style.top = row.dataset.y + 'px';
+  if (!sel) return;
+  const go = $('histGo');
+  go.hidden = false;
+  go.style.top = sel.dataset.y + 'px';
+  go.setAttribute('aria-label', 'Go to ' + fmt(Number(sel.dataset.to)));
 }
 $('histGo').addEventListener('click', () => {
   if (!sel || !cur) return;
-  const t = sel.to;
-  sel = null;
+  const t = Number(sel.dataset.to);
+  unpick();
   seek(t);
   toast('Moved to ' + fmt(t));
   render();
@@ -400,13 +428,13 @@ $('histDlg').addEventListener('click', (e) => {
   d.addEventListener('touchcancel', release);
 }
 $('histDlg').addEventListener('keydown', (k) => { if (k.key === 'Escape' && sel) { k.preventDefault(); k.stopPropagation(); unpick(); } });
-$('histDlg').addEventListener('close', () => { sel = null; $('histGo').hidden = true; });
+$('histDlg').addEventListener('close', unpick);
 $('histClose').addEventListener('click', () => closeSheet($('histDlg')));
 $('histBtn').hidden = !HISTORY;
 $('histBtn').addEventListener('click', () => {
   if (!cur) return;
   tick();
-  sel = null;
+  unpick();
   openSheet($('histDlg'));
   $('histScroll').scrollTop = 0;
   requestAnimationFrame(render);   // once the drawer has its width
