@@ -89,9 +89,14 @@ function clamp(a, b) {
   return [Math.max(S[0].a, Math.min(a, trim.point)), Math.min(S[S.length - 1].b, Math.max(b, trim.pointEnd))];
 }
 function setTrim(a, b) { [trim.a, trim.b] = clamp(a, b); }
-export function trimEditor() {
+// A dialog can dock the controls outside the scrollable passage. Inline editors
+// keep them in the card, where they stick to the edges as it scrolls.
+export function trimEditor({ shortcuts, actions } = {}) {
   const S = trim.sents, text = trim.text.text, box = el('div', 'trimmer');
-  const presets = el('div', 'presets');
+  const presets = el('div', 'presets'), group = el('div', 'seg');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Quote selection');
+  presets.append(group);
   const preset = (label, id, range) => {
     const btn = el('button', '', label);
     btn.type = 'button'; btn.id = id;
@@ -101,12 +106,12 @@ export function trimEditor() {
       if (a < S[0].a || b > S[S.length - 1].b) { trim.a = a; trim.b = b; layoutTrim(); trim.host.redraw(); return; }
       setTrim(a, b); paintTrim();
     });
-    presets.append(btn);
+    group.append(btn);
   };
   preset('Sentence', 'trimSentence', () => trim.sentence);
   preset('Paragraph', 'trimPara', () => trim.para);
   preset('As captured', 'trimBase', () => trim.base);
-  box.append(presets);
+  if (shortcuts) shortcuts.replaceChildren(presets); else box.append(presets);
 
   const widen = (label, grow) => {
     const btn = el('button', 'more');
@@ -167,10 +172,12 @@ export function trimEditor() {
 
   const bar = el('div', 'trimbar'), count = el('span', 'count'), buttons = el('div', 'row');
   count.id = 'trimCount';
+  count.append(el('span'), el('span', 'sep', ' · '), el('span'));
   const cancel = el('button', '', 'Cancel'), keep = el('button', 'primary', 'Save');
   cancel.addEventListener('click', cancelTrim);
   keep.addEventListener('click', saveTrim);
-  buttons.append(cancel, keep); bar.append(count, buttons); box.append(bar);
+  buttons.append(cancel, keep); bar.append(count, buttons);
+  if (actions) actions.replaceChildren(bar); else box.append(bar);
   return box;
 }
 // ---------- moving the mark ----------
@@ -429,7 +436,9 @@ export function paintTrim() {
     if (head && tail) { place(passage.querySelector('.handle.start'), head.left, head); place(passage.querySelector('.handle.end'), tail.right, tail); }
   }
   const n = trim.sents.filter((x) => x.b > trim.a && x.a < trim.b).length;
-  $('trimCount').textContent = n + (n === 1 ? ' sentence' : ' sentences') + ' · ' + words + ' words';
+  const count = $('trimCount');
+  count.firstElementChild.textContent = n + (n === 1 ? ' sentence' : ' sentences');
+  count.lastElementChild.textContent = words + (words === 1 ? ' word' : ' words');
   const is = (r) => trim.a === r[0] && trim.b === r[1];
   $('trimSentence').setAttribute('aria-pressed', String(is(trim.sentence)));
   $('trimPara').setAttribute('aria-pressed', String(is(trim.para) && !is(trim.sentence)));
