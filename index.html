@@ -277,13 +277,20 @@
   .followtext .sent.now { text-decoration: underline 2px var(--accent); text-underline-offset: 6px; text-decoration-skip-ink: none; }
   .followtext.unsure .sent.now { text-decoration-style: dashed; text-decoration-color: var(--muted); }
   .followtext .sent.marked { background-image: linear-gradient(transparent 62%, var(--tint) 62%); }
-  /* Back to where it's reading (and the quotes' Back to now): a round button, solid, at the corner. */
+  /* Back to where it's reading and the quotes' Back to now. */
   .backnow { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); }
   .backnow[hidden] { display: none; }
   .backnow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
   .backnow.up svg { transform: rotate(180deg); }   /* the reading is above */
   .backnow:hover { background: var(--soft); }
   #followBack { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2; }
+  /* Separate the centered reader button from the lines passing behind it. */
+  html.desk #followBack {
+    width: 42px; height: 42px; border: none; background: var(--accent); color: var(--accent-fg);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  }
+  html.desk #followBack svg { width: 22px; height: 22px; stroke-width: 2.5; }
+  html.desk #followBack:hover { background: color-mix(in srgb, var(--accent) 90%, var(--fg)); }
   .followfoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.8rem; }
   .followchecks { display: flex; align-items: center; gap: 3px; height: 40px; }
   .followchecks i { position: relative; width: 6px; height: 100%; }
