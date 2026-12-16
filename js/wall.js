@@ -449,7 +449,7 @@ function easeWall(id, change, done) {
 const editHost = {
   redraw: () => {
     if (!trim) { closeEdit(); return; }
-    $('editBody').replaceChildren(trimEditor());
+    $('editBody').replaceChildren(trimEditor({ shortcuts: $('editTools'), actions: $('editActions') }));
     paintTrim();
   },
   ease: (id, change, done) => { change(); if (!trim) easeWall(id, () => {}, done); },
@@ -480,7 +480,11 @@ function closeEdit() {
   setTimeout(() => { d.classList.remove('closing'); d.close(); }, 160);
 }
 // Escape, the close button or a click outside: as Cancel.
-$('editDlg').addEventListener('close', () => { if (trim && trim.host === editHost) { endTrim(); renderWall(); } });
+$('editDlg').addEventListener('close', () => {
+  if (trim && trim.host === editHost) { endTrim(); renderWall(); }
+  // Release the shared editor's IDs before another card starts trimming.
+  for (const id of ['editTools', 'editBody', 'editActions']) $(id).replaceChildren();
+});
 $('editClose').addEventListener('click', () => { endTrim(); closeEdit(); });
 $('editDlg').addEventListener('click', (e) => { if (e.target === $('editDlg')) { endTrim(); closeEdit(); } });
 
