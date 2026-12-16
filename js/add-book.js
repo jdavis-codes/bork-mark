@@ -11,7 +11,7 @@ import { openBook } from './player.js';
 import { readBook } from './sources/index.js';
 import { guessFirstNumbered, pdfCover, readPdfPages } from './sources/pdf.js';
 import { fromDoc, resolveMeta, save, state } from './state.js';
-import { coverOf, fetchBook, lookUp, reconnect } from './shared.js';
+import { coverOf, fetchBook, joinCard, lookUp, offersSignIn, reconnect } from './shared.js';
 import { store } from './storage.js';
 import { $, el, fmt, icon, setFill, toast } from './ui/dom.js';
 
@@ -64,15 +64,60 @@ function openAdd() {
 }
 $('addBtn').addEventListener('click', () => openAdd());
 
+// Files dropped on the library (a computer) go where they belong in Add a book, which opens for them:
+// the audio, the text, and a PDF as the extras unless its name says it is the print edition's scan.
+const SLOT = [
+  [/\.(m4b|m4a|mp3|aac)$/i, 'Audio'], [/\.(epub|md|markdown|mdown|txt|text)$/i, 'Text'],
+  [/(scan|print|pages?)\b.*\.pdf$/i, 'Pdf'], [/\.pdf$/i, 'Extras'],
+];
+const carriesFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !$('library').hidden;
+window.addEventListener('dragover', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  document.documentElement.classList.add('dropping');
+});
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.documentElement.classList.remove('dropping'); });
+window.addEventListener('drop', (e) => {
+  document.documentElement.classList.remove('dropping');
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  if ($('addDlg').classList.contains('busy')) return;
+  const files = [...e.dataTransfer.files], took = [];
+  if (!$('addDlg').open) openAdd();
+  for (const f of files) {
+    const slot = (SLOT.find(([re]) => re.test(f.name)) || [])[1];
+    if (!slot || took.includes(slot)) continue;
+    const dt = new DataTransfer(); dt.items.add(f);
+    $('add' + slot).files = dt.files;
+    $('add' + slot).dispatchEvent(new Event('change'));
+    took.push(slot);
+  }
+  log('add: ' + took.length + ' of ' + files.length + ' dropped files taken');
+  if (!took.length) warn('Those files aren’t an audiobook, a book’s text or a PDF.');
+});
+
 // A book someone shared arrives by its link, which opens the sheet further down. The Home Screen
 // app has no address bar to put a link in, and a link tapped in Messages opens in Safari, which
 // keeps its own books. So Add a book has one button for it: copy the link, then tap. The
 // clipboard is read at that tap (iOS shows its Paste bubble); there is no field to type in.
+// Nothing to take: the chip itself says so for a moment, with a shake, then fades back to its name.
+const PASTE = 'Add shared book from clipboard';
+let pasteTimer = null;
+function pasteSays(text) {
+  const chip = $('addPaste'), label = $('addPasteText');
+  clearTimeout(pasteTimer);
+  chip.classList.remove('no', 'fading'); void chip.offsetWidth;   // so a second tap shakes again
+  label.textContent = text; chip.classList.add('no');
+  pasteTimer = setTimeout(() => {
+    chip.classList.add('fading');
+    pasteTimer = setTimeout(() => { label.textContent = PASTE; chip.classList.remove('no', 'fading'); }, 260);
+  }, 2600);
+}
 $('addPaste').addEventListener('click', async () => {
   let text = '';
   try { text = await navigator.clipboard.readText(); } catch (e) { /* not allowed, or nothing there */ }
   const folder = /drive=|\/folders\/|[?&]id=/.test(text) ? folderOf(text) : '';   // a link, not any long word that happens to be copied
-  if (!folder) { warn('No link to a shared book on the clipboard: copy the one you were sent first.'); return; }
+  if (!folder) { pasteSays('No BorkMark or Drive link detected'); return; }
   const had = state.books.find((x) => x.drive && x.drive.folder === folder);
   closeSheet($('addDlg'));
   if (had) { await openBook(had.id); toast('Already in your library'); return; }
@@ -229,16 +274,25 @@ async function addFiles(id, { af, tf, doc: read, pf, xf, cf }, { audioName = af.
     try { await storeExtras(book, xf, (p) => addSay('Reading the extras… ' + Math.round(p * 100) + '%', 0.9 + p * 0.1)); detail('extras stored: ' + took()); }
     catch (err) { extrasProblem = (err && err.message) || String(err); }
   }
-  if (pdf) { book.hasPagePdf = true; book.pageSrcName = pf.name; book.pageFirst = guessFirstNumbered(pdf.pages) || 1; }
+  if (pdf) { book.hasPagePdf = true; book.pageSrcName = pf.name; book.pageFirst = guessFirstNumbered(pdf.pages) || 1; if (doc) book.scanUnchecked = true; }   // checked against the text once both are loaded (matchScan)
   if (finish) finish(book);
   resolveMeta(book);
   state.books.unshift(book);
   save(true);
   addBusy(false);
-  closeSheet($(at.dlg));
+  // A shared book, with nobody signed in to Google here: the sheet stays, the book opening behind
+  // it, to offer the sign-in that sends one's own bookmarks to the folder (joinCard).
+  const sheet = $(at.dlg), offer = !!book.drive && offersSignIn();
+  if (!offer) closeSheet(sheet);
   // The speech model is not loaded here: it loads once the book's text is
   // ready and something needs it, so the two heavy steps don't overlap.
   await openBook(id);
+  if (offer && sheet.open) {
+    addSay('Downloaded to your library.');
+    const card = joinCard(book, () => closeSheet(sheet));
+    sheet.classList.add('joined'); sheet.append(card);
+    sheet.addEventListener('close', () => { card.remove(); sheet.classList.remove('joined'); }, { once: true });
+  }
   if (pdfProblem) toast('Page scan not added: ' + pdfProblem, 'warn');
   else if (extrasProblem) toast('Extras not added: ' + extrasProblem, 'warn');
 }

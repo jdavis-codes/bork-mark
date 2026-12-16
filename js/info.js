@@ -9,7 +9,7 @@ import { renderShare } from './shared.js';
 import { META, resolveMeta, save } from './state.js';
 import { $, el, fmt, icon, toast } from './ui/dom.js';
 import { setScroll } from './ui/marquee.js';
-import { closeSheet } from './ui/sheets.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 
 const PENCIL = 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4';
 // A value with a pencil beside it. Tapping the pencil turns the text into a
@@ -134,7 +134,7 @@ export function renderInfo() {
   fileRow('Audio file', b.audioName + ' (' + b.kind + ')', 'audio');
   if (b.hasText) fileRow('Book text', b.textName || 'added', 'text');
   if (b.pageSrcName) {
-    fileRow('Page PDF', b.pageSrcName + (cur.pageSrc ? ' (' + cur.pageSrc.count + ' pages)' : ''), 'pdf');
+    fileRow('Page PDF', b.pageSrcName + (cur.pageSrc ? ' (' + cur.pageSrc.count + ' pages)' : '') + (b.scanMatch && b.scanMatch.found < 4 ? ' · doesn’t match the book’s text (' + b.scanMatch.found + ' of ' + b.scanMatch.tried + ' passages found)' : ''), 'pdf');
     // Scans start with unnumbered front matter; this says where page 1 is.
     if (cur.pageSrc && !cur.pageSrc.labels) {
       row('Page 1 is', editable(String(b.pageFirst || 1), 'which PDF page is printed page 1', (typed) => {
@@ -160,7 +160,7 @@ export function metaChanged() {
   setScroll($('title'), b.title); $('author').textContent = b.author;
   setMediaSession(); renderInfo();
 }
-$('infoBtn').addEventListener('click', () => { chaptersOpen = false; chapStatusText = ''; openNames.clear(); renderInfo(); $('infoDlg').showModal(); $('infoDlg').scrollTop = 0; });
+$('infoBtn').addEventListener('click', () => { chaptersOpen = false; chapStatusText = ''; openNames.clear(); renderInfo(); openSheet($('infoDlg')); $('infoDlg').scrollTop = 0; });
 $('infoClose').addEventListener('click', () => closeSheet($('infoDlg')));
 $('removeBtn').addEventListener('click', async () => {
   if (!cur || !(await removeBook(cur.book))) return;

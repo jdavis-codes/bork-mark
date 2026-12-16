@@ -6,10 +6,9 @@ import { log } from './log.js';
 import { renderMarks } from './marks.js';
 import { chapterAt, chapterOutline, cur } from './player.js';
 import { runQueue } from './queue.js';
-import { rematch, shareText } from './quotes.js';
+import { placeQuote, rematch, shareText } from './quotes.js';
 import { frontMatter } from './sources/markdown.js';
 import { save } from './state.js';
-import { findInBook, tokenize } from './text/book.js';
 import { $, fmt, toast } from './ui/dom.js';
 import { VERSION } from './version.js';
 
@@ -56,7 +55,14 @@ export function bookmarksMarkdown(b, by, plain) {
   if (plain) out.push('---', '', '*Kept up to date by BorkMark. Changes made here are written over.*', '');
   return out.join('\n');
 }
-const kept = (m) => Object.fromEntries(KEEP.filter((k) => m[k] != null && m[k] !== '').map((k) => [k, m[k]]));
+// moved: how many words its mark was moved from where it was heard (quotes.js), so another device's
+// copy, which finds the place again from the quote's words, can tell the two apart.
+const kept = (m) => {
+  const k = Object.fromEntries(KEEP.filter((f) => m[f] != null && m[f] !== '').map((f) => [f, m[f]]));
+  const moved = m.pin != null && m.loc ? m.pin - m.loc[1] : Number(m.moved) || 0;
+  if (moved) k.moved = moved;
+  return k;
+};
 // The same bookmarks for the app alone, as JSON: what goes beside the plain file in a shared folder.
 // `who` is the reader as Google has them ({ name, email, photo }), for the others to tell readers apart by.
 // `more`: anything else to go with them (where the reader is in the book, in a shared one).
@@ -104,10 +110,8 @@ export function markFrom(k) {
   if (k.status === 'done' && (k.before || k.after)) {
     Object.assign(m, { status: 'done', before: k.before || '', after: k.after || '', page: k.page || '', section: k.section || '' });
     // Found again in this device's text, so it can be trimmed and counted on here.
-    if (cur.text) {
-      const before = tokenize(m.before).words, loc = findInBook(cur.text, before.concat(tokenize(m.after).words), before.length);
-      if (loc) m.loc = [loc.start, loc.split, loc.end];
-    }
+    if (Number(k.moved)) m.moved = Number(k.moved);   // kept until the place is found
+    if (cur.text) placeQuote(m, cur.text);
   } else if (k.transcript && cur.text) m.status = 'pending';   // heard on a device without the text: listen again here
   else if (k.transcript) Object.assign(m, { status: 'transcribed', transcript: k.transcript });
   else m.status = 'pending';

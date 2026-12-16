@@ -1,0 +1,80 @@
+# The worker's settings. From this folder: `npx wrangler deploy` (see docs/development.md, "The worker").
+# The GitHub token is not here: it is a secret, set once with `npx wrangler secret put GITHUB_TOKEN`.
+name = "bork-mark"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+# A branch other than the production one is built as a preview with an address named after it:
+# develop is develop-bork-mark.…, which the development copy of the app sends to.
+preview_urls = true
+
+[vars]
+# Where issues go, and the sites whose pages may send them (comma separated, no trailing slash).
+REPO = "jdavis-codes/bork-mark"
+ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
+# The repository's labels a message may be given, in the order the app lists them.
+LABELS = "bug,enhancement,question,accessibility"
+# The Google client the app signs in with (the same as in js/drive.js). Its secret,
+# GOOGLE_CLIENT_SECRET, is kept in Cloudflare like the GitHub token; without it sign-ins last an hour.
+GOOGLE_CLIENT_ID = "164474161103-g9og9dvss8cjc7m4v8gllm6pqeojcf42.apps.googleusercontent.com"
+
+# Each address may send 5 a minute. Needs wrangler 4.36 or later.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# Keep the worker's log lines in Cloudflare (Observability). They say what GitHub answered when
+# a message could not be passed on; the messages themselves are never logged. These are the
+# dashboard's settings written out, so a deploy from here does not undo them.
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+# Previews take nothing from the settings above, so theirs are written out again here. Their
+# GITHUB_TOKEN is a secret of its own too (Settings, Runtime variables and secrets, Previews Base).
+[previews.vars]
+REPO = "jdavis-codes/bork-mark"
+ORIGINS = "https://bork.fyi,https://jdavis-codes.github.io"
+LABELS = "bug,enhancement,question,accessibility"
+GOOGLE_CLIENT_ID = "164474161103-g9og9dvss8cjc7m4v8gllm6pqeojcf42.apps.googleusercontent.com"
+
+[[previews.ratelimits]]
+name = "LIMITER"
+namespace_id = "1002"
+
+  [previews.ratelimits.simple]
+  limit = 5
+  period = 60
+
+[previews.observability]
+enabled = true
+head_sampling_rate = 1
+
+[previews.observability.issues]
+enabled = false
+
+[previews.observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[previews.observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true

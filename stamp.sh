@@ -27,5 +27,8 @@ if [ "$C" = dev ]; then
     if [ -f "$f" ]; then sed -i 's#https://bork.fyi/icons/og#https://bork.fyi/dev/icons/og#' "$f"; fi
   done
   sed -i 's/"name": "BorkMark"/"name": "BorkMark (dev)"/; s/"short_name": "BorkMark"/"short_name": "Bork dev"/' manifest.webmanifest
+  # …and as its own app: the id is what a browser knows an installed app by, whatever its address later becomes.
+  sed -i 's#"id": "/"#"id": "/dev/"#' manifest.webmanifest
+  grep -q '"id": "/dev/"' manifest.webmanifest
 fi
 echo "build $B, version $V, channel $C, commit $H"
