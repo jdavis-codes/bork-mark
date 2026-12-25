@@ -14,6 +14,22 @@ const { open, addBook, check, done } = require('./lib');
       settings.soundMark = 'bark';
       const a = readySound('mark');
       window.markSounds = 0;
+      window.cues = [];
+      if (onIOS) {
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.buffer?.getChannelData(0).some(v => Math.abs(v) > 0.01)) {
+            const cue = { ctx: this.context, ended: false }, end = this.context.currentTime + this.buffer.duration;
+            window.cues.push(cue);
+            if (window.cues.length === 3) setTimeout(async () => {
+              await cue.ctx.suspend();
+              cue.interrupted = true;
+            }, 40);
+            this.addEventListener('ended', () => { cue.ended = cue.ctx.currentTime >= end - 0.02; });
+          }
+          return start.apply(this, args);
+        };
+      }
       a.play = () => { window.markSounds++; return Promise.resolve(); };
       return onIOS;
     });
@@ -30,6 +46,10 @@ const { open, addBook, check, done } = require('./lib');
     });
     check('locked bookmark leaves the iOS player alone and preserves other platforms', await page.evaluate(() => window.markSounds) === (ios ? 0 : 1));
     await page.waitForTimeout(4900);
+    if (ios) {
+      check('locked bark rendered to completion', await page.evaluate(() => window.cues.length === 1 && window.cues[0].ended));
+      await page.evaluate(() => window.cues[0]?.ctx.suspend());
+    }
     check('bookmark and repeated Play keep the same audio moving', await page.evaluate(async (start) => {
       const { audio } = await import('./js/ui/dom.js');
       const { cur } = await import('./js/player.js');
@@ -44,6 +64,7 @@ const { open, addBook, check, done } = require('./lib');
       addMark();
     });
     await page.waitForTimeout(2300);
+    if (ios) check('second locked bark resumes the suspended context', await page.evaluate(() => window.cues.length === 2 && window.cues[1].ended));
     check('a slow start gets a grace period', await page.evaluate(() => window.reloads === 0));
     await page.waitForTimeout(7800);
     check('a frozen bookmark recovers once', await page.evaluate(async () => {
@@ -59,6 +80,7 @@ const { open, addBook, check, done } = require('./lib');
     await page.click('#markBtn');
     check('foreground bookmark follows the same sound policy', await page.evaluate(() => window.markSounds) === (ios ? 0 : 3));
     await page.waitForTimeout(2500);
+    if (ios) check('foreground bark resumes after a mid-tone suspension', await page.evaluate(() => window.cues.length === 3 && window.cues[2].interrupted && window.cues[2].ended));
     await page.evaluate(async () => {
       const { audio } = await import('./js/ui/dom.js');
       Object.defineProperty(audio, 'currentTime', { value: audio.currentTime, configurable: true });
@@ -86,15 +108,15 @@ const { open, addBook, check, done } = require('./lib');
     await page.waitForSelector('#settingsDlg[open]');
     check('sound override is iOS only', await page.isVisible('#markOverAudioField') === ios);
     if (ios) {
-      await page.check('#markOverAudio');
+      await page.uncheck('#markOverAudio');
       await page.click('#settingsClose');
       await page.click('#playBtn');
-      check('iOS listener can opt back into the tone', await page.evaluate(async () => {
+      check('iOS listener can disable the overlay', await page.evaluate(async () => {
         const { sound } = await import('./js/sounds.js');
         const { bookPaused } = await import('./js/ui/dom.js');
         const count = window.markSounds;
         sound('mark');
-        return !bookPaused() && window.markSounds === count + 1;
+        return !bookPaused() && window.markSounds === count && window.cues.length === 4;
       }));
     }
     done(page);
