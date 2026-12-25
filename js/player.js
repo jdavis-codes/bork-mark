@@ -13,11 +13,11 @@ import { runQueue } from './queue.js';
 import { afterMotion, renderMini, showPlayer } from './screens.js';
 import { loadShared } from './shared.js';
 import { checkSleep, setSleep, sleep } from './sleep.js';
-import { bookmarkCue, onIOS, onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
+import { cancelBookmarkSound, onIOS, onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
 import { save, settings, state } from './state.js';
 import { stored } from './storage.js';
-import { $, audio, bookPaused, bookTime, el, fillRange, fmt, holding, setCuePlaying, setAttr, setHeld, setPlacing, setText, toast } from './ui/dom.js';
+import { $, audio, bookPaused, bookTime, el, fillRange, fmt, holding, setAttr, setHeld, setPlacing, setText, toast } from './ui/dom.js';
 import { setScroll } from './ui/marquee.js';
 import { outline } from './sources/extras.js';
 import { busyWhile } from './ui/busy.js';
@@ -121,7 +121,7 @@ export function closeBook() {
   resetFigureTracking();
   wantPlaying = false; clearTimeout(playCheck); playCheck = null;
   const at = bookTime();
-  cancelCue(); endHold(); setPlacing(null);
+  cancelBookmarkSound(); endHold(); setPlacing(null);
   audio.pause();
   cur.book.position = at || cur.book.position || 0;
   save(true);
@@ -195,7 +195,7 @@ audio.addEventListener('seeked', () => { if (!holding()) { updatePositionState()
 document.addEventListener('visibilitychange', () => {
   log('page ' + document.visibilityState);
   showPendingFigure();
-  if (document.visibilityState === 'visible' && wantPlaying && cur && !cue) {
+  if (document.visibilityState === 'visible' && wantPlaying && cur) {
     // Share the startup check so opening the app can't race a pending recovery.
     if (playCheck == null && !audio.ended) {
       playingFrom = audio.currentTime;
@@ -235,7 +235,7 @@ export function renderTime(t) {
 export function seek(t, quiet) {
   if (!cur) return;
   t = Math.max(0, Math.min(cur.book.duration - 0.5, t));
-  if (cue) finishCue(cue);
+  cancelBookmarkSound();
   if (!quiet) noteJump(bookTime(), t);
   cur.book.position = t;
   cur.book.posWhen = Date.now();
@@ -265,7 +265,7 @@ audio.addEventListener('playing', () => { if (!holding()) playingFrom = audio.cu
 audio.addEventListener('seeked', () => { if (!holding() && playingFrom != null) playingFrom = audio.currentTime; });
 const bookMoving = () => !audio.paused && playingFrom != null && audio.currentTime > playingFrom;
 export function play(tries = 0) {
-  if (!cur || cue) return;
+  if (!cur) return;
   wantPlaying = true;
   // A repeated lock-screen Play need not fire another playing event.
   playingFrom = !bookPaused() && audio.readyState >= 3 ? audio.currentTime : null;
@@ -281,51 +281,10 @@ export function play(tries = 0) {
   if (p) p.catch((e) => { log('play() refused: ' + e.name + ': ' + e.message); if (!tries && wantPlaying && e.name !== 'AbortError') toast('Couldn’t start playing', 'warn'); });
   checkPlayback(tries);
 }
-// iOS can interrupt Web Audio while locked. Keep the book loaded and
-// let the native cue take a short turn. Only pause once the cue starts,
-// and request narration again during its silent tail, before stopping it.
-let cue = null;
-function cancelCue() {
-  if (!cue) return;
-  clearTimeout(cue.timer);
-  cue.player.pause();
-  cue = null;
-  setCuePlaying(false);
-}
-function finishCue(active) {
-  if (active !== cue) return;
-  clearTimeout(active.timer);
-  cue = null;
-  setCuePlaying(false);
-  if (wantPlaying && cur && !audio.ended) {
-    if (active.started || audio.paused) play();
-    watchBookmark();
-  }
-  active.player.pause();
-  if (cur) setMediaSession();
-}
 export function confirmBookmark() {
-  if (!cur || cue) return;
-  if (!onIOS || bookPaused()) { watchBookmark(); sound('mark'); return; }
-  const active = wantPlaying && bookmarkCue();
-  if (!active) { watchBookmark(); return; }
-  clearTimeout(playCheck); playCheck = null;
-  cue = active;
-  active.timer = setTimeout(() => finishCue(active), 2500);
-  active.player.play().then(() => {
-    if (cue !== active) return;
-    if (audio.ended || active.player.paused) { finishCue(active); return; }
-    active.started = true;
-    setCuePlaying(true);
-    audio.pause();
-    detail('bookmark sound: book kept at ' + fmt(bookTime()));
-    clearTimeout(active.timer);
-    active.timer = setTimeout(() => finishCue(active), Math.max(0, active.ms - active.player.currentTime * 1000));
-  }, e => {
-    if (cue !== active) return;
-    log('bookmark sound refused: ' + e.name);
-    finishCue(active);
-  });
+  if (!cur) return;
+  watchBookmark();
+  if (!onIOS || settings.markOverAudio || bookPaused()) sound('mark');
 }
 // Check through the first seconds of transcription. A healthy first tick
 // doesn't rule out a later freeze. Never start playback for a paused mark.
@@ -343,7 +302,7 @@ function checkPlayback(tries, samples = 0) {
       detail('after bookmark: ' + audio.currentTime.toFixed(2) + ' s, ready ' + audio.readyState
         + (audio.paused ? ', paused' : '') + (audio.seeking ? ', seeking' : '')
         + (audio.muted ? ', muted' : '') + ', volume ' + audio.volume
-        + (navigator.audioSession ? ', audio session ' + navigator.audioSession.state : ''));
+        + (navigator.audioSession ? ', audio session ' + (navigator.audioSession.state || navigator.audioSession.type) : ''));
       // An OS interruption may have paused the player independently.
       if (audio.paused) return;
     }
@@ -383,14 +342,12 @@ function checkPlayback(tries, samples = 0) {
   playCheck = setTimeout(() => check(true), 2000);
 }
 export function pause() {
-  const duringCue = !!cue;
   wantPlaying = false;
-  cancelCue();
+  cancelBookmarkSound();
   clearTimeout(playCheck); playCheck = null;
   if (holding()) return;
-  if (cur && (duringCue || !audio.paused) && holds()) { hold(); return; }
+  if (cur && !audio.paused && holds()) { hold(); return; }
   audio.pause();
-  if (duringCue) syncPlayState();
 }
 // ---------- a pause that keeps the player going ----------
 // In the Home Screen app, iOS will not let the app start audio from the lock screen once it has

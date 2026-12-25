@@ -7,6 +7,7 @@ import { crumb, detail, log } from './log.js';
 import { renderMarks } from './marks.js';
 import { cur } from './player.js';
 import { applyPlace, applyQuote } from './quotes.js';
+import { bookmarkSoundDone } from './sounds.js';
 import { modelState, setQueueStatus, transcribe, warmModel } from './speech.js';
 import { byWords, canWork, save, settings } from './state.js';
 import { findInBook } from './text/book.js';
@@ -56,6 +57,8 @@ export async function runQueue() {
   const mine = cur;
   try {
     for (;;) {
+      // Keep model startup and OfflineAudioContext away from the short iOS cue.
+      if (bookmarkSoundDone) await bookmarkSoundDone;
       if (cur !== mine || !canWork()) break;
       const m = [...mine.book.marks].reverse().find((x) => x.status === 'pending');
       if (!m) break;
