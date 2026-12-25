@@ -293,7 +293,9 @@ function checkPlayback(tries, samples = 0) {
     if (!cur || !wantPlaying || holding() || audio.ended) return;
     if (samples) {
       detail('after bookmark: ' + audio.currentTime.toFixed(2) + ' s, ready ' + audio.readyState
-        + (audio.paused ? ', paused' : '') + (audio.seeking ? ', seeking' : ''));
+        + (audio.paused ? ', paused' : '') + (audio.seeking ? ', seeking' : '')
+        + (audio.muted ? ', muted' : '') + ', volume ' + audio.volume
+        + (navigator.audioSession ? ', audio session ' + navigator.audioSession.state : ''));
       // An OS interruption may have paused the player independently.
       if (audio.paused) return;
     }

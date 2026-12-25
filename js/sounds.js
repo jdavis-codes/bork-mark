@@ -3,7 +3,7 @@
 
 import { detail, log } from './log.js';
 import { settings } from './state.js';
-import { audio } from './ui/dom.js';
+import { audio, bookPaused } from './ui/dom.js';
 
 // A mono PCM WAV file of n samples, 8 or 16 bits. Returns the buffer and a
 // view on it; the samples start at byte 44.
@@ -135,6 +135,7 @@ function toneWav(notes, name) {
   return new Blob([buf], { type: 'audio/wav' });
 }
 const fx = {};
+export const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 let fxReady = false;
 // The lock screen is drawn from one of the page's players, and after a tone has played it is drawn
 // from the tone: paused, at 0:00, while the book plays on (an iPhone, iOS 18.7, 2026-11-30). What
@@ -212,6 +213,13 @@ export function readySound(key) {
 // the player's "playing" event.
 export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
+  // On iPhone the book can go silent while its clock keeps advancing after
+  // a bookmark. Avoid starting a second media element or calling bookLast()
+  // in that case. A muted tone would still start another player.
+  if (key === 'mark' && onIOS && !settings.markOverAudio && !bookPaused()) {
+    detail('bookmark sound skipped during iOS playback');
+    return;
+  }
   const a = readySound(key);
   a.muted = false;   // it may still be on its silent first play
   priming.delete(a);
