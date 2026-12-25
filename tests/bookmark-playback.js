@@ -24,8 +24,6 @@ const { open, addBook, check, done } = require('./lib');
         seek(75);
         setSpeed(1.25);
         window.cues = [];
-        window.returns = [];
-        audio.addEventListener('seeking', () => { if (window.completed) window.returns.push(audio.currentTime); });
         a.addEventListener('playing', () => window.cues.push([bookTime(), a.duration, a.playbackRate]));
         window.completed = 0;
         a.addEventListener('ended', () => window.completed++);
@@ -41,6 +39,8 @@ const { open, addBook, check, done } = require('./lib');
       const { play } = await import('./js/player.js');
       const { addMark } = await import('./js/marks.js');
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      window.seeks = 0;
+      audio.addEventListener('seeking', () => window.seeks++);
       window.reloads = 0;
       audio.addEventListener('emptied', () => window.reloads++);
       const at = audio.currentTime;
@@ -52,7 +52,7 @@ const { open, addBook, check, done } = require('./lib');
     await page.waitForTimeout(4900);
     if (ios) {
       check('iOS asks for playback before the cue', await page.evaluate(() => navigator.audioSession.type === 'playback'));
-      check('book returns to the marked word once', await page.evaluate(start => window.returns.length === 1 && Math.abs(window.returns[0] - start) < 0.2, start));
+      check('the bark does not rewind narration', await page.evaluate(() => window.seeks === 0));
       check('the bark ends naturally without pausing or reloading the book', await page.evaluate(async start => {
         const { audio } = await import('./js/ui/dom.js');
         const { cur } = await import('./js/player.js');
@@ -66,7 +66,7 @@ const { open, addBook, check, done } = require('./lib');
         confirmBookmark();
         await fx.bookmarkSoundDone;
         await new Promise(resolve => setTimeout(resolve, 400));
-        return window.completed === 2 && window.returns.length === 2 && !window.pausedForCue && !window.reloads;
+        return window.completed === 2 && window.seeks === 0 && !window.pausedForCue && !window.reloads;
       }));
       check('a deferred cue is muted and discarded on unlock', await page.evaluate(async () => {
         const { confirmBookmark } = await import('./js/player.js');
@@ -92,7 +92,7 @@ const { open, addBook, check, done } = require('./lib');
       await page.waitForTimeout(1200);
       check('seek during a cue is respected', await page.evaluate(() => document.querySelector('audio').currentTime >= 92));
       check('a refused cue leaves the book playing', await page.evaluate(async () => {
-        const returns = window.returns.length;
+        const seeks = window.seeks;
         const { audio } = await import('./js/ui/dom.js');
         const { confirmBookmark, cur } = await import('./js/player.js');
         const a = (await import('./js/sounds.js')).readySound('mark');
@@ -103,7 +103,7 @@ const { open, addBook, check, done } = require('./lib');
         };
         confirmBookmark();
         await Promise.resolve();
-        return audio.src === cur.audioUrl && !audio.paused && window.returns.length === returns;
+        return audio.src === cur.audioUrl && !audio.paused && window.seeks === seeks;
       }));
       await page.waitForFunction(() => document.querySelector('audio').currentTime > 93);
       // Exercise the frozen clock with the bookmark sound disabled.
@@ -134,13 +134,16 @@ const { open, addBook, check, done } = require('./lib');
     }));
     await page.evaluate(async () => {
       delete document.visibilityState;
+      (await import('./js/state.js')).settings.markOverAudio = true;
       const { audio } = await import('./js/ui/dom.js');
       window.restarts = 0;
       audio.addEventListener('pause', () => { window.restarts++; delete audio.currentTime; }, { once: true });
     });
+    const seeksBeforeMark = await page.evaluate(() => window.seeks);
     await page.click('#markBtn');
-    check('foreground bookmark follows the same sound policy', await page.evaluate(() => window.markSounds) === (ios ? 0 : 3));
+    check('foreground bookmark requests a cue', await page.evaluate(() => window.markSounds) === (ios ? 1 : 3));
     await page.waitForTimeout(2500);
+    check('foreground bookmark leaves the playhead alone', await page.evaluate(() => window.seeks) === seeksBeforeMark);
     await page.evaluate(async () => {
       const { audio } = await import('./js/ui/dom.js');
       Object.defineProperty(audio, 'currentTime', { value: audio.currentTime, configurable: true });
