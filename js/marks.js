@@ -1,6 +1,6 @@
 // Bookmarks: making one, and the Bookmarks sheet with a card for each.
 
-import { chapterAt, chapterOutline, cur, play, seek } from './player.js';
+import { chapterAt, chapterOutline, cur, play, seek, watchBookmark } from './player.js';
 import { runQueue } from './queue.js';
 import { requote, shareText } from './quotes.js';
 import { sound } from './sounds.js';
@@ -28,6 +28,7 @@ export function addMark() {
   const t = bookTime() || cur.book.position || 0;
   cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending', fresh: true });   // fresh: new until looked over (wall.js)
   log('bookmark at ' + fmt(t));
+  watchBookmark();
   sound('mark');
   save(true);
   renderMarks();

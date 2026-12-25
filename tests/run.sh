@@ -70,14 +70,14 @@ lint() {
 ./make-fixtures.sh
 case "$LEVEL" in
   lint) lint ;;
-  quick) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard ;;
-  full) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; upgrade; suite features; webkit features; suite reader; webkit reader; suite crash; suite shared; webkit shared ;;
+  quick) lint; serve "$ROOT" 8765; suite smoke; suite bookmark-playback; suite gestures; webkit smoke; webkit keyboard ;;
+  full) lint; serve "$ROOT" 8765; suite smoke; suite bookmark-playback; suite gestures; webkit smoke; webkit keyboard; webkit bookmark-playback; upgrade; suite features; webkit features; suite reader; webkit reader; suite crash; suite shared; webkit shared ;;
   reader) serve "$ROOT" 8765; suite reader; webkit reader ;;
   upgrade) upgrade ;;
   shared) serve "$ROOT" 8765; suite shared; webkit shared ;;
-  webkit) serve "$ROOT" 8765; webkit smoke; webkit keyboard; webkit features; webkit reader; webkit shared ;;
+  webkit) serve "$ROOT" 8765; webkit smoke; webkit bookmark-playback; webkit keyboard; webkit features; webkit reader; webkit shared ;;
   speech) serve "$ROOT" 8765; suite speech; webkit speech ;;
-  all) lint; serve "$ROOT" 8765; suite smoke; suite gestures; webkit smoke; webkit keyboard; suite features; webkit features; suite reader; webkit reader; suite shared; webkit shared; suite crash; suite speech; webkit speech ;;
+  all) lint; serve "$ROOT" 8765; suite smoke; suite bookmark-playback; suite gestures; webkit smoke; webkit keyboard; webkit bookmark-playback; suite features; webkit features; suite reader; webkit reader; suite shared; webkit shared; suite crash; suite speech; webkit speech ;;
   compare)
     REF=${2:?usage: run.sh compare <git ref>}
     OLD=$(mktemp -d)
