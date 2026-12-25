@@ -35,9 +35,11 @@ In dev.199, iOS interrupted a Web Audio cue 14 ms after it started while locked 
 
 Switching the book player's source to the cue and back also failed testing. WebKit on Linux rejected a previously playable 216 MiB M4B on reload, even with a fresh URL. Keep the audiobook loaded.
 
-During iOS playback, `confirmBookmark` waits for the native tone player to start, briefly pauses the book and requests narration again during the tone's silent tail. The book keeps its source, position and speed. A refused tone leaves it running. An explicit pause or seek cancels the handoff.
+In dev.200, pausing narration for the duration of the bark failed too. iOS accepted play(), but the bark only became audible on unlock and the book clock froze. A resolved play() promise is insufficient evidence that the tone has played.
 
-`tests/bookmark-playback.js` exercises a simulated hidden page. On hardware, listen through several locked bookmarks with the headset button, checking for a cue each time, no missing words and working lock-screen controls. A moving clock alone cannot establish audible playback.
+The native tone now plays alongside the book again. On iOS the bookmark is saved immediately, and the queue waits for the tone to end before starting the new quote's audio work. A 2.2 second timeout mutes and resets a stuck tone so it cannot start on unlock. The development log records elapsed time and the tone's playback position.
+
+`tests/bookmark-playback.js` exercises a simulated hidden page. On hardware, listen through several locked bookmarks with the headset button, checking for a cue each time, continuous speech, working controls and no delayed sound on unlock. A moving clock alone cannot establish audible playback.
 
 ## Desktop reader
 

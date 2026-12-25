@@ -136,23 +136,7 @@ function toneWav(notes, name) {
 }
 const fx = {};
 export const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-// Give the book time to resume before iOS sees the native cue end.
-let markMs = 0;
-function toneFor(key) {
-  const notes = SOUNDS[key], name = voiceOf(key);
-  if (!onIOS || key !== 'mark') return toneWav(notes, name);
-  const stretch = (VOICES[name] || VOICES.chime).stretch;
-  markMs = notes.reduce((ms, [, len]) => ms + len * stretch + 30, 0);
-  return toneWav([...notes, [0, 1000 / stretch]], name);
-}
-export function bookmarkCue() {
-  if (!settings.sounds || !settings.markOverAudio || voiceOf('mark') === 'none') return null;
-  const player = readySound('mark');
-  priming.delete(player);
-  player.muted = false;
-  try { player.currentTime = 0; } catch (e) {}
-  return { player, ms: markMs };
-}
+
 let fxReady = false;
 // The lock screen is drawn from one of the page's players, and after a tone has played it is drawn
 // from the tone: paused, at 0:00, while the book plays on (an iPhone, iOS 18.7, 2026-11-30). What
@@ -183,11 +167,10 @@ function bookLast() {
 // `sound` unmutes it and takes it out of `priming`, so a real tone asked for meanwhile is left alone.
 const priming = new Set();
 export function primeSounds() {
-  if (!settings.sounds) return;
-  if (fxReady) return;
+  if (fxReady || !settings.sounds) return;
   fxReady = true;
   for (const key of Object.keys(SOUNDS)) {
-    const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneFor(key)))));
+    const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))))));
     a.preload = 'auto';
     a.muted = true;
     priming.add(a);
@@ -210,10 +193,11 @@ export function primeSounds() {
 // A sound or the loudness changed: make the tones again, and play one to hear it.
 // Called from a tap in Settings, which is also what lets iOS play them later.
 export function retuneSounds(preview) {
+  cancelBookmarkSound();
   for (const key of Object.keys(SOUNDS)) {
     const a = fx[key] || (fx[key] = made(new Audio()));
     if (a.src) URL.revokeObjectURL(a.src);
-    a.src = URL.createObjectURL(toneFor(key));
+    a.src = URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)));
     a.preload = 'auto'; a.muted = false;
   }
   fxReady = false;   // the silent first play happens again at the next press of play
@@ -222,21 +206,70 @@ export function retuneSounds(preview) {
 // Makes a sound's player ahead of its first use, so that use does not wait for it to load.
 export function readySound(key) {
   if (fx[key]) return fx[key];
-  const a = fx[key] = made(new Audio(URL.createObjectURL(toneFor(key))));
+  const a = fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)))));
   a.preload = 'auto'; a.load();
   return a;
+}
+// iOS can resolve play() before a short sound is audible. Keep the book
+// playing and wait for the tone's own ended event before decoding the quote.
+// If a background start is deferred, cancel it before it can play on unlock.
+export let bookmarkSoundDone = null;
+let cancelMark = null;
+export function cancelBookmarkSound() {
+  if (cancelMark) cancelMark('cancelled');
+}
+function trackMark(a) {
+  const hidden = document.visibilityState === 'hidden';
+  const started = Date.now();
+  let resolve;
+  bookmarkSoundDone = new Promise(done => { resolve = done; });
+  const ended = () => finish('ended');
+  const failed = () => finish('failed');
+  const visible = () => {
+    if (hidden && document.visibilityState === 'visible' && a.currentTime === 0) finish('deferred');
+  };
+  const finish = reason => {
+    if (cancelMark !== finish) return;
+    clearTimeout(timer);
+    a.removeEventListener('ended', ended);
+    a.removeEventListener('error', failed);
+    document.removeEventListener('visibilitychange', visible);
+    cancelMark = bookmarkSoundDone = null;
+    detail('bookmark sound ' + reason + ' after ' + (Date.now() - started) + ' ms, played to ' + a.currentTime.toFixed(3) + ' s');
+    if (reason !== 'ended') {
+      // pause alone can leave Safari with a queued, audible start.
+      a.muted = true;
+      a.pause();
+      a.load();
+      toneEnded();
+    }
+    resolve();
+  };
+  const timer = setTimeout(() => finish('timed out'), 2200);
+  cancelMark = finish;
+  a.addEventListener('ended', ended);
+  a.addEventListener('error', failed);
+  document.addEventListener('visibilitychange', visible);
+  return failed;
 }
 // Plays a sound, and returns its player (or nothing when sounds are off): on iOS a sound starts a
 // moment after it is asked for, and a caller with something to show in time with it can wait for
 // the player's "playing" event.
 export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
+  const mark = onIOS && key === 'mark';
+  if (mark) cancelBookmarkSound();
   const a = readySound(key);
   a.muted = false;   // it may still be on its silent first play
   priming.delete(a);
-  try { a.currentTime = 0; } catch (e) {}
+  // An ended player restarts on play(). Avoid a redundant seek while locked.
+  if (!a.ended && a.currentTime > 0) try { a.currentTime = 0; } catch (e) {}
+  const failed = mark && trackMark(a);
   const p = a.play();
-  if (p) p.catch((e) => log('sound "' + key + '" did not play: ' + e.name));
+  if (p) p.catch((e) => {
+    if (failed) failed();
+    log('sound "' + key + '" did not play: ' + e.name);
+  });
   bookLast();
   return a;
 }
