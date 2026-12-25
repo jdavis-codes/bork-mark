@@ -251,7 +251,7 @@ function trackMark(a) {
       a.load();
       toneEnded();
     }
-    resolve(reason);
+    resolve();
   };
   const timer = setTimeout(() => finish('timed out'), 2200);
   cancelMark = finish;
