@@ -58,6 +58,7 @@ export const DEFAULTS = {
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
   // The sound for each event: chime | soft | bell | click | none.
+  markOverAudio: false,          // iOS only: allow a second player during playback
   soundMark: 'chime',            // a bookmark
   soundSkip: 'chime',            // a skip from the headphones, watch or lock screen
   soundFigure: 'chime',          // reaching a picture or table

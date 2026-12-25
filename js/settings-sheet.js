@@ -5,7 +5,7 @@ import { log, logLines } from './log.js';
 import { chapterAt, cur, setMediaSession } from './player.js';
 import { runQueue } from './queue.js';
 import { requoteAll } from './quotes.js';
-import { retuneSounds } from './sounds.js';
+import { onIOS, retuneSounds } from './sounds.js';
 import { restartModel } from './speech.js';
 import { DEFAULTS, save, settings, state } from './state.js';
 import { clearLeftovers, leftovers, leftoverTitle } from './heal.js';
@@ -92,6 +92,8 @@ export function renderSettings() {
   renderCitePreview();
   $('sounds').checked = settings.sounds; $('figAlert').checked = settings.figAlert; $('figPause').checked = settings.figPause;
   $('figPauseRow').hidden = !settings.figAlert;
+  $('markOverAudioField').hidden = !onIOS;
+  $('markOverAudio').checked = settings.markOverAudio;
   $('soundOptions').hidden = !settings.sounds;
   for (const id of EVENT_SOUNDS) $(id).value = soundChoice(id);
   $('backwardLabel').textContent = settings.skipBack; $('forwardLabel').textContent = settings.skipFwd;
@@ -138,6 +140,7 @@ function readSettings() {
   if (!$('markPlace').disabled) settings.markPlace = $('markPlace').value === 'words' ? 'words' : 'cut';
   settings.citeTime = $('citeTime').checked;
   settings.citeTimeText = $('citeTimeText').value.trim() || DEFAULTS.citeTimeText;
+  settings.markOverAudio = $('markOverAudio').checked;
   settings.sounds = $('sounds').checked; settings.figAlert = $('figAlert').checked; settings.figPause = $('figPause').checked;
   for (const id of EVENT_SOUNDS) settings[id] = $(id).value;
   // Play the sound that was changed; after a change of loudness, the bookmark's.
