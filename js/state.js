@@ -58,7 +58,7 @@ export const DEFAULTS = {
   sounds: true,                  // short tones for bookmark, skip and figures
   soundVolume: 50,               // loudness of the tones, 10 to 100
   // The sound for each event: chime | soft | bell | click | none.
-  markOverAudio: true,           // iOS: mix the selected bookmark tone over the book
+  markOverAudio: true,           // iOS: play the selected cue during playback
   soundMark: 'chime',            // a bookmark
   soundSkip: 'chime',            // a skip from the headphones, watch or lock screen
   soundFigure: 'chime',          // reaching a picture or table
@@ -88,7 +88,7 @@ export const settings = state.settings = {
   capture: { ...DEFAULTS.capture, ...((state.settings || {}).capture || {}) },
 };
 // The old opt-in enabled a competing media player. Restore the selected
-// bookmark tone once with Web Audio. Sounds off and None still take priority.
+// bookmark tone once. Sounds off and None still take priority.
 if (!settings.markMix) { settings.markMix = 1; settings.markOverAudio = true; }
 // Finding quotes while locked began as off. It is now on for everyone, once: a copy that had it
 // off had never been asked, and may turn it off again in Settings.
