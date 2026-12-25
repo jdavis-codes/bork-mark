@@ -3,7 +3,7 @@
 
 import { detail, log } from './log.js';
 import { settings } from './state.js';
-import { audio, bookPaused } from './ui/dom.js';
+import { audio } from './ui/dom.js';
 
 // A mono PCM WAV file of n samples, 8 or 16 bits. Returns the buffer and a
 // view on it; the samples start at byte 44.
@@ -104,7 +104,7 @@ function voiceOf(key) {
   if (v === false) return 'none';
   return typeof v === 'string' ? v : settings.soundStyle || 'chime';
 }
-function toneData(notes, name) {
+function toneWav(notes, name) {
   const rate = 22050, gap = 0.03, voice = VOICES[name] || VOICES.chime;
   // Loudness 50 is the level the tones always had.
   const level = 0.6 * Math.max(10, Math.min(100, settings.soundVolume || 50)) / 100;
@@ -132,75 +132,26 @@ function toneData(notes, name) {
     }
     at += len + Math.floor(rate * gap);
   });
-  return { buf, rate };
-}
-function toneWav(notes, name) {
-  return new Blob([toneData(notes, name).buf], { type: 'audio/wav' });
+  return new Blob([buf], { type: 'audio/wav' });
 }
 const fx = {};
 export const onIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-// A second HTML player can leave the book clock running but the book
-// inaudible on iOS. Keep the book on its native player and send just the
-// short cue to Web Audio. Unlock once from Play, then handle interruptions
-// on each press (previously every other locked cue could be lost).
-let cueContext, cueNumber = 0;
-function unlockCue() {
-  if (cueContext && cueContext.state !== 'closed') return;
-  const Context = window.AudioContext || window.webkitAudioContext;
-  cueContext = new Context();
-  const ctx = cueContext;
-  ctx.onstatechange = () => detail('bookmark audio: ' + ctx.state);
-  ctx.resume().catch(e => log('bookmark audio unlock failed: ' + e.name));
+// Give the book time to resume before iOS sees the native cue end.
+let markMs = 0;
+function toneFor(key) {
+  const notes = SOUNDS[key], name = voiceOf(key);
+  if (!onIOS || key !== 'mark') return toneWav(notes, name);
+  const stretch = (VOICES[name] || VOICES.chime).stretch;
+  markMs = notes.reduce((ms, [, len]) => ms + len * stretch + 30, 0);
+  return toneWav([...notes, [0, 1000 / stretch]], name);
 }
-async function playCue() {
-  const n = ++cueNumber, started = Date.now();
-  try {
-    unlockCue();
-    const ctx = cueContext;
-    if (ctx.state !== 'running') {
-      detail('resuming bookmark audio from ' + ctx.state);
-      await ctx.resume();
-    }
-    // A locked context can resume only when the phone is unlocked again.
-    if (n !== cueNumber || Date.now() - started > 1500 || ctx.state !== 'running') {
-      detail('bookmark sound expired: ' + ctx.state);
-      return;
-    }
-    const { buf, rate } = toneData(SOUNDS.mark, voiceOf('mark'));
-    const pcm = new Int16Array(buf, 44);
-    const buffer = ctx.createBuffer(1, pcm.length, rate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < pcm.length; i++) samples[i] = pcm[i] / 32768;
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    // iOS may interrupt a running context as the tone starts. Resume the
-    // same source once. Never replay a backlog of old cues on unlock.
-    const resume = () => {
-      if (ctx.state !== 'interrupted' && ctx.state !== 'suspended') return;
-      ctx.removeEventListener('statechange', resume);
-      if (n === cueNumber && !bookPaused() && Date.now() - started < 1500) {
-        detail('resuming interrupted bookmark sound');
-        ctx.resume().catch(e => log('bookmark resume failed: ' + e.name));
-      }
-    };
-    ctx.addEventListener('statechange', resume);
-    const expiry = setTimeout(() => {
-      ctx.removeEventListener('statechange', resume);
-      source.disconnect();
-      source.stop();
-      detail('bookmark sound timed out: ' + ctx.state);
-    }, 1500);
-    source.onended = () => {
-      clearTimeout(expiry);
-      ctx.removeEventListener('statechange', resume);
-      source.disconnect();
-      detail('bookmark sound ended: ' + ctx.state);
-      toneEnded();
-    };
-    source.start();
-    detail('bookmark sound started: ' + ctx.state);
-  } catch (e) { log('bookmark sound failed: ' + e.name); }
+export function bookmarkCue() {
+  if (!settings.sounds || !settings.markOverAudio || voiceOf('mark') === 'none') return null;
+  const player = readySound('mark');
+  priming.delete(player);
+  player.muted = false;
+  try { player.currentTime = 0; } catch (e) {}
+  return { player, ms: markMs };
 }
 let fxReady = false;
 // The lock screen is drawn from one of the page's players, and after a tone has played it is drawn
@@ -233,13 +184,10 @@ function bookLast() {
 const priming = new Set();
 export function primeSounds() {
   if (!settings.sounds) return;
-  if (onIOS && settings.markOverAudio && voiceOf('mark') !== 'none') {
-    try { unlockCue(); } catch (e) { log('bookmark audio unavailable: ' + e.name); }
-  }
   if (fxReady) return;
   fxReady = true;
   for (const key of Object.keys(SOUNDS)) {
-    const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key))))));
+    const a = fx[key] || (fx[key] = made(new Audio(URL.createObjectURL(toneFor(key)))));
     a.preload = 'auto';
     a.muted = true;
     priming.add(a);
@@ -265,7 +213,7 @@ export function retuneSounds(preview) {
   for (const key of Object.keys(SOUNDS)) {
     const a = fx[key] || (fx[key] = made(new Audio()));
     if (a.src) URL.revokeObjectURL(a.src);
-    a.src = URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)));
+    a.src = URL.createObjectURL(toneFor(key));
     a.preload = 'auto'; a.muted = false;
   }
   fxReady = false;   // the silent first play happens again at the next press of play
@@ -274,7 +222,7 @@ export function retuneSounds(preview) {
 // Makes a sound's player ahead of its first use, so that use does not wait for it to load.
 export function readySound(key) {
   if (fx[key]) return fx[key];
-  const a = fx[key] = made(new Audio(URL.createObjectURL(toneWav(SOUNDS[key], voiceOf(key)))));
+  const a = fx[key] = made(new Audio(URL.createObjectURL(toneFor(key))));
   a.preload = 'auto'; a.load();
   return a;
 }
@@ -283,11 +231,6 @@ export function readySound(key) {
 // the player's "playing" event.
 export function sound(key) {
   if (!settings.sounds || voiceOf(key) === 'none') return;
-  if (key === 'mark' && onIOS && !bookPaused()) {
-    if (settings.markOverAudio) playCue();
-    else detail('bookmark sound skipped during iOS playback');
-    return;
-  }
   const a = readySound(key);
   a.muted = false;   // it may still be on its silent first play
   priming.delete(a);

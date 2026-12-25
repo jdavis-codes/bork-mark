@@ -1,9 +1,8 @@
 // Bookmarks: making one, and the Bookmarks sheet with a card for each.
 
-import { chapterAt, chapterOutline, cur, play, seek, watchBookmark } from './player.js';
+import { chapterAt, chapterOutline, confirmBookmark, cur, play, seek } from './player.js';
 import { runQueue } from './queue.js';
 import { requote, shareText } from './quotes.js';
-import { sound } from './sounds.js';
 import { save, settings } from './state.js';
 import { trashMark } from './trash.js';
 import { endTrim, paintTrim, pinIcon, sheetHost, startTrim, trim, trimEditor } from './trim.js';
@@ -28,8 +27,7 @@ export function addMark() {
   const t = bookTime() || cur.book.position || 0;
   cur.book.marks.unshift({ id: crypto.randomUUID(), t, created: now, status: 'pending', fresh: true });   // fresh: new until looked over (wall.js)
   log('bookmark at ' + fmt(t));
-  watchBookmark();
-  sound('mark');
+  confirmBookmark();
   save(true);
   renderMarks();
   toast('Bookmarked ' + fmt(t));
@@ -50,7 +48,7 @@ export function addTextMark(at, end, t) {
   requote(m, cur.text);
   cur.book.marks.unshift(m);
   log('bookmark from search at ' + fmt(t));
-  sound('mark');
+  confirmBookmark();
   save(true);
   renderMarks();
 }

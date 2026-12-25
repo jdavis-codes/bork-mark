@@ -31,9 +31,13 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 
 On an iPhone the book went silent after a bookmark even though its clock advanced, readyState stayed at 4 and the lock screen showed the book. Skipping the bookmark tone prevented the problem. The earlier fixes restored lock-screen metadata after a tone (80ce3d0) and muted tones during setup (bae8725). Both still started a second media player on a bookmark.
 
-During iOS playback, `js/sounds.js` now sends the selected bookmark cue through Web Audio and leaves the book on its native player. Earlier Web Audio experiments missed alternating locked tones. Check for interruptions both before and during the cue. Never fall back to the second player during narration.
+In dev.199, iOS interrupted a Web Audio cue 14 ms after it started while locked and rejected resume with InvalidStateError. The book's clock also froze on locking, before a bookmark. A suspended context in desktop WebKit did not reproduce that restriction.
 
-`tests/bookmark-playback.js` simulates a hidden page and a suspended context. On hardware, also listen through several locked bookmarks with the headset button, checking for a cue each time, continuous speech and working lock-screen controls. A moving clock alone cannot establish audible playback.
+Switching the book player's source to the cue and back also failed testing. WebKit on Linux rejected a previously playable 216 MiB M4B on reload, even with a fresh URL. Keep the audiobook loaded.
+
+During iOS playback, `confirmBookmark` waits for the native tone player to start, briefly pauses the book and requests narration again during the tone's silent tail. The book keeps its source, position and speed. A refused tone leaves it running. An explicit pause or seek cancels the handoff.
+
+`tests/bookmark-playback.js` exercises a simulated hidden page. On hardware, listen through several locked bookmarks with the headset button, checking for a cue each time, no missing words and working lock-screen controls. A moving clock alone cannot establish audible playback.
 
 ## Desktop reader
 

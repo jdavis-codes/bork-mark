@@ -12,7 +12,10 @@ export function setHeld(t) { held = t; }
 export function setPlacing(t) { placing = t; }
 export const holding = () => held != null;
 export const bookTime = () => (held != null ? held : placing != null ? placing : audio.currentTime);
-export const bookPaused = () => held != null || audio.paused;
+// During a bookmark sound, Pause still means stop the listening session.
+let cuePlaying = false;
+export function setCuePlaying(on) { cuePlaying = on; }
+export const bookPaused = () => held != null || (audio.paused && !cuePlaying);
 
 // ---------- small helpers ----------
 export const fmt = (s) => {
