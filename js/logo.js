@@ -3,7 +3,7 @@
 
 import { newBorky } from './borky.js';
 import { readySound, sound } from './sounds.js';
-import { $, audio } from './ui/dom.js';
+import { $, audio, bookPaused } from './ui/dom.js';
 
 // People who ask for less motion get the plain drawing: no state class at all.
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -18,7 +18,7 @@ let asleep = false;
 const busy = new Set();          // those in the middle of an entrance or a bark
 function settle() {
   if (still.matches) return;
-  const mood = asleep ? 'sleep' : audio.paused ? 'idle' : 'playing';
+  const mood = asleep ? 'sleep' : bookPaused() ? 'idle' : 'playing';
   for (const b of [logo, cover]) if (!busy.has(b) && !b.classList.contains(mood)) b.setAttribute('class', 'borky ' + mood);
 }
 function act(b, classes, ms) {

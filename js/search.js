@@ -11,7 +11,7 @@ import { save } from './state.js';
 import { entryAt, pageNumber } from './text/book.js';
 import { findMatches, paragraphAround, snippet } from './text/search.js';
 import { $, el, fmt, icon, tabState, toast } from './ui/dom.js';
-import { closeSheet } from './ui/sheets.js';
+import { closeSheet, openSheet } from './ui/sheets.js';
 
 const SHOWN = 50;        // results drawn at first; "Show more" adds this many again
 const KEEP = 12;         // recent searches kept per book
@@ -129,7 +129,7 @@ async function act(h, what) {
 
 $('searchBtn').addEventListener('click', () => {
   if (searched !== cur.book) { searched = cur.book; $('searchInput').value = ''; }
-  $('searchDlg').showModal();
+  openSheet($('searchDlg'));
   $('searchInput').focus();
   if (!$('searchInput').value) run(); else $('searchDlg').scrollTop = 0;
 });

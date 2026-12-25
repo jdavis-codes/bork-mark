@@ -5,7 +5,8 @@ import { renderLibrary } from './library.js';
 import { log } from './log.js';
 import { addMark } from './marks.js';
 import { chapterAt, cur, pause, play } from './player.js';
-import { $, audio, calm, fmt, setFill, setText } from './ui/dom.js';
+import { settings } from './state.js';
+import { $, bookPaused, bookTime, calm, fmt, setFill, setText, writes } from './ui/dom.js';
 import { refitScrolls, setScroll } from './ui/marquee.js';
 import { swipeDown } from './ui/sheets.js';
 
@@ -26,8 +27,10 @@ export const afterMotion = (fn) => motion.then(() => setTimeout(fn, 0));
 // player's own cover starts exactly over it and flies into place, so it is the
 // one image, already drawn, all the way. Only transforms move.
 const RISE = 380, RISE_CURVE = 'cubic-bezier(0.2, 0.85, 0.25, 1)';
+// On a wide screen (the desk) the library and the player are one frame, and one simply takes the other's place.
+const desk = window.matchMedia('(min-width: 1000px) and (min-height: 560px)');
 export function openPlayer(show, from) {
-  if (calm.matches) { show(); return; }
+  if (calm.matches || desk.matches) { show(); return; }
   const player = $('player'), cover = $('cover'), under = [$('library'), $('libFoot')];
   const fromMini = from === $('miniCover');
   const start = fromMini ? $('mini').getBoundingClientRect().top : window.innerHeight;
@@ -170,7 +173,7 @@ export function showLibrary() {
   $('backBtn').addEventListener('click', () => {
     if (state !== 'idle') return;
     begin();
-    if (calm.matches) done(true); else glide(1);
+    if (calm.matches || desk.matches) done(true); else glide(1);
   });
   swipeDown(player, {
     slop: 10,
@@ -195,18 +198,60 @@ export function renderMini() {
   $('mini').hidden = !show;
   document.body.classList.toggle('has-mini', show);
   if (!show) return;
-  const b = cur.book, t = audio.currentTime || b.position || 0, c = chapterAt(b, t);
+  const b = cur.book, t = bookTime() || b.position || 0, c = chapterAt(b, t);
   setScroll($('miniTitle'), b.title);
   setText($('miniTime'), fmt(t) + (c.count > 1 ? ' ·' : ''));   // the chapter keeps its own gap
   setScroll($('miniChap'), c.count > 1 ? c.title : '');
   // with no cover, the image has no src and shows Borky instead (see --nocover)
   if (cur.coverUrl && $('miniCover').getAttribute('src') !== cur.coverUrl) $('miniCover').src = cur.coverUrl;
   else if (!cur.coverUrl && $('miniCover').hasAttribute('src')) $('miniCover').removeAttribute('src');
-  setFill($('miniFill'), t / (b.duration || 1));
+  // the same stretch as the lock screen's bar (settings.lockBar): the chapter, or the whole book
+  const s = miniSpan(b, t);
+  setFill($('miniFill'), (t - s.start) / s.length);
+}
+// What the mini player's bar spans at the book's place `t`, as the lock screen's does (barSpan in player.js).
+export function miniSpan(b, t) {
+  const whole = b.duration || 1, c = chapterAt(b, Math.min(t, whole));
+  return settings.lockBar === 'chapter' && c.count > 1 ? { start: c.start, length: Math.max(1, Math.min(c.end, whole) - c.start), chapter: c.i } : { start: 0, length: whole, chapter: -1 };
 }
 $('miniOpen').addEventListener('click', () => openPlayer(showPlayer, $('miniCover')));
 $('miniMark').addEventListener('click', () => addMark());
 $('miniPlay').addEventListener('click', () => {
-  log('screen: ' + (audio.paused ? 'play' : 'pause') + ' (mini player)');
-  if (audio.paused) play(); else pause();
+  log('screen: ' + (bookPaused() ? 'play' : 'pause') + ' (mini player)');
+  if (bookPaused()) play(); else pause();
 });
+
+// On a phone the mini player sits just above the keyboard, over what is being written: it is put
+// away while a text field in the page has the keyboard (a note or the search in the library), and
+// comes back when the field is left. Not on a wide screen, where it is the bar and nothing is covered.
+document.addEventListener('focusin', (e) => { if (writes(e.target) && !e.target.closest('dialog')) document.documentElement.classList.add('typing'); });
+document.addEventListener('focusout', () => setTimeout(() => { if (!writes(document.activeElement)) document.documentElement.classList.remove('typing'); }, 0));
+
+// The library's foot (the mini player) is fixed to the bottom of the screen. iOS can go on reporting a
+// visible area a keyboard's height short with no keyboard up (seen in the Home Screen app, 2026-12-11:
+// "visible 509 at 335" on an 844 px screen, after the app came back on screen), and lays out what is
+// fixed to the bottom against that, a third of the way up the page. Whenever it is out of place with no
+// field to type in, it is moved back down by the difference (--fixdrop, used by the foot and the
+// floating Mark these as seen), and back again once iOS has it right; the log says so once a sitting.
+let footTold = false, footQueued = false;
+function placeFoot() {
+  footQueued = false;
+  const foot = $('libFoot'), root = document.documentElement;
+  if (foot.hidden) return;
+  const was = parseFloat(root.style.getPropertyValue('--fixdrop')) || 0;
+  const natural = foot.getBoundingClientRect().bottom - was;               // where it is laid out, without the fix
+  const drop = writes(document.activeElement) ? 0 : Math.max(0, Math.round(innerHeight - natural));
+  if (Math.abs(drop - was) < 2) return;
+  root.style.setProperty('--fixdrop', drop + 'px');
+  if (drop && !footTold) {
+    footTold = true;
+    const vv = window.visualViewport;
+    log('library foot was ' + drop + ' px up from the bottom, moved back down (window ' + innerHeight + ', visible ' + (vv ? Math.round(vv.height) + ' at ' + Math.round(vv.offsetTop) : '?') + ', scrolled ' + Math.round(scrollY) + ')');
+  }
+}
+const queueFoot = () => { if (!footQueued) { footQueued = true; requestAnimationFrame(placeFoot); } };
+addEventListener('scroll', queueFoot, { passive: true });
+addEventListener('resize', queueFoot);
+if (window.visualViewport) { visualViewport.addEventListener('resize', queueFoot); visualViewport.addEventListener('scroll', queueFoot); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(queueFoot, 400); });
+document.addEventListener('focusout', () => setTimeout(queueFoot, 300));

@@ -1,10 +1,10 @@
 // Versions: reloading, noticing and moving to a newer build, and the switch between the
 // released and development copies.
 
-import { flushLog, log } from './log.js';
+import { flushLog, leaving, log } from './log.js';
 import { cur } from './player.js';
 import { save } from './state.js';
-import { $, audio, el } from './ui/dom.js';
+import { $, bookPaused, bookTime, el } from './ui/dom.js';
 import { BUILD, CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 
 // A home-screen app has no reload button, so Settings provides one. It asks
@@ -12,7 +12,7 @@ import { BUILD, CHANNEL, COMMIT, SOURCE, VERSION } from './version.js';
 $('appReload').addEventListener('click', async () => {
   $('appReload').disabled = true;
   log('reloading (Reload app)');
-  if (cur) { cur.book.position = audio.currentTime || cur.book.position; save(true); }
+  if (cur) { cur.book.position = bookTime() || cur.book.position; save(true); }
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.update();
@@ -71,7 +71,7 @@ async function showChannelSwitch() {
 }
 for (const id of ['settingsBtn', 'settingsBtn2']) $(id).addEventListener('click', showChannelSwitch);
 $('channelSwitch').addEventListener('click', () => {
-  if (cur) { cur.book.position = audio.currentTime || cur.book.position; save(true); }
+  if (cur) { cur.book.position = bookTime() || cur.book.position; save(true); }
   flushLog();
   location.href = OTHER.dir;
 });
@@ -82,10 +82,11 @@ export async function autoUpdate() {
   try {
     const latest = await latestBuild();
     if (latest === BUILD || sessionStorage.getItem('borkmark.reloadedFor') === latest) return;
-    if (!audio.paused || document.querySelector('dialog[open]')) return;
+    if (!bookPaused() || document.querySelector('dialog[open]')) return;
     sessionStorage.setItem('borkmark.reloadedFor', latest);
     log('updating to build ' + latest);
-    if (cur) { cur.book.position = audio.currentTime || cur.book.position; save(true); }
+    leaving('for an update to build ' + latest);
+    if (cur) { cur.book.position = bookTime() || cur.book.position; save(true); }
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.update().catch(() => {});
     location.reload();

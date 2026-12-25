@@ -3,6 +3,7 @@
 
 import { transcribeAround } from './audio/listen.js';
 import { naming } from './chapter-names.js';
+import { jumpWords } from './jumps.js';
 import { crumb, log } from './log.js';
 import { chapterAt, cur, pause, seek } from './player.js';
 import { queueBusy, runQueue } from './queue.js';
@@ -12,16 +13,16 @@ import { chapterNumber, outline, sameChapter } from './sources/extras.js';
 import { byWords, canWork, save, settings } from './state.js';
 import { stored } from './storage.js';
 import { entryAt, findInBook } from './text/book.js';
-import { $, audio, el, fmt, icon, tabState, toast } from './ui/dom.js';
+import { $, bookPaused, bookTime, el, fmt, icon, tabState, toast } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
-import { figureName, openFigure } from './viewer.js';
+import { figureName, figurePage, figureTable, openFigure } from './viewer.js';
 
 // To chime or pause at a picture, the app has to know which part of the text
 // is being read. It keeps "anchors", moments where audio time and text
 // position are both known: every bookmark that found its quote is one, and
 // while this feature is on the app also listens to a few seconds of the book
 // now and then to add more. Between anchors it assumes a steady reading pace.
-function anchorList() {
+export function anchorList() {
   const b = cur.book, starts = cur.text.starts, list = (b.anchors || []).map(([t, at]) => ({ t, at }));
   for (const m of b.marks) if (m.loc && starts.length) list.push({ t: m.t, at: starts[Math.min(m.loc[1], starts.length - 1)] });
   return list.sort((x, y) => x.t - y.t);
@@ -29,7 +30,7 @@ function anchorList() {
 // Characters of text read per second of audio around time t. Taken from the
 // nearest pair of anchors when there is one; otherwise from the whole book if
 // that gives a believable figure, and failing that an ordinary reading speed.
-function pace(list, t) {
+export function pace(list, t) {
   let best = null;
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], z = list[i], rate = (z.at - a.at) / (z.t - a.t);
@@ -41,7 +42,7 @@ function pace(list, t) {
   const whole = cur.text.text.length / (cur.book.duration || 1);
   return whole > 9 && whole < 25 ? whole : 15;
 }
-function textAt(t, list) {
+export function textAt(t, list) {
   if (!list.length) return null;
   let lo = null, hi = null;
   for (const a of list) { if (a.t <= t) lo = a; else { hi = a; break; } }
@@ -59,7 +60,7 @@ const PROBE_NEAR = 40;        // …and when a figure is coming up within the ne
 export let probing = false, probeRest = 0;
 
 // The audio time at which a place in the text is read, judged from the anchors.
-function timeAt(at, list) {
+export function timeAt(at, list) {
   if (!list.length) return null;
   const byText = [...list].sort((x, y) => x.at - y.at);
   let lo = null, hi = null;
@@ -119,6 +120,12 @@ export function estimateTime(at) {
   const list = anchorList();
   return list.length ? Math.max(0, timeAt(at, list)) : cur.book.duration * at / cur.text.text.length;
 }
+// Where a figure is in the audio, in words (jumpWords): the time it was reached or placed at, or
+// else a guess from the places known, marked ~ (going there listens for the exact place).
+export function figureWhere(i) {
+  const known = reached.has(i), w = jumpWords(known ? reached.get(i) : estimateTime(cur.meta.figures[i].at));
+  return { at: (known ? '' : '~') + w.at, from: w.from };
+}
 export async function jumpToFigure(i) {
   const mine = cur, f = mine && mine.meta.figures[i];
   if (!f) return;
@@ -160,9 +167,9 @@ const chapterOf = (at, list) => entryAt(list, at) || entryAt(cur.meta.toc, at);
 // the place in the text when that is known, otherwise by matching the audio
 // chapter's name to the contents.
 function sectionNow(list) {
-  const est = cur.text ? textAt(audio.currentTime, anchorList()) : null;
+  const est = cur.text ? textAt(bookTime(), anchorList()) : null;
   if (est != null) { const sec = chapterOf(est, list); return sec ? sec.label : null; }
-  const c = chapterAt(cur.book, audio.currentTime || cur.book.position || 0);
+  const c = chapterAt(cur.book, bookTime() || cur.book.position || 0);
   const match = c.count > 1 ? list.find((e) => sameChapter(c.title, e.label)) : null;
   return match ? match.label : null;
 }
@@ -173,7 +180,7 @@ export function renderFigList() {
   const box = $('figList'), figs = cur.meta.figures, chapters = chapterEntries(), now = sectionNow(chapters);
   box.textContent = '';
   $('figStatus').textContent = '';
-  const est = cur.text ? textAt(audio.currentTime, anchorList()) : null;
+  const est = cur.text ? textAt(bookTime(), anchorList()) : null;
   let nextOne = null, listening = null, group = null, name = null;
   // Chapters inside a part are set in, under the part's name when the part has no figures itself.
   const used = [...new Set(figs.map((f) => { const sec = chapterOf(f.at, chapters); return sec ? sec.label : null; }).filter(Boolean))];
@@ -190,13 +197,27 @@ export function renderFigList() {
       group = el('ol');
       section.append(head, group); box.append(section);
     }
-    const li = el('li'), view = el('button', 'figrow'), text = el('span', 'figtext');
-    text.append(el('span', 'figcap', figureName(f, i)), el('span', 'muted', f.kind === 'table' ? 'Table' : 'Picture'));
-    view.append(text);
+    // a small picture (a table: a grid drawn in its place), the name, and the printed page when known
+    const li = el('li'), view = el('button', 'figrow'), text = el('span', 'figtext'), thumb = el('span', 'figthumb' + (f.kind === 'table' ? ' table' : ''));
+    if (f.kind === 'table') thumb.append(tableMini(f));
+    else {
+      const mine = cur;
+      stored(mine.book.id, 'img-' + f.img).then((file) => {
+        if (!file || cur !== mine || !thumb.isConnected) return;
+        const img = el('img'), url = URL.createObjectURL(file);
+        figUrls.push(url); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = url;
+        thumb.append(img);
+      });
+    }
+    const page = figurePage(i);
+    text.append(el('span', 'figcap', figureName(f, i)), el('span', 'muted', (f.kind === 'table' ? 'Table' : 'Picture') + (page ? ' · p. ' + page : '')));
+    view.append(thumb, text);
     view.addEventListener('click', () => openFigure(i));
-    const go = el('button', 'round');
-    go.setAttribute('aria-label', 'Go to this in the audio');
-    go.append(icon('M7 5v14l11-7z'));
+    // where it is in the audio and how far from here, so going there is no surprise
+    const go = el('button', 'figgo'), w = figureWhere(i), at = el('b', '', w.at);
+    go.setAttribute('aria-label', 'Go to this in the audio, at ' + w.at + ' (' + w.from + ')');
+    at.prepend(icon('M7 5v14l11-7z'));
+    go.append(at, el('span', 'muted', w.from));
     go.addEventListener('click', () => jumpToFigure(i));
     li.append(view, go);
     if (est != null && nextOne == null && f.at > est) { nextOne = li; li.classList.add('upnext'); }
@@ -204,14 +225,17 @@ export function renderFigList() {
   });
   return nextOne || listening;
 }
-// The same figures as small pictures. Tables have no picture, so they show their name.
+// A table drawn small, for where a picture would go: the table itself, scaled down in CSS (.tablemini).
+function tableMini(f) { const box = el('span', 'tablemini'); box.setAttribute('aria-hidden', 'true'); box.inert = true; box.append(figureTable(f)); return box; }
+// The same figures as small pictures. A table has no picture, so it is drawn small.
 let figUrls = [];
 export function renderFigGrid() {
   const grid = $('figGrid'), figs = cur.meta.figures, mine = cur;
   if (grid.childElementCount === figs.length) return;
   grid.textContent = '';
   figs.forEach((f, i) => {
-    const cell = el('button', 'excell'), frame = el('span', 'exthumb', f.kind === 'table' ? 'Table' : '');
+    const cell = el('button', 'excell'), frame = el('span', 'exthumb');
+    if (f.kind === 'table') frame.append(tableMini(f));
     cell.setAttribute('aria-label', figureName(f, i));
     cell.append(frame, el('span', 'muted', String(i + 1)));
     cell.addEventListener('click', () => openFigure(i));
@@ -230,6 +254,26 @@ export function clearFigures() {
   for (const u of figUrls) URL.revokeObjectURL(u);
   figUrls = [];
   $('figList').textContent = ''; $('figGrid').textContent = '';
+}
+// Hears the audio around time t and finds it in the text: the character position read at t, or
+// null when it can't be found here or other listening is under way (it waits its turn, never
+// overlapping). For the text beside the player (follow.js), which keeps what it hears to itself.
+export async function listenAt(t) {
+  if (probing || queueBusy || naming || !cur || !cur.source || !cur.text || modelState === 'failed') return null;
+  probing = true;
+  const mine = cur;
+  try {
+    await warmModel();
+    const r = await transcribeAround(mine.source, t, 8, 3, transcribe, crumb, byWords());
+    const loc = cur === mine ? findInBook(mine.text, r.words, r.split) : null;
+    return loc && mine.text.starts.length ? mine.text.starts[Math.min(loc.split, mine.text.starts.length - 1)] : null;
+  } catch (err) {
+    return null;
+  } finally {
+    crumb(null);
+    probing = false;
+    runQueue();
+  }
 }
 async function probe(t) {
   if (probing || queueBusy || naming || !canWork() || !cur.source || modelState === 'failed' || Date.now() < probeRest) return;
@@ -262,8 +306,8 @@ const reached = new Map();    // figure index -> audio time it was announced at
 export function trackFigures() {
   if (Date.now() - trackChecked < 2000) return;
   trackChecked = Date.now();
-  if (!cur || !settings.figAlert || !cur.text || !cur.meta.figures.length || audio.paused) return;
-  const t = audio.currentTime, list = anchorList(), est = textAt(t, list), figs = cur.meta.figures;
+  if (!cur || !settings.figAlert || !cur.text || !cur.meta.figures.length || bookPaused()) return;
+  const t = bookTime(), list = anchorList(), est = textAt(t, list), figs = cur.meta.figures;
   const gap = list.reduce((best, a) => Math.min(best, Math.abs(a.t - t)), Infinity);
   const next = est == null ? null : figs.find((f) => f.at > est);
   const soon = !!next && (next.at - est) / pace(list, t) < 90;
@@ -283,7 +327,7 @@ export function trackFigures() {
 }
 function reachFigure(i) {
   const f = cur.meta.figures[i], what = (f.kind === 'table' ? 'Table' : 'Picture') + (f.cap ? ': ' + f.cap : '');
-  log('figure reached at ' + fmt(audio.currentTime) + ': ' + what.slice(0, 60));
+  log('figure reached at ' + fmt(bookTime()) + ': ' + what.slice(0, 60));
   sound('figure');
   if (settings.figPause) pause();
   pendingFigure = i;

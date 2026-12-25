@@ -10,9 +10,9 @@ export function passage(book, loc) {
   let z = ends[Math.max(0, Math.min(loc.end, n) - 1)];
   const mid = loc.split >= n ? text.length : starts[loc.split];
   const back = text.slice(Math.max(0, a - 300), a);
-  const m = back.match(/[\s\S]*[.!?…]["”’)]*\s+|[\s\S]*\n/);
+  const m = back.match(/[\s\S]*[.!?…]["”’)]*(?:\d{1,3})?\s+|[\s\S]*\n/);
   if (m) a = a - back.length + m[0].length;
-  const fwd = text.slice(z, z + 300).match(/^[^\n]*?[.!?…]["”’)]*(?=\s|$)/);
+  const fwd = text.slice(z, z + 300).match(/^[^\n]*?[.!?…]["”’)]*(?:\d{1,3})?(?=\s|$)/);
   if (fwd) z += fwd[0].length;
   return { before: text.slice(a, Math.max(a, mid)), after: text.slice(Math.max(a, mid), Math.max(mid, z)) };
 }
@@ -82,13 +82,14 @@ export function sentencesIn(text, from, to) {
     if (/\S/.test(text.slice(start, end))) {
       // one paragraph: break after . ! ? … (and any closing quotes) when a new sentence clearly begins
       let s = start;
-      const stopper = /[.!?…]+["”’)\]]*\s+/g;
+      const stopper = /[.!?…]+["”’)\]]*(?:\d{1,3}|[¹²³⁰-⁹]{1,3})?\s+/g;   // a footnote's number may follow: '."1 Yudkowsky'
       stopper.lastIndex = start;
       for (let m; (m = stopper.exec(text)) && m.index < end;) {
         const next = m.index + m[0].length;
         if (next >= end) break;
         const lead = text.slice(Math.max(s, m.index - 5), m.index + 1);
-        if (ABBREVIATION.test(lead) || /[\p{Ll}]/u.test(text[next])) continue;   // "Mr. Ford", "U. S.", or the sentence carries on in lower case
+        if (ABBREVIATION.test(lead) || /[\p{Ll}]/u.test(text[next])) continue;
+        if (/\d\s*$/.test(m[0]) && /\d/.test(text[m.index - 1])) continue;   // a number ("3.14 is"), not a footnote   // "Mr. Ford", "U. S.", or the sentence carries on in lower case
         out.push({ a: s, b: m.index + m[0].trimEnd().length, p });
         s = next;
       }
