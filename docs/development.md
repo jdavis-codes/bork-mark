@@ -27,6 +27,14 @@ python3 -m http.server 8765   # then open http://localhost:8765/
 | `worker/` | The Cloudflare Worker that passes feedback on to GitHub (see [The worker](#the-worker)); not part of the published site |
 | `buttons.html`, `tests.html`, `stream.html` | Test pages: media buttons; alignment and which audio formats the browser plays; playing straight from a Drive folder |
 
+## Bookmark sounds on iOS
+
+On an iPhone the book went silent after a bookmark even though its clock advanced, readyState stayed at 4 and the lock screen showed the book. Skipping the bookmark tone prevented the problem. The earlier fixes restored lock-screen metadata after a tone (80ce3d0) and muted tones during setup (bae8725). Both still started a second media player on a bookmark.
+
+During iOS playback, `js/sounds.js` now sends the selected bookmark cue through Web Audio and leaves the book on its native player. Earlier Web Audio experiments missed alternating locked tones. Check for interruptions both before and during the cue. Never fall back to the second player during narration.
+
+`tests/bookmark-playback.js` simulates a hidden page and a suspended context. On hardware, also listen through several locked bookmarks with the headset button, checking for a cue each time, continuous speech and working lock-screen controls. A moving clock alone cannot establish audible playback.
+
 ## Desktop reader
 
 The text beside the player scrolls through the whole book. `js/desk/reader.js` splits it at paragraph boundaries. It keeps the visible blocks and a block on either side, with empty blocks holding the space of the rest. Heights are estimated until measured. `js/desk/passage.js` draws each block, using the original book offsets for sentences, pages, pictures and bookmarks. `js/follow.js` tracks the audio and highlights the current sentence. Scrolling by hand leaves playback alone until Back or a seek resumes following. The quote margin in `js/desk/layout.js` shares the text's scroll container.
