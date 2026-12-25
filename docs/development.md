@@ -37,9 +37,11 @@ Switching the book player's source to the cue and back also failed testing. WebK
 
 In dev.200, pausing narration for the duration of the bark failed too. iOS accepted play(), but the bark only became audible on unlock and the book clock froze. A resolved play() promise is insufficient evidence that the tone has played.
 
-The native tone now plays alongside the book again. On iOS the bookmark is saved immediately, and the queue waits for the tone to end before starting the new quote's audio work. A 2.2 second timeout mutes and resets a stuck tone so it cannot start on unlock. The development log records elapsed time and the tone's playback position.
+In dev.201 the native tone played alongside the book again. On iPhone two barks finished after about 1.37 seconds each, but the narration fell silent with the clock still moving and the audio session set to auto.
 
-`tests/bookmark-playback.js` exercises a simulated hidden page. On hardware, listen through several locked bookmarks with the headset button, checking for a cue each time, continuous speech, working controls and no delayed sound on unlock. A moving clock alone cannot establish audible playback.
+On iOS the player now requests the playback category when the session type is auto. After a completed bookmark sound, it seeks the loaded book back to the marked position to restart the decoder and repeat the words covered by the cue. Pause, seek, closing the book or a failed sound cancel that return. On iOS the bookmark is saved immediately, and the queue waits for the tone to end before starting the new quote's audio work. A 2.2 second timeout mutes and resets a stuck tone so it cannot start on unlock. The development log records elapsed time and the tone's playback position.
+
+`tests/bookmark-playback.js` exercises a simulated hidden page. On hardware, listen through several locked bookmarks with the headset button, checking for a cue each time, audible narration from the marked position, working controls and no delayed sound on unlock. A moving clock alone cannot establish audible playback.
 
 ## Desktop reader
 

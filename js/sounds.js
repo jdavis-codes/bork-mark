@@ -167,6 +167,14 @@ function bookLast() {
 // `sound` unmutes it and takes it out of `priming`, so a real tone asked for meanwhile is left alone.
 const priming = new Set();
 export function primeSounds() {
+  // Ask for the playback category before any of the short players starts.
+  // Leave an explicitly selected session (e.g. play-and-record) alone.
+  if (onIOS && navigator.audioSession?.type === 'auto') {
+    try {
+      navigator.audioSession.type = 'playback';
+      detail('audio session requested playback: ' + navigator.audioSession.type);
+    } catch (e) { detail('audio session refused playback: ' + e.name); }
+  }
   if (fxReady || !settings.sounds) return;
   fxReady = true;
   for (const key of Object.keys(SOUNDS)) {
@@ -243,7 +251,7 @@ function trackMark(a) {
       a.load();
       toneEnded();
     }
-    resolve();
+    resolve(reason);
   };
   const timer = setTimeout(() => finish('timed out'), 2200);
   cancelMark = finish;

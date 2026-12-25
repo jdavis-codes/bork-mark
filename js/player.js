@@ -13,7 +13,7 @@ import { runQueue } from './queue.js';
 import { afterMotion, renderMini, showPlayer } from './screens.js';
 import { loadShared } from './shared.js';
 import { checkSleep, setSleep, sleep } from './sleep.js';
-import { cancelBookmarkSound, onIOS, onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
+import { bookmarkSoundDone, cancelBookmarkSound, onIOS, onToneEnd, primeSounds, silenceUrl, sound } from './sounds.js';
 import { setQueueStatus } from './speech.js';
 import { save, settings, state } from './state.js';
 import { stored } from './storage.js';
@@ -284,7 +284,24 @@ export function play(tries = 0) {
 export function confirmBookmark() {
   if (!cur) return;
   watchBookmark();
-  if (!onIOS || settings.markOverAudio || bookPaused()) sound('mark');
+  if (!onIOS || bookPaused()) { sound('mark'); return; }
+  if (!settings.markOverAudio) return;
+  const mine = cur, at = bookTime();
+  if (!sound('mark') || !bookmarkSoundDone) return;
+  // On iOS a second player can leave narration silent even as the clock
+  // advances. Reposition the loaded decoder at the word the tone covered.
+  // Pause, seek and close cancel the tone and must always take precedence.
+  bookmarkSoundDone.then(reason => {
+    if (reason !== 'ended' || cur !== mine || !wantPlaying || bookPaused() || audio.ended
+        || audio.seeking || audio.readyState < 2 || audio.error) return;
+    const advance = audio.currentTime - at;
+    if (advance <= 0 || advance > 2.5 * audio.playbackRate) return;
+    try {
+      audio.currentTime = at;
+      detail('bookmark sound: returning to ' + at.toFixed(2) + ' s after ' + advance.toFixed(2) + ' s');
+      watchBookmark();
+    } catch (e) { log('bookmark return failed: ' + e.name); }
+  });
 }
 // Check through the first seconds of transcription. A healthy first tick
 // doesn't rule out a later freeze. Never start playback for a paused mark.
