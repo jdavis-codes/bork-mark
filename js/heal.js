@@ -16,14 +16,35 @@ import { found, KEY, NS, onSave, resolveMeta, save, state } from './state.js';
 import { store, stored } from './storage.js';
 
 const COPY = ['library', 'record.json'];   // a folder beside the books' own, in the same namespace
-let ready = false, timer = null;
-function keepCopy() {
-  clearTimeout(timer); timer = null;
+// Safari can refuse OPFS writes for an entire background session. Coalesce
+// changes during a write and back off failures without delaying localStorage.
+let ready = false, timer = null, writing = false, dirty = false, delay = 3000;
+function scheduleCopy() {
   if (!ready) return;
-  store('write', COPY[0], COPY[1], new Blob([JSON.stringify(state)], { type: 'application/json' })).catch((err) => log('copy of the library not kept: ' + ((err && err.message) || err)));
+  dirty = true;
+  if (!writing && !timer) timer = setTimeout(keepCopy, delay);
 }
-onSave(() => { if (ready && !timer) timer = setTimeout(keepCopy, 3000); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) keepCopy(); });
+async function keepCopy() {
+  clearTimeout(timer); timer = null;
+  if (!ready || writing) return;
+  writing = true;
+  dirty = false;
+  try {
+    await store('write', COPY[0], COPY[1], new Blob([JSON.stringify(state)], { type: 'application/json' }));
+    delay = 3000;
+  } catch (err) {
+    log('copy of the library not kept: ' + ((err && err.message) || err));
+    delay = Math.min(delay * 2, 60000);
+    dirty = true;
+  } finally {
+    writing = false;
+    if (dirty) scheduleCopy();
+  }
+}
+onSave(scheduleCopy);
+document.addEventListener('visibilitychange', () => {
+  if (timer && (document.visibilityState === 'hidden' || delay > 3000)) keepCopy();
+});
 
 // The folders of books on the device (this copy of the app's own: the two copies' are told apart by their names).
 async function bookFolders() {
