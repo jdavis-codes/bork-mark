@@ -6654,7 +6654,7 @@ index 1b26e4e..8b207c8 100644
  // source files has stand-ins: its tests answer Google's addresses themselves.
  const API_KEY = '' || (CHANNEL === 'local' ? 'local-key' : '');
 -const CLIENT_ID = '' || (CHANNEL === 'local' ? 'local-client' : '');
-+const CLIENT_ID = '' || (CHANNEL === 'local' ? 'local-client' : '');
++const CLIENT_ID = '[OAuth client ID]' || (CHANNEL === 'local' ? 'local-client' : '');
  // The narrowest permission: only files this app made, or that were opened with it.
  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
  const API = 'https://www.googleapis.com/drive/v3/', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -6718,7 +6718,7 @@ Check the key edits and whether develop has moved
 -const API_KEY = '' || (CHANNEL === 'local' ? 'local-key' : '');
 -const CLIENT_ID = '' || (CHANNEL === 'local' ? 'local-client' : '');
 +const API_KEY = 'AIzaSyCCJ-…' || (CHANNEL === 'local' ? 'local-key' : '');
-+const CLIENT_ID = '' || (CHANNEL === 'local' ?
++const CLIENT_ID = '[OAuth client ID]' || (CHANNEL === 'local' ?
 ```
 </details></tool-use>
 

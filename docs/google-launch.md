@@ -10,7 +10,7 @@ Use this checklist for a public, external app. Publishing opens access beyond th
 
 ## 2. Select the correct Google project
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and use the top project selector. Look for project number **[project number]**. Confirm the web client ID in Google Auth Platform → Clients matches `CLIENT_ID` in `js/drive.js` and `GOOGLE_CLIENT_ID` in `worker/wrangler.toml`. Keep the existing working client.
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and use the top project selector. Confirm the web client ID in Google Auth Platform → Clients matches the deployed player’s `js/drive.js`. Configure the same ID as the GitHub Actions repository variable `BORK_GOOGLE_CLIENT_ID` and the Cloudflare Worker secret `GOOGLE_CLIENT_ID` for both production and preview. The client ID is public in the deployed browser app. Keep the client secret only on the Worker. Keep the existing working client.
 2. In IAM & Admin → IAM, check that the account doing verification has Owner or Editor permissions. Use that same account for Search Console.
 3. Both versions currently use the same Google credentials. Google recommends separate testing and production projects. Plan a separate project for continued development, with its own Drive key, web client and matching preview Worker credentials. The path /dev/ cannot isolate OAuth origins. Keep production secrets out of the repo.
 

@@ -74,7 +74,7 @@ Every other branch is built as a preview, a second copy of the worker with an ad
 
 ### Keeping a Google sign-in
 
-A sign-in to Google made in the browser alone lasts an hour, after which a shared book's reader has to tap to sign in again. The worker can keep it going. For that it needs the secret of the Google client the app signs in with (the client ID in `js/drive.js`, and `GOOGLE_CLIENT_ID` in `wrangler.toml`):
+A sign-in to Google made in the browser alone lasts an hour, after which a shared book's reader has to tap to sign in again. The worker can keep it going. For that it needs the secret of the Google client the app signs in with (set the same public ID as the GitHub Actions variable `BORK_GOOGLE_CLIENT_ID` and the Worker secret `GOOGLE_CLIENT_ID` in production and preview):
 
 1. In the Google Cloud console, under APIs & Services, Credentials, open that OAuth client (it must be of the type Web application) and copy its client secret, or add a new one.
 2. In Cloudflare, add it to the worker as a secret named `GOOGLE_CLIENT_SECRET`: under Settings, Runtime variables and secrets, for Production, and again on each preview that should keep sign-ins (and under Previews Base, for previews made later).
@@ -121,7 +121,7 @@ The workflow runs `./stamp.sh`, which writes the version, a build number and the
 - an **API key**, restricted to the Drive API and to the site's address;
 - an **OAuth client ID** for a web application, with the site's address as an authorized JavaScript origin.
 
-Both are set at the top of `js/drive.js`. Neither is a secret: they are sent to every browser that opens the app, and the restrictions are what protect them. The copy run from the source files uses stand-ins, and its tests answer Google's addresses themselves.
+The API key is in `js/drive.js`. The Pages workflow inserts the client ID from `BORK_GOOGLE_CLIENT_ID` at deploy time. Neither is a secret: they are sent to every browser that opens the app, and the restrictions are what protect them. The copy run from the source files uses stand-ins, and its tests answer Google's addresses themselves.
 
 ## Pictures
 
