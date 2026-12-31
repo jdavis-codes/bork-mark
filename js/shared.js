@@ -933,7 +933,7 @@ export function joinCard(b, done) {
   card.append(head, text, row);
   const ask = (problem) => {
     head.textContent = 'Share your bookmarks too';
-    text.textContent = problem || 'Sign in to Google and your bookmarks go to the shared folder as you make them, for the other readers to see.';
+    text.textContent = problem || 'Sign in to sync automatically. Anyone with the link can see your bookmarks, notes, Google name, email, picture and any shared listening progress.';
     text.className = problem ? 'warn' : '';
     go.disabled = skip.disabled = false;
     row.replaceChildren(go, skip);

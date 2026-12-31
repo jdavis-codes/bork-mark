@@ -193,6 +193,9 @@
   /* Fills are full width and scaled from the left (set from script), so moving
      one is a compositor-only change instead of a relayout. */
   .bar > div { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+  .siteinfo { font-size: .9rem; line-height: 2; }
+  .siteinfo a { color: var(--accent); }
+  #emptyLib[hidden] + .siteinfo { display: none; }
   #emptyLib { margin-top: 24px; }
   #library .iconbtn { margin-right: -6px; }
   .note { margin-top: 14px; padding: 12px; border: 1px solid var(--warn); border-radius: 12px; font-size: 0.9rem; }
@@ -2161,6 +2164,7 @@
   <div id="addZone">
     <button id="addBtn" aria-label="Add a book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <p id="emptyLib" class="muted" hidden>No books yet. Add an M4B, M4A or MP3, and the EPUB if you have it, so bookmarks can quote the text.</p>
+    <nav class="siteinfo" aria-label="BorkMark information"><a href="about.html" target="_blank" rel="noopener">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of use</a></nav>
   </div>
 </main>
 
@@ -2504,6 +2508,11 @@
     </section>
 
     <section>
+      <h3>BorkMark</h3>
+      <nav class="siteinfo" aria-label="BorkMark information"><a href="about.html" target="_blank" rel="noopener">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of use</a></nav>
+    </section>
+
+    <section>
       <h3>Feedback</h3>
       <p id="feedbackNote" class="muted"></p>
       <div id="feedbackForm" class="field" hidden>
@@ -2646,6 +2655,8 @@
         <button id="shareRetry" class="chip" type="button" hidden>Check access</button>
       </div>
     </div>
+    <p class="muted">Only share books you have permission to distribute. Anyone with the link can download the book and see synced notes, Google names, emails, pictures and any shared progress.</p>
+    <nav class="siteinfo" aria-label="BorkMark information"><a href="about.html" target="_blank" rel="noopener">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of use</a></nav>
     <button id="shareGo" class="primary">Share this book…</button>
     <div id="shareLinks" class="linkpair">
       <button id="shareLink" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Send link</button>
@@ -2687,7 +2698,7 @@
           <p class="marknote">Good grief, Snoopy.</p>
         </div></div></li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 18.500a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 18.500M12 20.500v-8M9 15l3-3 3 3"/></svg>
-      <div><b>Yours go up as you make them</b><span>While you’re signed in to Google, about an hour. After that, tap the cloud to sign in again.</span>
+      <div><b>Yours go up as you make them</b><span>While signed in, changes sync automatically. This device can keep you signed in. If asked, tap the cloud to reconnect.</span>
         <div class="howshow pills" aria-hidden="true">
           <span class="syncpill quiet"><svg viewBox="0 0 24 24"><path d="M7.500 19a4.500 4.500 0 0 1-.6-8.960 5.500 5.500 0 0 1 10.700-.9A4.700 4.700 0 0 1 17 19z"/><path d="M9.500 14.500l2 2 3.500-3.500"/></svg>Synced</span>
           <svg class="then" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>

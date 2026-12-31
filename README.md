@@ -4,7 +4,7 @@
 
 **An audiobook player that turns bookmarks into quotes.**
 
-Press a button while you listen and BorkMark saves the place. It then finds the words you just heard in the book's text, so each bookmark becomes a quote you can trim, cite and share. It runs entirely in the browser, and your books stay on your device.
+Press a button while you listen and BorkMark saves the place. It then finds the words you just heard in the book's text, so each bookmark becomes a quote you can trim, cite and share. Playback and transcription run in your browser. Books stay on your device unless you choose to share them through Google Drive.
 
 **[Open BorkMark](https://bork.fyi)** · built for Safari on iPhone, installed to the Home Screen
 
