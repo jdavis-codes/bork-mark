@@ -8,6 +8,13 @@ const { ENGINE, BASE, FIX, OUT, open, addBook, saved, logLines, check, done } = 
 // checked by name and size, and adding a book from a folder the app made is left to Chromium.
 const BYTES = ENGINE !== 'webkit';
 
+async function agree(page) {
+  await page.waitForSelector('#consentDlg[open]');
+  check('sharing needs a fresh opt-in covering Google email and link recipients', await page.isDisabled('#consentGo') && !await page.isChecked('#consentCheck') && /Anyone with the link.*email address/s.test(await page.textContent('#consentDlg')));
+  await page.check('#consentCheck');
+  await page.click('#consentGo');
+}
+
 // A stand-in for Drive: folders of files in memory, answering the calls js/drive.js makes.
 function drive() {
   const worker = { keeps: false, takenBack: false, asked: [] };
@@ -174,6 +181,8 @@ function drive() {
   await page.click('#markSort'); await page.waitForSelector('#menu .menupeople');
   check('the Bookmarks menu lists the readers, all shown', (await page.$$eval('#menu .menupeople button', (l) => l.map((n) => n.textContent + ':' + n.getAttribute('aria-pressed')).join(' '))) === 'Mine:true Ana:true');
   await page.waitForTimeout(350); await page.screenshot({ path: OUT + '/shared-filter.png' });
+  // Measure at the final scale even if WebKit has only just started the menu animation.
+  await page.$eval('#menu', (n) => Promise.all(n.getAnimations().map((a) => a.finished)));
   const chipWas = await page.$eval('#menu .menupeople button:has-text("Ana")', (n) => ({ w: n.getBoundingClientRect().width, tick: getComputedStyle(n.querySelector('.yes')).display !== 'none', cross: getComputedStyle(n.querySelector('.no')).display !== 'none', picture: !!n.querySelector('.avatar') }));
   await page.click('#menu .menupeople button:has-text("Ana")'); await page.waitForTimeout(200);
   const chipNow = await page.$eval('#menu .menupeople button:has-text("Ana")', (n) => ({ w: n.getBoundingClientRect().width, tick: getComputedStyle(n.querySelector('.yes')).display !== 'none', cross: getComputedStyle(n.querySelector('.no')).display !== 'none' }));
@@ -204,7 +213,10 @@ function drive() {
   const head = await page.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), h = document.querySelector('#marksDlg .markshead').getBoundingClientRect(); return { pill: Math.round(r('marksSync').width), right: r('marksClose').right <= h.right + 1, title: Math.round(document.querySelector('#marksDlg h2').getBoundingClientRect().width) }; });
   check('the pill and the other buttons fit in the heading', head.right && head.pill > 80 && head.title > 60, JSON.stringify(head));
   await page.$eval('#markSort', (n) => { n.hidden = true; });
-  await page.click('#marksSync'); await page.waitForSelector('#marksSync', { state: 'hidden' });
+  await page.click('#marksSync');
+  await page.check('#consentCheck'); await page.click('#consentCancel');
+  check('cancelling leaves bookmarks local', !(await saved(page)).books[0].drive.consentFor && !await page.evaluate(async () => (await import('./js/drive.js')).signedIn()));
+  await page.click('#marksSync'); await agree(page); await page.waitForSelector('#marksSync', { state: 'hidden' });
   await page.click('#marksClose'); await page.waitForTimeout(300);
   await page.click('#shareBtn'); await page.waitForTimeout(400);
   const box = await page.evaluate(() => ({ shown: !document.getElementById('shareBtn').hidden && document.getElementById('shareDlg').open && document.getElementById('shareBtn').classList.contains('on'), who: document.getElementById('shareWho').innerText.replace(/\s+/g, ' '), go: document.getElementById('shareGo').hidden, sync: !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state }));
@@ -218,6 +230,13 @@ function drive() {
     && (BYTES ? sentData.by === 'Jo' && sentData.marks.length === 1 && sentData.marks[0].note === 'My own thought' && sentData.marks[0].transcript === 'heard words' : data.sent > 100 && mine.sent > 100), d.inFolder(folder.id).map((f) => f.name).join(', '));
   if (BYTES) check('one’s name, email address and picture go up with the bookmarks', sentData.name === 'Jo Reader' && sentData.email === 'jo@example.com' && /googleusercontent/.test(sentData.photo), JSON.stringify({ name: sentData.name, email: sentData.email, photo: sentData.photo }));
   if (BYTES) check('the one for reading has only what a reader wants: no details block, no data', /^# /.test(read) && /\*\*Jo:\*\* My own thought/.test(read) && /heard words/.test(read) && !/<!--/.test(read) && !/duration:/.test(read), read.slice(0, 200).replace(/\n+/g, ' / '));
+  await page.click('#consentToggle');
+  await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Paused'; save(true); });
+  const previous = data.modifiedTime;
+  await page.waitForTimeout(3500);
+  check('pausing blocks automatic uploads while signed in', data.modifiedTime === previous && !(await saved(page)).books[0].drive.consentFor);
+  await page.click('#consentToggle'); await agree(page);
+  await page.waitForFunction(() => document.getElementById('shareSync').dataset.state === 'synced');
   // Signed in, a change goes up by itself a moment later.
   const before = d.inFolder(folder.id).find((f) => /^Jo-.*\.bork\.json$/.test(f.name)).modifiedTime;
   await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'Changed my mind'; save(true); });
@@ -305,6 +324,10 @@ function drive() {
   await page.click('#marksBtn'); await page.waitForTimeout(400);
   check('the link of a book one left connects it again', b.length === 1 && b[0].drive && b[0].drive.folder === folder.id && b[0].marks.length === 1 && (await page.$$('#marks .mark.theirs')).length === 1, JSON.stringify({ books: b.length, drive: b[0].drive }));
   await page.click('#marksClose'); await page.waitForTimeout(300);
+  check('reconnecting while signed in does not restore consent', !b[0].drive.consentFor);
+  await page.click('#shareBtn'); await page.click('#consentToggle'); await agree(page);
+  await page.waitForSelector('#shareRetry:not([hidden])');
+  await page.click('#shareClose'); await page.waitForTimeout(300);
   // Google refuses a reader's files in a folder someone else made: said once, then no longer offered.
   await page.evaluate(async () => { const { state, save } = await import('./js/state.js'); state.books[0].marks[0].note = 'One more thought'; save(true); });
   await page.waitForTimeout(4500);
@@ -341,7 +364,7 @@ function drive() {
   await one.page.click('#shareBtn'); await one.page.waitForTimeout(400);
   await one.page.screenshot({ path: OUT + '/shared-sheet.png' });
   check('a book of one’s own offers to be shared', await one.page.evaluate(() => !document.getElementById('shareBtn').classList.contains('on') && !document.getElementById('shareGo').hidden && document.getElementById('shareLinks').hidden));
-  await one.page.click('#shareGo'); await one.page.click('#shareGo'); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
+  await one.page.click('#shareGo'); await one.page.click('#shareGo'); await agree(one.page); await one.page.waitForFunction(() => !document.getElementById('shareSync').hidden && document.getElementById('shareSync').dataset.state === 'synced', null, { timeout: 30000 });
   const made = (await saved(one.page)).books[0].drive, there = d.inFolder(made.folder).map((f) => f.name);
   check('sharing makes a public folder with the audio, the text, bork.json and one’s bookmarks', d.files.get(made.folder).open && ['book.m4b', 'book-text.txt', 'book-text.json', 'bork.json'].every((n) => there.includes(n)) && there.some((n) => /\.bork\.md$/.test(n)) && there.some((n) => /^figure-/.test(n)), there.join(', '));
   const note = await one.page.evaluate(() => ({ shown: !document.getElementById('shareAccess').hidden, text: document.getElementById('shareAccessText').textContent, link: document.getElementById('shareNotes').href, linkShown: !document.getElementById('shareNotes').hidden, check: document.getElementById('shareRetry').hidden }));
@@ -553,7 +576,7 @@ function drive() {
     await r.page.click('#introSkip');
     await r.page.waitForFunction(() => !document.getElementById('gotGo').disabled);
     await r.page.click('#gotGo'); await r.page.waitForSelector('#gotDlg .joincard', { timeout: 60000 });
-    await r.page.click('#gotDlg .joincard button.primary');
+    await r.page.click('#gotDlg .joincard button.primary'); await agree(r.page);
     if (!closed) {
       await r.page.waitForFunction(() => !document.getElementById('gotDlg').open, null, { timeout: 15000 }).catch(() => {});
       const at = (await saved(r.page)).books[0].drive;
@@ -576,7 +599,7 @@ function drive() {
       const out = await account();
       await r.page.screenshot({ path: OUT + '/shared-account-out.png' });
       check('signing out there leaves the offer to sign in', out.name === 'Not signed in to Google' && out.button === 'Sign in with Google' && !(await r.page.evaluate(async () => (await import('./js/drive.js')).signedIn())), JSON.stringify(out));
-      await r.page.click('#accountBtn'); await r.page.waitForFunction(() => document.getElementById('accountName').textContent === 'Jo Reader', null, { timeout: 15000 }).catch(() => {});
+      await r.page.click('#accountBtn'); await agree(r.page); await r.page.waitForFunction(() => document.getElementById('accountName').textContent === 'Jo Reader', null, { timeout: 15000 }).catch(() => {});
       check('…and signing in there shows the account again', (await account()).name === 'Jo Reader');
     }
     await r.page.click('#shareClose'); await r.page.waitForTimeout(300);

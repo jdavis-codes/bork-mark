@@ -2630,6 +2630,18 @@
 
 
 
+<dialog id="consentDlg" aria-labelledby="consentTitle">
+  <h2 id="consentTitle">Share your bookmarks?</h2>
+  <p id="consentBook" style="overflow-wrap:anywhere"></p>
+  <p><strong>Anyone with the link</strong> can download the book and see your bookmarks, quotes, notes, Google name, email address and profile picture. If reading progress is enabled, they can also see your listening position and playback history.</p>
+  <p>Your email matches your notes across devices. Changes sync automatically while signed in. You can pause sharing on this device in Sharing. Existing copies stay available. <a href="privacy.html" target="_blank" rel="noopener" style="color:var(--accent)">Privacy policy</a></p>
+  <label class="row"><input id="consentCheck" type="checkbox"> I agree to share this information with anyone who has this book’s link.</label>
+  <div class="row" style="margin-top:16px">
+    <button type="button" id="consentCancel" class="plain" autofocus>Not now</button>
+    <button type="button" id="consentGo" class="primary" disabled>Continue</button>
+  </div>
+</dialog>
+
 <!-- Sharing through a Google Drive folder (shared.js) -->
 <dialog id="shareDlg" class="bottom pinhead">
   <div class="row spread sheethd"><h2 id="shareTitle" tabindex="-1" autofocus>Share this book</h2>
@@ -2656,6 +2668,7 @@
     </div>
     <p class="muted">Only share books you have permission to distribute. Anyone with the link can download the book and see synced notes, Google names, emails, pictures and any shared progress.</p>
     <nav class="siteinfo" aria-label="BorkMark information"><a href="about.html" target="_blank" rel="noopener">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of use</a></nav>
+    <button id="consentToggle" class="plain" hidden></button>
     <button id="shareGo" class="primary">Share this book…</button>
     <div id="shareLinks" class="linkpair">
       <button id="shareLink" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Send link</button>

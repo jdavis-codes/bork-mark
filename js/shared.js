@@ -371,15 +371,6 @@ function marksSum(b) {
   for (const m of b.marks) for (const c of m.t + '|' + m.status + '|' + (m.before || '') + (m.after || '') + (m.transcript || '') + '|' + (m.note || '')) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
   return b.marks.length + ':' + h;
 }
-// Who one is to the others: the Google account's name, email address and picture, asked for once
-// and sent with one's bookmarks. The first name is what shows; the rest tells readers apart (nameLabels).
-async function myName() {
-  if (!settings.shareWho || !settings.shareWho.name) {
-    const u = await drive.me().catch(() => ({}));
-    if (u.name) { settings.shareWho = { name: u.name.slice(0, 80), email: u.email || '', photo: u.photo || '' }; settings.shareName = (u.name.split(/\s+/)[0] || 'A reader').slice(0, 40); save(true); }
-  }
-  return settings.shareName || 'A reader';
-}
 // What each reader is called, so that no two are called the same: the first name; with the last
 // name's initial where two share a first name (“James D.”); the whole last name where they share
 // that initial too. people: [{ key, name }]. Resolves to a Map of key to label.
@@ -399,8 +390,9 @@ function relabel(list) {
 const fileSafe = (s) => s.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ /g, '-').slice(0, 40) || 'reader';
 // Writes this reader's bookmarks into the book's folder, as the app's file and the one for reading:
 // new ones the first time, the same ones after.
-export async function publishMarks(b) {
-  const by = await myName();
+async function publishMarks(b) {
+  if (!allowed(b)) throw new Error('Sharing needs your agreement');
+  const by = settings.shareName || 'A reader';
   // First, what another device signed in to this account has sent: read by a copy that is
   // about to write, so that nothing of it is written over.
   if (cur && cur.book === b && myEmail()) {
@@ -474,8 +466,54 @@ const stamp = (b) => marksSum(b) + '|' + (b.drive.owner ? infoSum(b) + '|' + (b.
 async function stillThere(b) {
   try { await drive.folder(b.drive.folder); } catch (err) { if (err.status === 404 && cur && cur.book === b) folderGone(b); }
 }
+// Local to this copy of a book. A link, an old sync or another book never grants consent.
+const allowed = (b) => !!b.drive && !!myEmail() && b.drive.consentFor === myEmail();
+function consent(b, proceed) {
+  if (allowed(b)) return proceed();
+  const dlg = $('consentDlg'), check = $('consentCheck'), go = $('consentGo');
+  if (dlg.open) return;
+  const folder = b.drive;
+  $('consentBook').textContent = '“' + b.title + '”' + (signedUp() && myEmail() ? ' · ' + myEmail() : '');
+  check.checked = false;
+  go.disabled = true;
+  go.textContent = signedUp() ? 'Agree and share' : 'Continue with Google';
+  check.onchange = () => { go.disabled = !check.checked; };
+  $('consentCancel').onclick = () => dlg.close();
+  go.onclick = () => {
+    if (!check.checked || b.drive !== folder || !cur || cur.book !== b) return dlg.close();
+    dlg.close();
+    proceed();   // keep the tap that opens Google's popup
+  };
+  dlg.showModal();
+}
+async function authorize(b) {
+  const folder = b.drive;
+  await drive.signIn();
+  const u = await drive.me();
+  if (!u.email || !cur || cur.book !== b || b.drive !== folder) throw new Error('Could not confirm the account and book');
+  const email = u.email.toLowerCase();
+  if (folder && folder.consentFor && folder.consentFor !== email) {
+    drive.signOut();
+    throw new Error('Account changed. Use the original account for this book.');
+  }
+  settings.shareWho = { name: (u.name || 'A reader').slice(0, 80), email: u.email, photo: u.photo || '' };
+  settings.shareName = settings.shareWho.name.split(/\s+/)[0].slice(0, 40);
+  if (folder) folder.consentFor = email;
+  save(true);
+}
+$('consentToggle').addEventListener('click', () => {
+  const b = cur && cur.book;
+  if (!b || !b.drive || working) return;
+  if (syncing) return toast('Wait for the current sync to finish, then try again.');
+  if (!allowed(b)) return syncNow();
+  delete b.drive.consentFor;
+  save(true);
+  renderShare();
+  toast('Sync paused here. Existing shared files remain in Drive.');
+});
 // Sends whichever of the two has changed.
 async function send(b) {
+  if (!allowed(b)) throw new Error('Sharing needs your agreement');
   if (b.drive.owner && b.drive.layout !== 2) await tidy(b);
   if (marksStale(b) || !b.drive.data || placeStale(b)) await publishMarks(b);
   if (piecesStale(b)) await sendPieces(b);   // writes bork.json too
@@ -494,7 +532,7 @@ const DRIVE = 'M9 3h6l6.500 11-3 5.500h-13l-3-5.500zM15 3L8.500 14l-3 5.500M8.50
 const HOW_TO_OPEN = 'In Google Drive, open this book’s Notes folder, then Share → General access → “Anyone with the link” → Editor.';
 let looked = 0;   // when the sharer's copy last looked at how Notes is shared
 async function checkAccess(b) {
-  if (!b.drive || !b.drive.owner || !drive.signedIn() || Date.now() - looked < 5000) return;
+  if (!allowed(b) || !b.drive.owner || !drive.signedIn() || Date.now() - looked < 5000) return;
   looked = Date.now();
   try {
     const open = (await drive.linkRole(await placeFor(b, 'x.bork.md'))) === 'writer';
@@ -527,6 +565,7 @@ $('shareRetry').addEventListener('click', () => {
 function syncState(b) {
   if (!b || !b.drive || b.drive.gone || !drive.canWrite) return '';
   if (b.drive.closed) return 'closed';
+  if (!allowed(b)) return 'stale';
   if (!stale(b)) return 'synced';
   return syncing || !!working || (drive.signedIn() && stamp(b) !== refused) ? 'going' : 'stale';
 }
@@ -547,7 +586,7 @@ function renderSync() {
 async function sync() {
   clearTimeout(syncTimer); syncTimer = null;
   const b = cur && cur.book;
-  if (b && (stale(b) || placeStale(b)) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
+  if (b && allowed(b) && (stale(b) || placeStale(b)) && drive.signedIn() && !syncing && !working && stamp(b) !== refused) {
     const sum = stamp(b);
     syncing = true; renderSync();
     try { await send(b); refused = ''; } catch (err) {
@@ -565,13 +604,13 @@ function later() { if (!syncTimer) syncTimer = setTimeout(sync, SOON); }
 onSave(() => { if (cur && cur.book.drive) { stampEdits(cur.book); later(); } });
 drive.onSignIn(() => { renderSync(); renderAccount(); later(); });   // signed in again by itself (a kept sign-in): what is waiting goes
 $('marksBtn').addEventListener('click', renderSync);
-const syncNow = () => work('Syncing', async (mine) => {
+const syncNow = () => consent(cur.book, () => work('Syncing', async (mine) => {
   renderSync();
-  await drive.signIn();   // first, while the tap still allows Google's window to open
+  await authorize(mine.book);
   refused = '';
   await send(mine.book);
   toast('Bookmarks sent to the shared folder');
-});
+}));
 $('marksSync').addEventListener('click', syncNow);
 // The Sharing sheet's cloud: sends when there is something to send, and otherwise says how things stand.
 $('shareSync').addEventListener('click', () => {
@@ -786,7 +825,7 @@ async function shareBook(mine, say) {
   if (b.hasCover) files.cover = await put('cover', 'cover.jpg', 'Uploading the cover…', 'image/jpeg');
   const infoSent = infoSum(b);
   await drive.upload({ name: MANIFEST, blob: new Blob([JSON.stringify(infoOf(b, files), null, 1)], { type: 'application/json' }), parent: await placeFor(made, MANIFEST, empty) });
-  b.drive = { ...made.drive, name: b.title, text: !!b.hasText, infoSum: infoSent, layout: 2 };
+  b.drive = { ...made.drive, consentFor: myEmail(), name: b.title, text: !!b.hasText, infoSum: infoSent, layout: 2 };
   save(true);
   say('Publishing your bookmarks…');
   await publishMarks(b);
@@ -897,7 +936,7 @@ function renderAccount() {
   if (box.hidden) return;
   $('accountFace').replaceChildren(on ? avatar(who, who.name || 'G') : avatar(null, 'G'));
   $('accountName').textContent = on ? who.name || 'Signed in to Google' : 'Not signed in to Google';
-  $('accountMail').textContent = on ? who.email || '' : 'Signing in sends your bookmarks to the shared folder.';
+  $('accountMail').textContent = on ? who.email || '' : 'Review sharing before sending your bookmarks.';
   $('accountMail').classList.toggle('mail', on);
   box.classList.toggle('out', !on);
   $('accountMail').title = on ? who.email || '' : '';
@@ -915,11 +954,10 @@ $('accountBtn').addEventListener('click', () => {
     renderShare(); renderSync();
     return;
   }
-  work('Signing in', async (mine) => {
-    await drive.signIn();   // first, while the tap still allows Google's window to open
-    await myName();
+  consent(cur.book, () => work('Signing in', async (mine) => {
+    await authorize(mine.book);
     if (mine && mine.book.drive && !mine.book.drive.gone) { refused = ''; await send(mine.book); }
-  });
+  }));
 });
 
 // After a shared book has been downloaded, in the sheet it was added from: the offer to sign in,
@@ -939,11 +977,10 @@ export function joinCard(b, done) {
     row.replaceChildren(go, skip);
   };
   skip.addEventListener('click', () => done());
-  go.addEventListener('click', async () => {
+  go.addEventListener('click', () => consent(b, async () => {
     go.disabled = skip.disabled = true; text.className = ''; text.textContent = 'Signing in…';
     try {
-      await drive.signIn();   // first, while the tap still allows Google's window to open
-      await myName();
+      await authorize(b);
       text.textContent = 'Checking the shared folder…';
       await send(b);
     } catch (err) {
@@ -958,7 +995,7 @@ export function joinCard(b, done) {
     link.href = notesUrl(b); link.target = '_blank'; link.rel = 'noopener'; open.type = 'button';
     open.addEventListener('click', () => done());
     row.replaceChildren(link, open);
-  });
+  }));
   ask();
   if (navigator.onLine) drive.readyGoogle().catch(() => {});   // so that the tap can open Google's window at once
   return card;
@@ -985,6 +1022,9 @@ export function renderShare() {
   $('shareStop').hidden = !b.drive; $('shareStop').disabled = !!working;
   $('shareStop').textContent = b.drive && b.drive.owner ? 'Stop sharing' : 'Leave this shared book';
   if (b.drive) $('shareFolder').href = 'https://drive.google.com/drive/folders/' + b.drive.folder;
+  $('consentToggle').hidden = !b.drive || gone;
+  $('consentToggle').textContent = allowed(b) ? 'Pause sync on this device' : 'Review and enable sync';
+  $('consentToggle').disabled = !!working;
   $('shareGo').disabled = !!working;
   if (b.drive ? asking === 'go' : asking === 'stop') asking = '';
   $('shareGo').textContent = asking === 'go' ? 'Upload to Google Drive' : 'Share this book…';
@@ -1048,12 +1088,12 @@ $('shareGo').addEventListener('click', async () => {
     return;
   }
   asking = '';
-  work('Sharing', async (mine, say) => {
+  consent(cur.book, () => work('Sharing', async (mine, say) => {
     renderShare();
-    await drive.signIn();   // first, while the tap still allows Google's window to open
+    await authorize(mine.book);
     await shareBook(mine, say);
     toast('Shared. To let readers add bookmarks too, see the note in Sharing');
-  });
+  }));
 });
 // Stop sharing (the sharer) or leave (anyone else). The book and one's own bookmarks stay on the
 // device, as an ordinary book; the others' bookmarks go from it. In Drive, the sharer's copy moves
