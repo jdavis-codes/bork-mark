@@ -13,7 +13,7 @@ Sharing is in beta. See [Current limits](#current-limits) before relying on it.
 
 ## Sharing a book of yours
 
-The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…**, then **Upload to Google Drive**, uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “BorkMark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
+The people button beside ⓘ in the player opens the **Sharing** sheet. **Share this book…**, then **Upload to Google Drive**, then confirming the sharing disclosure uploads the book's files and your bookmarks to a folder of its own, named for the book, inside a “BorkMark” folder in your Drive. That outer folder stays private; only the book's own folder is opened by its link.
 
 You can also make the folder by hand: put in the audio, and the EPUB and PDFs if you have them, and share it with “Anyone with the link”.
 
@@ -51,7 +51,9 @@ Your bookmarks go into the folder as two files of your own. Nobody writes to any
 | `<name>.bork.md` | Reading. It opens cleanly in Google Drive. |
 | `<name>.bork.json` | The app. It also holds your Google name, email address and picture, which anyone with the link can see. |
 
-While you are signed in to Google, every change is sent a moment after you make it. A sign-in lasts about an hour and only a tap can renew it, so after that a cloud button appears in the Bookmarks heading when there are changes to send. Tap it to sign in again and send them.
+Before uploading, review the disclosure for this book and tick the box to opt in. Choosing **Not now** keeps your notes local. Existing shared books also need agreement before they resume uploads. This device remembers the choice for the book and Google account. In Sharing, **Pause sync on this device** stops new uploads here. It leaves existing files in Drive. **Review and enable sync** asks again.
+
+With your permission, changes sync while signed in. Sign-in can renew automatically. Tap **Not synced** to reconnect if needed.
 
 ### Edit access
 

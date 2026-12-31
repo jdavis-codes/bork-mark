@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --ink:#1c1b19; --paper:#f6f5f1; --green:#14532d; --rule:#dddad2 }
+@media (prefers-color-scheme: dark) {
+  :root { --ink:#f6f5f1; --paper:#151614; --green:#a7deb2; --rule:#40433d }
+}
+body { margin:auto; max-width:40rem; padding:0 6vw 3rem; background:var(--paper); color:var(--ink); font:1.06rem/1.6 system-ui,sans-serif }
+header, nav { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1.3rem }
+header { padding:1.3rem 0; border-bottom:1px solid var(--rule); font-size:1.3rem }
+header a { margin-left:auto; font-size:1rem }
+a { color:var(--green); text-underline-offset:.18em; overflow-wrap:anywhere }
+h1 { font: bold clamp(2.3rem,7vw,3.5rem)/1.1 Georgia,serif; letter-spacing:-.035em; margin: .8em 0 .4em }
+h2 { font-size:1.25rem; line-height:1.3; margin:1.6em 0 .4em }
+p { margin:.5em 0 1em }
+main > p:first-of-type { font-size:1.2rem }
+aside { border-left:4px solid var(--green); padding-left:1rem; margin:1.5rem 0 }
+footer { margin-top:2.5rem; padding-top:1rem; border-top:1px solid var(--rule); font-size:.95rem }
+[aria-current] { font-weight:bold; text-decoration:none }

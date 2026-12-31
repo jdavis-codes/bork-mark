@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · BorkMark</title>
+  <link rel="icon" href="icons/borky.svg">
+  <link rel="stylesheet" href="info.css">
+</head>
+<body>
+<header><img src="icons/borky.svg" width="48" height="40" alt=""><strong>BorkMark</strong><a href="./">Open player →</a></header>
+<main>
+  <h1>Privacy policy</h1>
+<p>Your library stays on your device by default. Sharing a book or contributing notes sends data to Google Drive.</p>
+  <h2>On your device</h2>
+  <p>BorkMark stores books, text, bookmarks, notes, listening positions and settings in your browser. Transcription and text matching run locally. Your audio and text stay on the device during that processing. BorkMark does not use your Google data for advertising, sale or model training.</p>
+  <h2>Connecting Google Drive</h2>
+  <p>Google sign-in is optional. BorkMark requests the <code>drive.file</code> permission to create, read, update, organize, share and trash files and folders it creates or that you open with it. It can also read files available to anyone by link without signing in.</p>
+  <p>When you connect, BorkMark reads and saves your Google display name, email address and profile picture link to identify your notes and match them across devices. The browser transfers book files directly to and from Google Drive over HTTPS.</p>
+  <p>For a lasting sign-in, a BorkMark service running on Cloudflare Workers exchanges a code with Google, renews access and handles sign-out. It processes tokens without keeping a server-side account database. Your browser holds the access token in memory and can store an encrypted refresh token locally so syncing can resume when you return.</p>
+  <h2>Who can see a shared book?</h2>
+  <aside>Anyone who gets the link, including someone it’s forwarded to, can download the audiobook, book text and extras and see shared bookmarks, quotes, notes, names, Google email addresses and profile pictures.</aside>
+  <p>The folder lives in the sharer’s Drive. Before sending your notes, BorkMark asks for your agreement for that book on this device. It stores your choice locally for your Google account. With permission and write access, changes sync automatically while signed in. In Sharing, choose <strong>Pause sync on this device</strong> to stop new uploads. This leaves existing files and other devices unchanged. When shared reading progress is on, your listening position, update time and playback history also sync. Turning it off stops new progress updates. Earlier positions can remain in files until the next sync.</p>
+  <h2>Removing data and access</h2>
+  <p>Local copies stay until removed or cleared by your browser. Back up anything important first. Delete books and check Recently deleted in Settings, or clear site data for BorkMark to remove all local library and account data.</p>
+  <p>For shared files, use Sharing before signing out. <strong>Leave this shared book</strong> tries to move your notes to Drive’s trash. <strong>Stop sharing</strong> moves the owner’s shared folder to trash. Check Drive for remaining files, especially after an interrupted upload, and empty trash for immediate permanent deletion. Otherwise Drive normally empties trash after 30 days. Other readers may still have downloaded copies.</p>
+  <p>Sign out in Sharing and remove BorkMark under <a href="https://myaccount.google.com/connections">Google Account connections</a> to revoke access. Revoking access or clearing browser data leaves existing Drive files in place.</p>
+  <h2>Other services</h2>
+  <p>GitHub Pages serves the site. Downloads of libraries and speech or search models can contact jsDelivr, unpkg and Hugging Face. These providers, Google and Cloudflare may process connection details such as IP address and browser information under their own policies.</p>
+  <p>Feedback sent through the app becomes a public GitHub issue, including your message and app and browser details. Keep personal information out of it. Email the maintainer privately for help with removal.</p>
+  <p>BorkMark’s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+</main>
+<footer>
+  <nav aria-label="BorkMark information"><a href="about.html">About BorkMark</a> <a href="privacy.html" aria-current="page">Privacy policy</a> <a href="terms.html">Terms of use</a></nav>
+  <p>Questions or privacy requests? Email the maintainer at <a href="mailto:james@jdavis.dog">james@jdavis.dog</a>.</p>
+</footer>
+</body>
+</html>
